@@ -594,6 +594,8 @@ function renderHost(host) {
 
 function renderAttention(sites, security) {
   const issues = [];
+  const offline = sites.find(site => !site.online);
+  const failed = sites.find(site => site.failed);
   for (const site of sites) {
     if (!site.online) issues.push(`${site.domain} is offline`);
     if (site.failed) issues.push(`${site.domain} has a failed deployment`);
@@ -608,6 +610,15 @@ function renderAttention(sites, security) {
   const status = byId("attention-status");
   const message = issues.length ? `${issues.length} active ${issues.length === 1 ? "issue" : "issues"}` : "No active issues in the latest sample";
   if (status.textContent !== message) status.textContent = message;
+  const next = byId("attention-next");
+  next.hidden = !issues.length;
+  next.textContent = offline
+    ? "First check: verify " + offline.domain + " from outside the server."
+    : failed
+      ? "First check: inspect the latest failed release for " + failed.domain + " in the Event log."
+      : security.integrity === "changes" || security.integrity === "failed"
+        ? "First check: review the file integrity event before accepting a new baseline."
+        : issues.length ? "First check: review the affected sensor or timer before making changes." : "";
   const list = byId("attention-items");
   list.hidden = !issues.length;
   list.replaceChildren(...issues.map(issue => {
@@ -771,6 +782,11 @@ async function refresh() {
   } catch {
     byId("connection").textContent = "Live status unavailable";
     byId("connection").dataset.stale = "true";
+    byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
+    byId("attention-items").hidden = true;
+    const next = byId("attention-next");
+    next.textContent = "First check: retry refresh before acting on the last sample.";
+    next.hidden = false;
   } finally {
     button.disabled = false;
   }

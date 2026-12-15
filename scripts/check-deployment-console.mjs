@@ -245,6 +245,7 @@ if (live) {
   assert.equal(byId("live").textContent, "3/3");
   assert.equal(byId("fallback").textContent, "2/2");
   assert.equal(byId("attention-items").hidden, true);
+  assert.equal(byId("attention-next").hidden, true);
   assert.equal(byId("traffic-table").hidden, false);
   assert.equal(byId("traffic-rows").rows.length, 3);
   const consoleTraffic = [...byId("traffic-rows").rows].find(row => row.cells[0].textContent === "console.example");
@@ -396,6 +397,8 @@ if (live) {
   assert.equal(byId("hide-page-loads").getAttribute("aria-pressed"), "false");
   assert.ok(JSON.parse(byId("event-json").textContent).some(event => event.component === "Visits"));
   assert.match(byId("attention-items").textContent, /File integrity changes detected/);
+  assert.match(byId("attention-next").textContent, /review the file integrity event/);
+  assert.equal(byId("attention-next").hidden, false);
   assert.equal(byId("integrity-status").textContent, "Changes detected");
 }
 const operations = (name) => byId("operations-" + name);
