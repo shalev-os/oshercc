@@ -208,6 +208,14 @@ if (live) {
   assert.match(terminal.textContent, /SELECTED EVENT/);
   assert.ok(terminal.textContent.includes(firstTime));
   assert.match(terminal.textContent, /SURROUNDING EVENTS \(2\)/);
+  const brief = byId("evidence-brief");
+  assert.match(brief.textContent, /EVIDENCE BRIEF/);
+  assert.match(brief.textContent, /Causation: not established/);
+  assert.match(brief.textContent, /Next check:/);
+  assert.doesNotMatch(brief.textContent, /203\.0\.113\.|clientIp|portfolio\.example|Page loaded/);
+  byId("copy-evidence-brief").click();
+  await new Promise(setImmediate);
+  assert.equal(copiedText, brief.textContent);
   byId("copy-investigation").click();
   await new Promise(setImmediate);
   assert.equal(copiedText, terminal.textContent);
@@ -235,6 +243,7 @@ if (live) {
   byId("close-investigation").click();
   assert.equal(byId("investigation").hidden, true);
   assert.equal(terminal.textContent, "");
+  assert.equal(brief.textContent, "");
   assert.equal(order.value, "newest");
   document.querySelector('[data-event-preset="Fail2ban"]').click();
   assert.equal(events().length, 1);

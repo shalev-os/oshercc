@@ -152,6 +152,14 @@
             </select>
           </label>
           <button type="button" id="close-investigation">End investigation</button>
+          <section class="investigation-output" aria-labelledby="evidence-brief-title">
+            <div class="investigation-output-header">
+              <h3 id="evidence-brief-title">Evidence brief</h3>
+              <button type="button" id="copy-evidence-brief">Copy safe brief</button>
+              <span id="evidence-brief-status" class="investigation-copy-status" role="status"></span>
+            </div>
+            <pre class="investigation-terminal" id="evidence-brief" tabindex="0" aria-labelledby="evidence-brief-title"></pre>
+          </section>
           <section class="investigation-output" aria-labelledby="investigation-output-title">
             <div class="investigation-output-header">
               <h3 id="investigation-output-title">Investigation output</h3>

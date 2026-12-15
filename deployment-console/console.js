@@ -399,6 +399,42 @@ function investigationText(bounds, limit = Infinity) {
   ].join("\n");
 }
 
+// Build the shareable brief from allowlisted counts only. Never include raw
+// messages, domain names, addresses, URLs, commits or arbitrary event fields.
+function evidenceBrief(bounds) {
+  const before = matchingEvents.filter(event => Date.parse(event.time) < investigation.time).length;
+  const after = matchingEvents.filter(event => Date.parse(event.time) > investigation.time).length;
+  const simultaneous = matchingEvents.length - before - after;
+  const deployment = matchingEvents.filter(event =>
+    ["Deploy", "Build", "GitHub Actions"].includes(event.component)).length;
+  const traffic = matchingEvents.filter(event => event.component === "Visits");
+  const measured = traffic.filter(({ details }) =>
+    Number.isInteger(details?.httpStatus) && details.httpStatus >= 100 && details.httpStatus <= 599);
+  const serverErrors = measured.filter(({ details }) => details.httpStatus >= 500).length;
+  const host = matchingEvents.filter(event =>
+    ["Systemd", "Host services", "Kernel"].includes(event.component)).length;
+  const integrity = matchingEvents.filter(event => event.component === "AIDE").length;
+  const overlap = bounds[1] >= Date.now() ? " The window reaches the present; later events may still arrive." : "";
+  const nextCheck = !measured.length
+    ? "Check external availability or origin HTTP telemetry before concluding anything about customer impact."
+    : deployment && serverErrors
+      ? "Compare HTTP errors before and after the release and check which version was serving."
+      : integrity
+        ? "Confirm whether the file change was expected before accepting a new baseline."
+        : "Compare with an adjacent time window and check whether this pattern repeats.";
+  return [
+    "EVIDENCE BRIEF · Filtered retained events",
+    `Sequence: ${before} before · ${simultaneous} at anchor time · ${after} after`,
+    `Coverage: ${deployment} delivery · ${traffic.length} page loads · ${host} host · ${integrity} integrity events`,
+    measured.length
+      ? `Observed impact: ${serverErrors} HTTP 5xx out of ${measured.length} page loads with a recorded status in this window.`
+      : "Observed impact: unknown; no HTTP status was recorded in the current selection.",
+    "Causation: not established by event timing. Filters and retention can omit evidence." + overlap,
+    "Next check: " + nextCheck,
+    "Shareable counts only. No raw logs or identifiers included.",
+  ].join("\n");
+}
+
 function renderEvents() {
   const phrase = byId("event-query").value.trim().toLowerCase();
   const site = byId("event-site").value;
@@ -450,6 +486,13 @@ function renderEvents() {
     terminal.textContent = output;
     byId("investigation-copy-status").textContent = "";
   }
+  const brief = byId("evidence-brief");
+  const briefOutput = investigation ? evidenceBrief(investigationBounds) : "";
+  if (brief.textContent !== briefOutput) {
+    brief.textContent = briefOutput;
+    byId("evidence-brief-status").textContent = "";
+  }
+  byId("copy-evidence-brief").disabled = !briefOutput;
   renderChart(investigationBounds);
   const rows = matchingEvents.slice(0, visibleCount);
   byId("event-count").textContent = matchingEvents.length
@@ -856,6 +899,19 @@ byId("reset-empty-results").addEventListener("click", () => {
 byId("investigation-radius").addEventListener("change", () => {
   selectedWindow = null;
   resetEventRows();
+});
+byId("copy-evidence-brief").addEventListener("click", async () => {
+  const brief = byId("evidence-brief");
+  const output = brief.textContent;
+  if (!output) return;
+  let message;
+  try {
+    await window.navigator.clipboard.writeText(output);
+    message = "Safe brief copied";
+  } catch {
+    message = "Clipboard unavailable. Select and copy the brief.";
+  }
+  if (brief.textContent === output) byId("evidence-brief-status").textContent = message;
 });
 byId("copy-investigation").addEventListener("click", async () => {
   const output = byId("investigation-terminal").textContent;
