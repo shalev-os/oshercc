@@ -399,6 +399,42 @@ function investigationText(bounds, limit = Infinity) {
   ].join("\n");
 }
 
+// Build the shareable brief from allowlisted counts only. Never include raw
+// messages, domain names, addresses, URLs, commits or arbitrary event fields.
+function evidenceBrief(bounds) {
+  const before = matchingEvents.filter(event => Date.parse(event.time) < investigation.time).length;
+  const after = matchingEvents.filter(event => Date.parse(event.time) > investigation.time).length;
+  const simultaneous = matchingEvents.length - before - after;
+  const deployment = matchingEvents.filter(event =>
+    ["Deploy", "Build", "GitHub Actions"].includes(event.component)).length;
+  const traffic = matchingEvents.filter(event => event.component === "Visits");
+  const measured = traffic.filter(({ details }) =>
+    Number.isInteger(details?.httpStatus) && details.httpStatus >= 100 && details.httpStatus <= 599);
+  const serverErrors = measured.filter(({ details }) => details.httpStatus >= 500).length;
+  const host = matchingEvents.filter(event =>
+    ["Systemd", "Host services", "Kernel"].includes(event.component)).length;
+  const integrity = matchingEvents.filter(event => event.component === "AIDE").length;
+  const overlap = bounds[1] >= Date.now() ? " The window reaches the present; later events may still arrive." : "";
+  const nextCheck = !measured.length
+    ? "Check external availability or origin HTTP telemetry before concluding anything about customer impact."
+    : deployment && serverErrors
+      ? "Compare HTTP errors before and after the release and check which version was serving."
+      : integrity
+        ? "Confirm whether the file change was expected before accepting a new baseline."
+        : "Compare with an adjacent time window and check whether this pattern repeats.";
+  return [
+    "EVIDENCE BRIEF · Filtered retained events",
+    `Sequence: ${before} before · ${simultaneous} at anchor time · ${after} after`,
+    `Coverage: ${deployment} delivery · ${traffic.length} page loads · ${host} host · ${integrity} integrity events`,
+    measured.length
+      ? `Observed impact: ${serverErrors} HTTP 5xx out of ${measured.length} page loads with a recorded status in this window.`
+      : "Observed impact: unknown; no HTTP status was recorded in the current selection.",
+    "Causation: not established by event timing. Filters and retention can omit evidence." + overlap,
+    "Next check: " + nextCheck,
+    "Shareable counts only. No raw logs or identifiers included.",
+  ].join("\n");
+}
+
 function renderEvents() {
   const phrase = byId("event-query").value.trim().toLowerCase();
   const site = byId("event-site").value;
@@ -450,6 +486,13 @@ function renderEvents() {
     terminal.textContent = output;
     byId("investigation-copy-status").textContent = "";
   }
+  const brief = byId("evidence-brief");
+  const briefOutput = investigation ? evidenceBrief(investigationBounds) : "";
+  if (brief.textContent !== briefOutput) {
+    brief.textContent = briefOutput;
+    byId("evidence-brief-status").textContent = "";
+  }
+  byId("copy-evidence-brief").disabled = !briefOutput;
   renderChart(investigationBounds);
   const rows = matchingEvents.slice(0, visibleCount);
   byId("event-count").textContent = matchingEvents.length
@@ -594,6 +637,8 @@ function renderHost(host) {
 
 function renderAttention(sites, security) {
   const issues = [];
+  const offline = sites.find(site => !site.online);
+  const failed = sites.find(site => site.failed);
   for (const site of sites) {
     if (!site.online) issues.push(`${site.domain} is offline`);
     if (site.failed) issues.push(`${site.domain} has a failed deployment`);
@@ -608,6 +653,15 @@ function renderAttention(sites, security) {
   const status = byId("attention-status");
   const message = issues.length ? `${issues.length} active ${issues.length === 1 ? "issue" : "issues"}` : "No active issues in the latest sample";
   if (status.textContent !== message) status.textContent = message;
+  const next = byId("attention-next");
+  next.hidden = !issues.length;
+  next.textContent = offline
+    ? "First check: verify " + offline.domain + " from outside the server."
+    : failed
+      ? "First check: inspect the latest failed release for " + failed.domain + " in the Event log."
+      : security.integrity === "changes" || security.integrity === "failed"
+        ? "First check: review the file integrity event before accepting a new baseline."
+        : issues.length ? "First check: review the affected sensor or timer before making changes." : "";
   const list = byId("attention-items");
   list.hidden = !issues.length;
   list.replaceChildren(...issues.map(issue => {
@@ -771,6 +825,11 @@ async function refresh() {
   } catch {
     byId("connection").textContent = "Live status unavailable";
     byId("connection").dataset.stale = "true";
+    byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
+    byId("attention-items").hidden = true;
+    const next = byId("attention-next");
+    next.textContent = "First check: retry refresh before acting on the last sample.";
+    next.hidden = false;
   } finally {
     button.disabled = false;
   }
@@ -840,6 +899,19 @@ byId("reset-empty-results").addEventListener("click", () => {
 byId("investigation-radius").addEventListener("change", () => {
   selectedWindow = null;
   resetEventRows();
+});
+byId("copy-evidence-brief").addEventListener("click", async () => {
+  const brief = byId("evidence-brief");
+  const output = brief.textContent;
+  if (!output) return;
+  let message;
+  try {
+    await window.navigator.clipboard.writeText(output);
+    message = "Safe brief copied";
+  } catch {
+    message = "Clipboard unavailable. Select and copy the brief.";
+  }
+  if (brief.textContent === output) byId("evidence-brief-status").textContent = message;
 });
 byId("copy-investigation").addEventListener("click", async () => {
   const output = byId("investigation-terminal").textContent;

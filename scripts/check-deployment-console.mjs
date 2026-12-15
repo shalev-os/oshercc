@@ -208,6 +208,14 @@ if (live) {
   assert.match(terminal.textContent, /SELECTED EVENT/);
   assert.ok(terminal.textContent.includes(firstTime));
   assert.match(terminal.textContent, /SURROUNDING EVENTS \(2\)/);
+  const brief = byId("evidence-brief");
+  assert.match(brief.textContent, /EVIDENCE BRIEF/);
+  assert.match(brief.textContent, /Causation: not established/);
+  assert.match(brief.textContent, /Next check:/);
+  assert.doesNotMatch(brief.textContent, /203\.0\.113\.|clientIp|portfolio\.example|Page loaded/);
+  byId("copy-evidence-brief").click();
+  await new Promise(setImmediate);
+  assert.equal(copiedText, brief.textContent);
   byId("copy-investigation").click();
   await new Promise(setImmediate);
   assert.equal(copiedText, terminal.textContent);
@@ -235,6 +243,7 @@ if (live) {
   byId("close-investigation").click();
   assert.equal(byId("investigation").hidden, true);
   assert.equal(terminal.textContent, "");
+  assert.equal(brief.textContent, "");
   assert.equal(order.value, "newest");
   document.querySelector('[data-event-preset="Fail2ban"]').click();
   assert.equal(events().length, 1);
@@ -245,6 +254,7 @@ if (live) {
   assert.equal(byId("live").textContent, "3/3");
   assert.equal(byId("fallback").textContent, "2/2");
   assert.equal(byId("attention-items").hidden, true);
+  assert.equal(byId("attention-next").hidden, true);
   assert.equal(byId("traffic-table").hidden, false);
   assert.equal(byId("traffic-rows").rows.length, 3);
   const consoleTraffic = [...byId("traffic-rows").rows].find(row => row.cells[0].textContent === "console.example");
@@ -396,6 +406,8 @@ if (live) {
   assert.equal(byId("hide-page-loads").getAttribute("aria-pressed"), "false");
   assert.ok(JSON.parse(byId("event-json").textContent).some(event => event.component === "Visits"));
   assert.match(byId("attention-items").textContent, /File integrity changes detected/);
+  assert.match(byId("attention-next").textContent, /review the file integrity event/);
+  assert.equal(byId("attention-next").hidden, false);
   assert.equal(byId("integrity-status").textContent, "Changes detected");
 }
 const operations = (name) => byId("operations-" + name);
