@@ -7,7 +7,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 
 output = Path(__file__).resolve().parents[1] / "public" / "cv"
-lines = (output / "shalev-osher-cv.txt").read_text(encoding="utf-8").splitlines()
+lines = Path(__file__).with_name("resume-source.txt").read_text(encoding="utf-8").splitlines()
 pdf_path = output / "shalev-osher-cv.pdf"
 width, height = A4
 pdf = Canvas(str(pdf_path), pagesize=A4, invariant=True)
