@@ -56,7 +56,21 @@ const snapshot = {
 };
 const fetchBlob = globalThis.fetch;
 let requests = 0;
-globalThis.fetch = async (url) => {
+let aiRequests = 0;
+globalThis.fetch = async (url, options) => {
+  if (url === "/api/event-explain") {
+    assert.equal(live, true, "Public demo must never request AI");
+    if (options?.method !== "POST") return { ok: true, json: async () => ({ enabled: true }) };
+    aiRequests++;
+    const facts = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(facts).sort(), ["category", "type", "level", "status", "ms",
+      "nearbyErrors", "nearbyServerErrors", "stale"].sort());
+    assert.equal(facts.type, "integrity-clean");
+    return { ok: true, json: async () => ({ explanation: {
+      summary: "Mock AI interpretation", impact: "No impact confirmed",
+      checks: "Review scan scope", uncertainty: "One retained scan",
+    } }) };
+  }
   requests++;
   assert.equal(live, true, "The public demo must not request production data");
   assert.equal(url, "api/status");
@@ -128,6 +142,19 @@ if (live) {
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
   assert.equal(byId("live").textContent, "1/1");
+  events()[0].querySelector(".event-inspect").click();
+  await new Promise(setImmediate);
+  const explanation = events()[0].querySelector(".event-explanation");
+  assert.match(explanation.textContent, /Built-in explanation/);
+  assert.equal(aiRequests, 0, "Opening an event never calls the model");
+  const generate = explanation.querySelector(".event-explain-ai");
+  assert.equal(generate.hidden, false);
+  generate.click();
+  await new Promise(setImmediate);
+  assert.equal(aiRequests, 1);
+  assert.match(explanation.textContent, /Mock AI interpretation/);
+  assert.match(explanation.textContent, /AI-generated interpretation/);
+  events()[0].querySelector(".event-inspect").click();
   assert.equal(byId("integrity-status").textContent, "Baseline matches");
   assert.equal(byId("host-load").textContent, "0.42");
   assert.equal(byId("memory-meter").dataset.pressure, "true");
@@ -281,6 +308,11 @@ if (live) {
   assert.equal(events()[0].querySelector(".event-context"), null);
   events()[0].querySelector(".event-inspect").click();
   assert.match(events()[0].querySelector(".event-context").textContent, /203\.0\.113\./);
+  const description = events()[0].querySelector(".event-explanation");
+  assert.match(description.textContent, /HTTP 200/);
+  assert.doesNotMatch(description.textContent, /203\.0\.113\./);
+  assert.equal(description.querySelector(".event-explain-ai"), null);
+  assert.equal(aiRequests, 0);
   events()[0].querySelector(".copy-ip").click();
   await new Promise(setImmediate);
   assert.equal(copiedText, "203.0.113.42");

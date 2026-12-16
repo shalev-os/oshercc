@@ -1,3 +1,4 @@
+import { eventExplanationPanel } from "./event-explanation-panel.js";
 import { downloadFile } from "./download.js";
 import { updateOperationsEvents, updateOperationsStatus } from "./operations.js";
 
@@ -538,6 +539,7 @@ function renderEvents() {
     : active?.classList.contains("event-download") ? ".event-download"
     : active?.classList.contains("event-investigate") ? ".event-investigate"
     : active?.classList.contains("event-copy-summary") ? ".event-copy-summary"
+    : active?.classList.contains("event-explain-ai") ? ".event-explain-ai"
     : active?.dataset.step ? `[data-step="${active.dataset.step}"]:enabled` : ".event-inspect";
   list.replaceChildren(...rows.map((event, index) => {
     const item = document.createElement("li");
@@ -622,7 +624,9 @@ function renderEvents() {
       investigate.textContent = "Investigate around this event";
       investigate.addEventListener("click", () => openInvestigation(event));
       actions.append(investigate, pin, download, copy, copyStatus);
-      item.append(eventNavigation(index), actions, json);
+      item.append(eventExplanationPanel(event, eventEntries, { live: liveMode,
+        stale: byId("connection").dataset.stale === "true",
+        key }), eventNavigation(index), actions, json);
     }
     return item;
   }));

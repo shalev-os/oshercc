@@ -40,6 +40,7 @@ jobs:
           node scripts/check-static-site.mjs
           npx --no-install tsc --noEmit --project tsconfig.app.json
           npm run test --if-present
+          python3 -m unittest discover -s scripts -p test_event_explain_service.py
           npm run build
           test -s dist/index.html
           # Keep the existing IIS configuration managed on the server.
