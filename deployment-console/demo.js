@@ -18,6 +18,7 @@ const event = (minutes, source, component, level, message, details) => ({
 });
 const portfolio = "portfolio.example";
 const catalog = "catalog.example";
+const consoleDomain = "console.example";
 const scenarios = {
   healthy: "All sample sites are live and the latest file integrity check passed.",
   rollback: "The candidate failed its health check. The console shows the failure while the prior release serves traffic.",
@@ -29,6 +30,7 @@ function scenarioData(mode) {
   const sites = [
     { ...site(portfolio, "Studio Portfolio", "SP", "73da621", -36), ...sampleTimer(90000) },
     { ...site(catalog, "Workshop Catalogue", "WC", "84be103", -82), ...sampleTimer(165000) },
+    { ...site(consoleDomain, "Deployment Console", "DC", "31ac42e", -50), ...sampleTimer(225000) },
   ];
   const security = {
     auditActive: true, audit: { watches: 8, lost: 0 }, integrity: "clean", integrityTimer: true,
@@ -42,7 +44,7 @@ function scenarioData(mode) {
     disk: { used: 4200 * mib, total: 8192 * mib },
   };
   const entries = [
-    event(-4, "console.example", "Visits", "info", "Page loaded", { page: "Console", clientIp: "203.0.113.42", httpStatus: 200, originResponseMs: 9, responseBytes: 9214, originProtocol: "HTTP/1.1" }),
+    event(-4, consoleDomain, "Visits", "info", "Page loaded", { page: "Console", clientIp: "203.0.113.42", httpStatus: 200, originResponseMs: 9, responseBytes: 9214, originProtocol: "HTTP/1.1" }),
     event(-5, portfolio, "Visits", "info", "Page loaded", { page: "Home page", clientIp: "198.51.100.27", httpStatus: 200, originResponseMs: 11, responseBytes: 4976, originProtocol: "HTTP/1.1" }),
     event(-7, catalog, "Visits", "info", "Page loaded", { page: "Home page", clientIp: "203.0.113.58", httpStatus: 200, originResponseMs: 8, responseBytes: 6544, originProtocol: "HTTP/1.1" }),
     event(-36, portfolio, "Deploy", "success", "Release 73da621 is serving traffic", { commit: "73da621", outcome: "published", healthCheck: "passed" }),
@@ -60,10 +62,6 @@ function scenarioData(mode) {
     event(-4320, portfolio, "Visits", "info", "Page loaded", { page: "Home page", clientIp: "198.51.100.91", httpStatus: 200, originResponseMs: 13, responseBytes: 4976, originProtocol: "HTTP/1.1" }),
     event(-12000, "server", "Auditd", "info", "Service configuration changed", { auditEventId: "315", rule: "demo_service_config", result: "success" }),
   ];
-  sites.push({
-    ...site("console.example", "Deployment Console", "DC", "31ac42e", -50),
-    timer: false, manualDeploy: true,
-  });
   for (const sample of sites) {
     sample.workflowRepo = sample.domain === catalog ? "shalev-os/mazonhaosher" : "shalev-os/oshercc";
     sample.onDeploy = () => setScenario("deploying", sample.domain);
