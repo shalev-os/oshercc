@@ -493,6 +493,13 @@ if (live) {
   byId("clear-filters").click();
 }
 const operations = (name) => byId("operations-" + name);
+const workspace = byId("operations-heading").closest("section");
+const sectionGrid = workspace.querySelector(".operations-workspace-grid");
+assert.equal(sectionGrid.children[0].id, "operations-triage");
+assert.equal(sectionGrid.children[1].id, "operations-release-verification");
+assert.equal(operations("verification").closest("details"), sectionGrid.children[1]);
+assert.ok(workspace.querySelector('a[href="#operations-release-verification"]'));
+
 const changeOperations = (name, value) => {
   operations(name).value = value;
   operations(name).dispatchEvent(new window.Event("change"));
