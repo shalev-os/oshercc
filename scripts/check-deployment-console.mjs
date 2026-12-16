@@ -481,6 +481,8 @@ if (live) {
   assert.match(alert.textContent, /Latest scan:.*Matching AIDE event near the scan.*Sample data/);
   assert.match(alert.textContent, /3\/3 monitored sites reported online.*do not establish/);
   assert.match(alert.textContent, /Timing alone does not tie/);
+  assert.match(alert.querySelector('[data-integrity="verification"]').textContent, /Not verified for this scan/);
+  assert.equal(alert.querySelector('[data-integrity="verification"]').dataset.verified, "false");
   assert.match(alert.textContent, /before accepting any new baseline/);
   alert.querySelector("button").click();
   assert.equal(byId("event-category").value, "AIDE");
@@ -695,3 +697,41 @@ const noExact = integrityAlertEvidence([], {lastScan:scanTime(0)}, [old], true, 
 assert.equal(noExact.event, null);
 assert.match(noExact.when, /No matching AIDE event.*freshness is unknown/);
 assert.match(noExact.checks, /does not rule out an approved change/);
+
+const proof = {status:"verified", commit:"1234567890abcdef".repeat(2) + "12345678",
+  verifiedFiles:2, source:"validated-deployment", actor:"dot"};
+const currentScan = {lastScan:scanTime(0), integrity:"changes"};
+const proofEvidence = (data, {offset = 0, liveMode = true, stamp = scanTime(0), sec = currentScan} = {}) => {
+  const findings = [integrityFinding(offset, {baseline:"changed", entries:2, deploymentProof:data}), publication];
+  return integrityAlertEvidence([], sec, findings, liveMode, stamp, scanEnd);
+};
+assert.match(proofEvidence(proof).verification, /^Matches a verified deployment · 1234567890ab · 2 verified files\. Deployed by Dot\.$/);
+assert.equal(proofEvidence(proof).deploymentVerified, true);
+assert.doesNotMatch(proofEvidence({...proof, actor:"unknown"}).verification, /Dot/);
+for (const ignored of [undefined, null, [], {...proof, verifiedFiles:0}, {...proof, verifiedFiles:1.2},
+  {...proof, source:"release-timestamp"}, {...proof, status:"partial"}, {...proof, actor:"operator"},
+  {...proof, commit:proof.commit.toUpperCase()}, {...proof, commit:proof.commit+"\n"}]) {
+  assert.match(proofEvidence(ignored).verification, /^Not verified for this scan/);
+}
+assert.equal(proofEvidence(proof, {liveMode:false}).deploymentVerified, false);
+assert.equal(proofEvidence(proof, {offset:-1}).deploymentVerified, false);
+assert.equal(proofEvidence(proof, {stamp:scanTime(-6)}).deploymentVerified, false);
+assert.equal(proofEvidence(proof, {stamp:null}).deploymentVerified, false);
+assert.equal(proofEvidence(proof, {sec:{...currentScan,integrity:"clean"}}).deploymentVerified, false);
+
+if (live) {
+  const {renderStatus} = await import(new URL("console.js", root));
+  const recent = Date.now() + 2000;
+  const at = offset => new Date(recent + offset).toISOString();
+  for (const [attested, offset, expected] of [[proof, 0, true], [undefined, 0, false],
+    [{...proof, verifiedFiles:0}, 0, false], [proof, -60000, false]]) {
+    renderStatus({...snapshot, sampled:at(0), security:{...snapshot.security, integrity:"changes", lastScan:at(0)},
+      events:{updated:at(0), entries:[{...event, time:at(offset), level:"warning",
+        details:{baseline:"changed", entries:2, deploymentProof:attested}}]}});
+    const warning = document.querySelector(".integrity-attention");
+    assert.ok(warning.open && !byId("attention-items").hidden, "Deployment proof never closes or hides the alert");
+    const row = warning.querySelector('[data-integrity="verification"]');
+    assert.equal(row.dataset.verified === "true", expected);
+    assert.match(row.textContent, expected ? /Matches a verified deployment.*Deployed by Dot/ : /Not verified for this scan/);
+  }
+}
