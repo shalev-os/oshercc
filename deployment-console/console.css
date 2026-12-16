@@ -297,12 +297,15 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 
 /* The phone layout is an operations pulse, not a scaled-down desktop grid. */
 .mobile-dock,.mobile-site-details{display:none}
+.scenario-options{display:contents}
 @media(max-width:650px){
   body{background:#edf2fb;padding-bottom:calc(4.6rem + env(safe-area-inset-bottom,0px))}
   main{width:calc(100% - 1.5rem);padding-bottom:2rem}
   .bar{position:relative;min-height:3.5rem;border:0;padding:.5rem .85rem;background:transparent}
   .bar .brand{display:grid;place-items:center;width:2.55rem;height:2.55rem;border:1px solid #dde5f3;border-radius:.85rem;background:#fff}
   .bar-actions{justify-content:flex-end;flex:1 1 12rem;gap:.3rem;font-size:.85rem;flex-wrap:wrap}
+  .bar .refresh-setting>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .bar #refresh-rate{max-width:5.45rem;min-height:2.25rem}
   .bar-actions #connection{max-width:100%;overflow-wrap:anywhere}
   .bar .dashboard-nav{display:none}
   h2[id],#overview{scroll-margin-top:.75rem}
@@ -326,8 +329,9 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .metrics>div{padding:.5rem .35rem;text-align:start;border-color:#ffffff2c;border-radius:.85rem;background:#ffffff14}
   .metrics strong{font-size:1.55rem;color:#fff}
   .metrics span{color:#e1e8ff;font-size:.69rem;line-height:1.2}
-  .hero #demo-controls{display:flex;overflow:auto;flex-wrap:nowrap;align-items:center;gap:.35rem;margin:0;padding:0 0 .25rem;scrollbar-color:#697bae transparent}
-  #demo-controls #scenario-description{flex:0 0 9rem;color:#e1e8ff;font-size:.7rem;white-space:normal}
+  .hero #demo-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin:0}
+  .hero .scenario-options{display:flex;overflow:auto;gap:.35rem;padding:0 0 .2rem;scrollbar-color:#697bae transparent}
+  #demo-controls #scenario-description{color:#e1e8ff;font-size:.7rem}
   #demo-controls button{flex:none;min-height:2.75rem;font-size:.72rem;color:#f9fbff;background:#17244a;border-color:#7686ad}
   #demo-controls button[aria-pressed="true"]{background:#e3eaff;color:#18264e;border-color:#e3eaff}
   .attention-summary{

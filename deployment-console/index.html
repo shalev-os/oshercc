@@ -22,7 +22,7 @@
     <div class="bar-actions">
       <a id="portfolio-link" href="/#projects" hidden>Portfolio</a>
       <span id="connection" role="status" hidden>Connecting</span>
-      <label class="refresh-setting">Refresh rate
+      <label class="refresh-setting"><span>Refresh rate</span>
         <select id="refresh-rate">
           <option value="0">Paused</option>
           <optgroup label="Seconds">
@@ -70,11 +70,13 @@
       </div>
       <div id="demo-controls" class="quick-controls" role="group" aria-label="Demo scenarios" hidden>
         <p id="scenario-description" aria-live="polite">All sample sites are live and file integrity checks passed.</p>
-        <button type="button" data-scenario="healthy" aria-pressed="true">Healthy</button>
-        <button type="button" data-scenario="deploying" aria-pressed="false">Deploying</button>
-        <button type="button" data-scenario="rollback" aria-pressed="false">Rollback</button>
-        <button type="button" data-scenario="integrity" aria-pressed="false">Integrity alert</button>
-        <button type="button" data-scenario="reliability" aria-pressed="false">Reliability investigation</button>
+        <div class="scenario-options">
+          <button type="button" data-scenario="healthy" aria-pressed="true">Healthy</button>
+          <button type="button" data-scenario="deploying" aria-pressed="false">Deploying</button>
+          <button type="button" data-scenario="rollback" aria-pressed="false">Rollback</button>
+          <button type="button" data-scenario="integrity" aria-pressed="false">Integrity alert</button>
+          <button type="button" data-scenario="reliability" aria-pressed="false">Reliability investigation</button>
+        </div>
       </div>
       <div class="metrics" aria-label="Production summary">
         <div><strong id="live">–</strong><span>Sites online</span></div>
