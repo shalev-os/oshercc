@@ -82,9 +82,30 @@ async function deploySite(target) {
   }
 }
 
+const expandedMobileSites = new Set();
+const mobileTools = document.querySelector(".mobile-tools");
+mobileTools?.addEventListener("click", event => {
+  if (event.target.closest("a")) mobileTools.open = false;
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && mobileTools?.open) {
+    mobileTools.open = false;
+    mobileTools.querySelector("summary").focus();
+  }
+});
+
 function renderSite(site) {
   const card = byId("site-card").content.cloneNode(true);
   const select = (className) => card.querySelector(className);
+  const details = select(".mobile-site-details");
+  details.setAttribute("aria-label", `Deployment details for ${site.domain}`);
+  const setExpanded = expanded => {
+    details.setAttribute("aria-expanded", String(expanded));
+    if (expanded) expandedMobileSites.add(site.domain);
+    else expandedMobileSites.delete(site.domain);
+  };
+  setExpanded(expandedMobileSites.has(site.domain));
+  details.addEventListener("click", () => setExpanded(details.getAttribute("aria-expanded") !== "true"));
   const badge = select(".badge");
   badge.textContent = site.deploying ? "Deploying" : site.failed ? "Deploy failed" : site.online ? "Online" : "Offline";
   badge.dataset.tone = site.deploying ? "warn" : site.failed || !site.online ? "error" : "ok";
@@ -651,6 +672,7 @@ function renderAttention(sites, security) {
   if (security.integrity === "failed") issues.push("File integrity scan failed");
 
   const status = byId("attention-status");
+  status.parentElement.dataset.state = issues.length ? "attention" : "healthy";
   const message = issues.length ? `${issues.length} active ${issues.length === 1 ? "issue" : "issues"}` : "No active issues in the latest sample";
   if (status.textContent !== message) status.textContent = message;
   const next = byId("attention-next");
