@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from event_explain_service import (CATEGORIES, LEVELS, MAX_PROVIDER_REQUEST_BYTES, TYPES,
+from event_explain_service import (CATEGORIES, ECONOMY_MODEL, LEVELS, MAX_PROVIDER_REQUEST_BYTES, MODEL, TYPES,
                                    clean, encode, Pilot, request_body, parse_model_response)
 
 
@@ -30,14 +30,15 @@ class EventExplanationTests(unittest.TestCase):
             digest = sha256(encode(clean({"status": 503}))).hexdigest()
             (Path(path) / f"{day}.attempt").write_text(digest)
             (Path(path) / f"{day}.json").write_text(json.dumps({"key": digest, "explanation": result}))
-            for status in (503, 500, 502, 504, 200, 202, 203, 204, 205, 206):
+            for status in (503, *range(200, 219)):
                 fresh = Pilot(path, "placeholder", fake)
                 self.assertEqual(fresh.explain({"status": status}, day), (200, {"explanation": result}))
-            self.assertEqual(fresh.explain({"status": 201}, day)[0], 429)
-            self.assertEqual(fresh.explain({"status": 502}, day)[0], 200)
-            self.assertEqual(len(calls), 9)
+            self.assertEqual(fresh.explain({"status": 219}, day)[0], 429)
+            self.assertEqual(fresh.explain({"status": 202}, day)[0], 200)
+            self.assertEqual([call[2] for call in calls], [MODEL] * 9 + [ECONOMY_MODEL] * 10)
             self.assertEqual(fresh.explain({"status": 201}, "2030-01-02")[0], 200)
-            self.assertEqual(len(calls), 10)
+            self.assertEqual(len(calls), 20)
+            self.assertEqual(calls[-1][2], MODEL)
 
     def test_failed_request_spends_reservation(self):
         with TemporaryDirectory() as path:
@@ -57,6 +58,10 @@ class EventExplanationTests(unittest.TestCase):
         facts = clean(dict(category=longest(CATEGORIES), type=longest(TYPES), level=longest(LEVELS),
                            status=599, ms=120000, nearbyErrors=999, nearbyServerErrors=999, stale=False))
         self.assertLessEqual(len(request_body(facts)), MAX_PROVIDER_REQUEST_BYTES)
+        self.assertEqual(json.loads(request_body(facts, ECONOMY_MODEL))["model"], ECONOMY_MODEL)
+        self.assertEqual(json.loads(request_body(facts, ECONOMY_MODEL))["max_output_tokens"], 800)
+        with self.assertRaises(ValueError):
+            request_body(facts, "arbitrary-model")
         with self.assertRaises(ValueError):
             request_body({"invalid": "x" * MAX_PROVIDER_REQUEST_BYTES})
 
