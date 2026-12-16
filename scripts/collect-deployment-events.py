@@ -11,6 +11,13 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+try:
+    from integrity_deployment_proof import load_proof
+except ImportError:
+    # Existing collector installations can still run without the optional proof reader.
+    def load_proof():
+        return None
+
 DOMAINS = ("osher.cc", "mazonhaosher.co.il")
 DIRECTORY = Path("/var/lib/osher-console-events")
 PAGE_VIEWS = Path("/var/log/nginx/osher-page-views.log")
@@ -197,6 +204,7 @@ def collect():
         "--output=json", "--output-fields=" + ",".join(("UNIT", "_SYSTEMD_UNIT", "MESSAGE", *JOURNAL_FIELDS)),
     ]
     events = []
+    deployment_proof = load_proof()
     # Bound each unit separately so a busy service cannot hide release events.
     for unit, (site, component) in UNIT_TYPES.items():
         output = subprocess.check_output([*command, "--unit", unit], text=True, timeout=2)
@@ -211,6 +219,11 @@ def collect():
                 continue
             level, text, context = details
             context.update(journal_details(record, unit))
+            if (deployment_proof and component == "AIDE" and context.get("baseline") == "changed"
+                and record.get("_SYSTEMD_UNIT") == unit
+                and context["timestampMicros"] == deployment_proof["scanTimestampMicros"]):
+                context["deploymentProof"] = {k: v for k, v in deployment_proof.items()
+                                              if k != "scanTimestampMicros"}
             date = datetime.fromtimestamp(context["timestampMicros"] / 1_000_000, timezone.utc)
             events.append(dict(time=date.isoformat(), site=site, component=component,
                                level=level, message=text, details=context))
@@ -342,6 +355,9 @@ def retain_events(recent):
         previous = json.loads((DIRECTORY / "events.json").read_text())
     except (OSError, ValueError):
         previous = []
+    # A proof must be re-established from the current trusted files on each run.
+    for event in previous:
+        event.get("details", {}).pop("deploymentProof", None)
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)).isoformat()
     unique = {}
     for event in [*previous, *recent]:
