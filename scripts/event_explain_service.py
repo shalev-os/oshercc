@@ -10,9 +10,11 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 ORIGIN = "https://deploy.osher.cc"
 ENDPOINT = "/api/event-explain"
-DAILY_AI_ATTEMPTS = 10
+DAILY_AI_ATTEMPTS = 20
+STANDARD_MODEL_SLOTS = 10
 MAX_PROVIDER_REQUEST_BYTES = 2048
 MODEL = "gpt-5.4-mini-2026-03-17"
+ECONOMY_MODEL = "gpt-6-luna"
 CATEGORIES = set("deploy build ci http integrity ssh audit security service kernel other".split())
 TYPES = set("rollback-failed rollback-restored health-check-failed published build-memory build-disk ci-deferred build-complete integrity-diff integrity-clean ssh-block http-response unclassified".split())
 LEVELS = {"info", "success", "warning", "error"}
@@ -54,9 +56,11 @@ def clean(raw):
                 stale=raw.get("stale") is True)
 
 
-def request_body(facts):
+def request_body(facts, model_id=MODEL):
+    if model_id not in (MODEL, ECONOMY_MODEL):
+        raise ValueError("model not allowed")
     payload = encode(dict(
-        model=MODEL, instructions=INSTRUCTIONS, input=encode(facts).decode("ascii"),
+        model=model_id, instructions=INSTRUCTIONS, input=encode(facts).decode("ascii"),
         reasoning={"effort": "none"}, service_tier="default", store=False,
         max_output_tokens=800, text={"format": {"type": "json_schema", "name": "event_explanation",
             "strict": True, "schema": {"type": "object",
@@ -84,8 +88,8 @@ def parse_model_response(data):
     return result
 
 
-def model(facts, key):
-    req = Request("https://api.openai.com/v1/responses", data=request_body(facts),
+def model(facts, key, model_id=MODEL):
+    req = Request("https://api.openai.com/v1/responses", data=request_body(facts, model_id),
                   headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
     with build_opener(RejectRedirect()).open(req, timeout=12) as response:
         body = response.read(32769)
@@ -117,7 +121,7 @@ class Pilot:
                     reserved_digest = marker.read_text(encoding="ascii")
                 except FileNotFoundError:
                     if available is None:
-                        available = marker, result_path
+                        available = marker, result_path, slot
                     continue
                 if reserved_digest != digest:
                     continue
@@ -131,13 +135,13 @@ class Pilot:
                 return 429, {"error": "AI request already attempted today"}
             if available is None:
                 return 429, {"error": "daily allowance used"}
-            marker, result_path = available
+            marker, result_path, slot = available
             with marker.open("x", encoding="ascii") as file:
                 file.write(digest)
                 file.flush()
                 os.fsync(file.fileno())
         try:
-            result = self.generate(facts, self.key)
+            result = self.generate(facts, self.key, MODEL if slot <= STANDARD_MODEL_SLOTS else ECONOMY_MODEL)
             tmp = result_path.with_suffix(".tmp")
             tmp.write_bytes(encode({"key": digest, "explanation": result}))
             tmp.replace(result_path)
