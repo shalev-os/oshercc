@@ -19,7 +19,7 @@ normal = document.styles["Normal"]
 normal.font.name = "Arial"
 normal.font.size = Pt(9)
 normal.font.color.rgb = RGBColor(0, 0, 0)
-normal.paragraph_format.line_spacing = Pt(10.2)
+normal.paragraph_format.line_spacing = Pt(9.6)
 normal.paragraph_format.space_before = Pt(0)
 normal.paragraph_format.space_after = Pt(0)
 normal.paragraph_format.widow_control = False
@@ -33,6 +33,8 @@ for i, line in enumerate(lines):
         continue
     previous = document.add_paragraph()
     fmt = previous.paragraph_format
+    if not line:
+        fmt.line_spacing = Pt(8)
     if i < 3:
         previous.alignment = WD_ALIGN_PARAGRAPH.CENTER
         fmt.left_indent = Pt(-23)
