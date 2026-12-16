@@ -1,0 +1,15 @@
+[Unit]
+Description=Request a read-only AIDE recheck after a protected configuration change
+ConditionPathExists=/etc/osher-aide.conf
+
+[Service]
+Type=oneshot
+StateDirectory=osher-integrity-recheck
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ExecCondition=/bin/bash -ec 'state=/var/lib/osher-integrity-recheck/last; now=$$(date +%%s); last=0; if test -r "$$state"; then read -r last < "$$state" || exit 1; fi; [[ $$last =~ ^[0-9]{1,10}$$ ]] || exit 1; (( now - last >= 3600 )) || exit 1; printf "%%s\\n" "$$now" > "$$state"'
+ExecStart=/usr/bin/systemctl start --no-block osher-integrity-check.service
