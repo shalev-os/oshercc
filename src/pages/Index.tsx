@@ -20,8 +20,8 @@ function Resume() {
   return <Dialog><DialogTrigger asChild><button className="so-secondary" type="button">View résumé <ArrowUpRight size={16} /></button></DialogTrigger>
     <DialogContent className="so-resume">
       <DialogTitle>Shalev Osher — résumé</DialogTitle>
-      <DialogDescription>Preview the résumé or download the PDF.</DialogDescription>
-      <a className="so-button" href={cv} download><Download size={16} /> Download PDF</a>
+      <DialogDescription>Preview the résumé or download a PDF or plain-text copy.</DialogDescription>
+      <div className="so-actions"><a className="so-button" href={cv} download><Download size={16} /> Download PDF</a><a className="so-button" href="/cv/shalev-osher-cv.txt" download><Download size={16} /> Download TXT</a></div>
       <div className="so-resume-document"><img src="/cv/shalev-osher-cv-preview.webp" alt="Résumé preview. Download the PDF for the full document." /></div>
     </DialogContent>
   </Dialog>;
@@ -41,7 +41,7 @@ function ContactPanel() {
     <div className="so-wrap so-contact-grid">
       <div><p className="so-label">Get in touch</p><h2>Let’s talk<br />systems.</h2><p>Have a role or project in technical support, infrastructure or DevOps? I’d like to hear what you’re working on.</p>
         <a className="so-email" href="mailto:shalev@osher.cc">shalev@osher.cc <ArrowUpRight size={21} /></a>
-        <p className="so-phone"><a href="tel:+972507223763">+972-50-722-3763</a> · Ashkelon, Israel</p>
+        <p className="so-phone"><a href="tel:+972507223763">+972-50-722-3763</a></p>
       </div>
       <form className="so-form" onSubmit={draft} onInput={() => setPrepared(false)}>
         <label>Your name<input name="name" autoComplete="name" required maxLength={100} /></label>
