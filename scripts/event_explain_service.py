@@ -56,16 +56,36 @@ def clean(raw):
                 stale=raw.get("stale") is True)
 
 
+def clean_review(raw):
+    entries = raw.get("candidates")
+    if type(entries) is not list or not 1 <= len(entries) <= 3:
+        raise ValueError("one to three review candidates required")
+    return {"mode": "review", "candidates": [clean(item) for item in entries]}
+
+
 def request_body(facts, model_id=MODEL):
     if model_id not in (MODEL, ECONOMY_MODEL):
         raise ValueError("model not allowed")
+    review = facts.get("mode") == "review"
+    if review:
+        instructions = (
+            "Rank listed infrastructure alerts by urgency, highest first. Use only evidence given, "
+            "distinguish measured effects from uncertainty, and do not infer compromise or an outage "
+            "from an alert alone. Return all zero-based input indices exactly once and a short plain "
+            "English reason for the order. Read-only triage: no commands, changes or invented details."
+        )
+        schema = {"type": "object", "additionalProperties": False, "required": ["order", "rationale"],
+                  "properties": {"order": {"type": "array", "items": {"type": "integer"}},
+                                 "rationale": {"type": "string"}}}
+    else:
+        instructions = INSTRUCTIONS
+        schema = {"type": "object", "properties": {key: {"type": "string"} for key in FIELDS},
+                  "additionalProperties": False, "required": list(FIELDS)}
     payload = encode(dict(
-        model=model_id, instructions=INSTRUCTIONS, input=encode(facts).decode("ascii"),
+        model=model_id, instructions=instructions, input=encode(facts).decode("ascii"),
         reasoning={"effort": "none"}, service_tier="default", store=False,
-        max_output_tokens=800, text={"format": {"type": "json_schema", "name": "event_explanation",
-            "strict": True, "schema": {"type": "object",
-            "properties": {key: {"type": "string"} for key in FIELDS},
-            "additionalProperties": False, "required": list(FIELDS)}}}))
+        max_output_tokens=450 if review else 800, text={"format": {"type": "json_schema",
+            "name": "urgent_review" if review else "event_explanation", "strict": True, "schema": schema}}))
     if len(payload) > MAX_PROVIDER_REQUEST_BYTES:
         raise ValueError("request too large")
     return payload
@@ -76,12 +96,19 @@ class RejectRedirect(HTTPRedirectHandler):
         return None
 
 
-def parse_model_response(data):
+def parse_model_response(data, review_count=None):
     if data.get("status") != "completed":
         raise ValueError("model did not complete")
     chunks = [part["text"] for item in data.get("output", []) if item.get("type") == "message"
               for part in item.get("content", []) if part.get("type") == "output_text"]
     result = json.loads("".join(chunks))
+    if review_count is not None:
+        if (type(result) is not dict or set(result) != {"order", "rationale"}
+            or type(result["order"]) is not list or any(type(i) is not int for i in result["order"])
+            or sorted(result["order"]) != list(range(review_count))
+            or type(result["rationale"]) is not str or not 0 < len(result["rationale"].strip()) <= 700):
+            raise ValueError("invalid review response")
+        return result
     if (type(result) is not dict or set(result) != set(FIELDS)
         or any(type(v) is not str or not v.strip() or len(v) > 1200 for v in result.values())):
         raise ValueError("invalid model response")
@@ -95,7 +122,8 @@ def model(facts, key, model_id=MODEL):
         body = response.read(32769)
         if len(body) > 32768:
             raise ValueError("model response too large")
-    return parse_model_response(json.loads(body))
+    count = len(facts["candidates"]) if facts.get("mode") == "review" else None
+    return parse_model_response(json.loads(body), count)
 
 
 class Pilot:
@@ -105,7 +133,9 @@ class Pilot:
         self.generate = generate
 
     def explain(self, raw, day=None):
-        facts = clean(raw)
+        review = raw.get("mode") == "review"
+        facts = clean_review(raw) if review else clean(raw)
+        result_key = "review" if review else "explanation"
         today = day or datetime.now(timezone.utc).date().isoformat()
         digest = sha256(encode(facts)).hexdigest()
         # The first slot retains the original filenames so upgrades count today's
@@ -128,24 +158,32 @@ class Pilot:
                 try:
                     cache = json.loads(result_path.read_bytes())
                     if cache.get("key") == digest:
-                        return 200, {"explanation": cache["explanation"]}
-                except (OSError, ValueError):
+                        return 200, {result_key: cache[result_key]}
+                except (OSError, ValueError, KeyError):
                     pass
                 # Don't spend again on a duplicate or failed request.
                 return 429, {"error": "AI request already attempted today"}
             if available is None:
                 return 429, {"error": "daily allowance used"}
+            if review:
+                try:
+                    with (self.path / (today + ".review")).open("x", encoding="ascii") as receipt:
+                        receipt.write(digest)
+                        receipt.flush()
+                        os.fsync(receipt.fileno())
+                except FileExistsError:
+                    return 429, {"error": "Review already ran today"}
             marker, result_path, slot = available
             with marker.open("x", encoding="ascii") as file:
                 file.write(digest)
                 file.flush()
                 os.fsync(file.fileno())
         try:
-            result = self.generate(facts, self.key, MODEL if slot <= STANDARD_MODEL_SLOTS else ECONOMY_MODEL)
+            result = self.generate(facts, self.key, ECONOMY_MODEL if review or slot > STANDARD_MODEL_SLOTS else MODEL)
             tmp = result_path.with_suffix(".tmp")
-            tmp.write_bytes(encode({"key": digest, "explanation": result}))
+            tmp.write_bytes(encode({"key": digest, result_key: result}))
             tmp.replace(result_path)
-            return 200, {"explanation": result}
+            return 200, {result_key: result}
         except Exception:
             # Don't echo provider replies, headers, or even error text back to the dashboard.
             return 503, {"error": "AI temporarily unavailable"}
@@ -171,7 +209,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != ENDPOINT:
             return self.send_json(404, {"error": "not found"})
-        self.send_json(200, {"enabled": self.server.pilot is not None})
+        enabled = self.server.pilot is not None
+        self.send_json(200, {"enabled": enabled, "reviewEnabled": enabled})
 
     def do_POST(self):
         if self.path != ENDPOINT:
@@ -188,6 +227,8 @@ class Handler(BaseHTTPRequestHandler):
             raw = json.loads(self.rfile.read(size))
             if type(raw) is not dict:
                 raise ValueError("event facts required")
+            if raw.get("mode") == "review":
+                clean_review(raw)
         except (ValueError, OSError):
             return self.send_json(400, {"error": "invalid request"})
         try:
