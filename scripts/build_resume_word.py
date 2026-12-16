@@ -1,6 +1,7 @@
 """Generate the editable Word résumé from the same copy used by the PDF."""
 
 from pathlib import Path
+from shutil import copyfile
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -64,9 +65,13 @@ for i, line in enumerate(lines):
     if line in headings:
         fmt.keep_with_next = True
 
-target = base.parent / "public" / "cv" / "shalev-osher-resume.docx"
+output = base.parent / "public" / "cv"
+target = output / "shalev-osher.docx"
 document.save(target)
 reopened = Document(target)
 span = "\n".join(p.text for p in reopened.paragraphs)
-assert "Ashkelon" not in span and "2023–2026" in span
+assert "Ashkelon" not in span and all(period in span for period in ("2021–2026", "2023–2026"))
 assert all(line in span for line in headings)
+
+for legacy in ("shalev-osher-resume.docx", "shalev-osher-cv.docx"):
+    copyfile(target, output / legacy)

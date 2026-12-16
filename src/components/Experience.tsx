@@ -54,7 +54,7 @@ export default function Experience() {
         <header className="career-heading">
           <p className="career-eyebrow">Career history</p>
           <h2 id="experience-heading">Where I’ve worked.</h2>
-          <p>From hands-on quality assurance to Tier 2 support for cloud telephony and production systems.</p>
+          <p>From hands-on quality assurance to cloud telephony and production support at Voicenter (2021–2026).</p>
         </header>
         <ol className="career-timeline">
           {experiencesData.map(({ company, role, period, description }) => (

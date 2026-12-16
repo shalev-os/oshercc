@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import "./portfolio.css";
 
 const nav = [["projects", "Work"], ["experience", "Experience"], ["education", "Credentials"], ["contact", "Contact"]];
-const cv = "/cv/shalev-osher-cv.pdf";
+const cv = "/cv/shalev-osher.pdf";
 const capabilities = [
   ["01", "Investigate", "Follow the evidence through logs, tickets and API responses.", "Kibana · SQL · APIs"],
   ["02", "Support", "Work across the layers that keep voice and cloud services running.", "VoIP · Asterisk · AWS"],
@@ -21,8 +21,8 @@ function Resume() {
     <DialogContent className="so-resume">
       <DialogTitle>Shalev Osher — résumé</DialogTitle>
       <DialogDescription>Preview the résumé or download a PDF or editable Word copy.</DialogDescription>
-      <div className="so-actions"><a className="so-button" href={cv} download><Download size={16} /> Download PDF</a><a className="so-button" href="/cv/shalev-osher-resume.docx" download><Download size={16} /> Download Word</a></div>
-      <div className="so-resume-document"><img src="/cv/shalev-osher-cv-preview.webp" alt="Résumé preview. Download the PDF for the full document." /></div>
+      <div className="so-actions"><a className="so-button" href={cv} download><Download size={16} /> Download PDF</a><a className="so-button" href="/cv/shalev-osher.docx" download><Download size={16} /> Download Word</a></div>
+      <div className="so-resume-document"><img src="/cv/shalev-osher-preview.webp" alt="Résumé preview. Download the PDF for the full document." /></div>
     </DialogContent>
   </Dialog>;
 }
