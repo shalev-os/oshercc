@@ -1,0 +1,23 @@
+[Unit]
+Description=Watch protected server configuration for a read-only integrity recheck
+After=local-fs.target
+
+[Path]
+PathChanged=/etc/nginx
+PathChanged=/etc/nginx/conf.d
+PathChanged=/etc/cloudflared
+PathChanged=/etc/ssh
+PathChanged=/etc/ssh/sshd_config.d
+PathChanged=/etc/fail2ban
+PathChanged=/etc/fail2ban/jail.d
+PathChanged=/etc/sudoers
+PathChanged=/etc/sudoers.d
+PathChanged=/etc/systemd/system
+PathChanged=/etc/audit
+PathChanged=/etc/audit/rules.d
+PathChanged=/usr/local/libexec
+PathChanged=/etc/osher-aide.conf
+Unit=osher-integrity-recheck.service
+
+[Install]
+WantedBy=multi-user.target
