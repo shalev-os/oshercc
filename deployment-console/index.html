@@ -307,14 +307,11 @@
           <option value="336">Last 14 days</option>
         </select></label>
         <button type="button" id="operations-copy" disabled>Copy handoff report</button>
+        <a href="#operations-release-verification" class="operations-jump">Jump to release verification</a>
         <span id="operations-report-status" role="status"></span>
       </div>
       <p id="operations-coverage">Waiting for a log snapshot.</p>
-      <div class="operations-grid">
-        <details open>
-          <summary>Release verification</summary>
-          <div id="operations-verification"></div>
-        </details>
+      <div class="operations-grid operations-workspace-grid">
         <details open id="operations-triage">
           <summary id="operations-triage-summary">Incident triage</summary>
           <section id="urgent-review" aria-labelledby="urgent-review-heading" hidden>
@@ -327,6 +324,10 @@
             <label><input type="checkbox" id="operations-reviewed"> Include reviewed incidents</label>
           </div>
           <div id="operations-incidents"></div>
+        </details>
+        <details open id="operations-release-verification">
+          <summary>Release verification</summary>
+          <div id="operations-verification"></div>
         </details>
         <details>
           <summary>Release history</summary>
