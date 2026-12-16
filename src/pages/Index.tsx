@@ -21,7 +21,7 @@ function Resume() {
     <DialogContent className="so-resume">
       <DialogTitle>Shalev Osher — résumé</DialogTitle>
       <DialogDescription>Preview the résumé or download a PDF or editable Word copy.</DialogDescription>
-      <div className="so-actions"><a className="so-button" href={cv} download><Download size={16} /> Download PDF</a><a className="so-button" href="/cv/shalev-osher-cv.docx" download><Download size={16} /> Download Word</a></div>
+      <div className="so-actions"><a className="so-button" href={cv} download><Download size={16} /> Download PDF</a><a className="so-button" href="/cv/shalev-osher-resume.docx" download><Download size={16} /> Download Word</a></div>
       <div className="so-resume-document"><img src="/cv/shalev-osher-cv-preview.webp" alt="Résumé preview. Download the PDF for the full document." /></div>
     </DialogContent>
   </Dialog>;

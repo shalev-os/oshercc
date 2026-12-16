@@ -64,7 +64,7 @@ for i, line in enumerate(lines):
     if line in headings:
         fmt.keep_with_next = True
 
-target = base.parent / "public" / "cv" / "shalev-osher-cv.docx"
+target = base.parent / "public" / "cv" / "shalev-osher-resume.docx"
 document.save(target)
 reopened = Document(target)
 span = "\n".join(p.text for p in reopened.paragraphs)
