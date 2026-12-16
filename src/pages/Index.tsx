@@ -1,31 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, Download, Github, Linkedin, Menu, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Github, Linkedin, Menu, X } from "lucide-react";
 import portrait from "@/assets/profile-photo.jpeg";
 import SelectedWork from "@/components/SelectedWork";
 import Experience from "@/components/Experience";
 import Education from "@/components/Education";
 import CommandPalette from "@/components/CommandPalette";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import Resume from "@/components/Resume";
 import "./portfolio.css";
 
 const nav = [["projects", "Work"], ["experience", "Experience"], ["education", "Credentials"], ["contact", "Contact"]];
-const cv = "/cv/shalev-osher.pdf";
 const capabilities = [
   ["01", "Investigate", "Follow the evidence through logs, tickets and API responses.", "Kibana · SQL · APIs"],
   ["02", "Support", "Work across the layers that keep voice and cloud services running.", "VoIP · Asterisk · AWS"],
   ["03", "Build", "Turn recurring problems into clearer workflows and repeatable releases.", "Windows Server · Linux · CI/CD"],
 ];
-
-function Resume() {
-  return <Dialog><DialogTrigger asChild><button className="so-secondary" type="button">View résumé <ArrowUpRight size={16} /></button></DialogTrigger>
-    <DialogContent className="so-resume">
-      <DialogTitle>Shalev Osher — résumé</DialogTitle>
-      <DialogDescription>Preview the résumé or download a PDF or editable Word copy.</DialogDescription>
-      <div className="so-actions"><a className="so-button" href={cv} download><Download size={16} /> Download PDF</a><a className="so-button" href="/cv/shalev-osher.docx" download><Download size={16} /> Download Word</a></div>
-      <div className="so-resume-document"><img src="/cv/shalev-osher-preview.webp" alt="Résumé preview. Download the PDF for the full document." /></div>
-    </DialogContent>
-  </Dialog>;
-}
 
 function ContactPanel() {
   const [prepared, setPrepared] = useState(false);
