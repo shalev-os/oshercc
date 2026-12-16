@@ -1,58 +1,66 @@
 SHALEV OSHER
-shalev@osher.cc | +972-50-722-3763
+shalev@osher.cc | +972507223763
 linkedin.com/in/shalev-osher
 
-PROFESSIONAL SUMMARY
-Experienced technical support specialist with a track record of keeping servers and microservices running smoothly and resolving technical issues promptly. Strong background in networking, system administration, and database querying. Proficient in SQL, Kibana, and AWS for log analysis and service monitoring. Experienced in improving support workflows, meeting SLAs, and maintaining high-quality customer service.
+Professional Summary
+Experienced Technical Support Specialist with a proven track record of ensuring smooth operation of servers and
+microservices. Skilled in troubleshooting and resolving technical issues promptly.
+Strong background in networking, system administration, and database querying. Proficient in SQL, Kibana, and
+AWS for log analysis and service monitoring.
+Experienced in managing technical support environments, improving workflows, and ensuring SLA compliance
+while maintaining high-quality customer service.
 
-EXPERIENCE
+Experience
+Voicenter – Tier 2 Technical Support Specialist | 2023–2026
+• Collaborate closely with Development and DevOps teams using Jira to resolve issues, configure
+  workflows, and improve system performance.
+• Provide advanced technical support for VIP and standard clients across the company’s platforms,
+  including call center systems, API integrations, Kibana logs, networking, and AWS environments.
+• Conduct QA testing on features and servers based on Development and DevOps requirements.
+• Support Tier 1 engineers with advanced troubleshooting and configuration guidance.
+• Co-developed internal troubleshooting tools with the Development team to improve Tier 1 efficiency.
+• Diagnose and resolve critical issues across production servers using monitoring tools such as PRTG.
+• Deliver training and ongoing technical support to end users across software, hardware, and network
+  systems.
 
-Voicenter | Tier 2 Technical Support Specialist | 2023–2026
-- Collaborated with Development and DevOps teams in Jira to resolve issues, configure workflows, and improve system performance.
-- Provided advanced support to VIP and standard clients across call center systems, API integrations, networking, and AWS environments, using Kibana logs to investigate issues.
-- Conducted QA testing on features and servers based on Development and DevOps requirements.
-- Supported Tier 1 engineers with advanced troubleshooting and configuration guidance.
-- Co-developed internal troubleshooting tools with the Development team to improve Tier 1 efficiency.
-- Diagnosed and resolved critical production server issues using monitoring tools such as PRTG.
-- Trained end users and provided ongoing support across software, hardware, and networks.
+Voicenter – Technical Support Specialist (Strategic Customers)
+• Provided technical support for cloud-based telephony systems.
+• Wrote technical documentation, guides, and conducted training sessions.
+• Handled complex escalations for strategic enterprise clients.
+• Managed accounts of key enterprise customers on-site and remotely.
+• Worked with Asterisk, SQL, and cross-functional engineering teams.
 
-Voicenter | Technical Support Specialist, Strategic Customers
-- Provided technical support for cloud-based telephony systems.
-- Wrote technical documentation and guides and conducted training sessions.
-- Handled complex escalations for strategic enterprise clients.
-- Managed key enterprise customer accounts on-site and remotely.
-- Worked with Asterisk, SQL, and cross-functional engineering teams.
+Voicenter – Tier 1 Technical Support Engineer
+• Conducted analysis of VoIP networks and computer systems.
+• Resolved VoIP connectivity and configuration issues.
+• Improved network security and system performance.
+• Provided initial technical support via phone, email, and ticketing systems.
+• Managed support tickets, escalations, and customer communication.
 
-Voicenter | Tier 1 Technical Support Engineer
-- Analyzed VoIP networks and computer systems.
-- Resolved VoIP connectivity and configuration issues.
-- Improved network security and system performance.
-- Provided initial technical support by phone, email, and ticketing systems.
-- Managed support tickets, escalations, and customer communications.
+ILDC – Quality Assurance Tester | 2018–2021
+• Performed QA testing in Sagemcom LAB for HOT (Altech) set-top box products.
+• Executed daily validation tests to ensure compliance with technical specifications and quality standards.
 
-ILDC | Quality Assurance Tester | 2018–2021
-- Tested HOT (Altech) set-top boxes in the Sagemcom lab.
-- Ran daily validation tests against technical specifications and quality standards.
+IDF – Military Service
+• Performed vehicle maintenance and diagnostic testing using specialized equipment.
+• Installed and maintained mechanical systems following strict operational procedures and safety
+  standards.
 
-IDF | Military Service
-- Performed vehicle maintenance and diagnostic testing using specialized equipment.
-- Installed and maintained mechanical systems in accordance with operational procedures and safety standards.
-
-EDUCATION
-Kernelios | Cyber / Computer Forensics & Counterterrorism | 2023
+Education
+Kernelios – Cyber / Computer Forensics & Counterterrorism | 2023
 Certified Hands-On Cyber Security Specialist + MCSA + Linux (450 hours)
 
-SKILLS
-- Technical support (Tier 1–2, enterprise)
-- Networking and VoIP systems
-- AWS, Kibana, and PRTG monitoring
-- SQL and database queries
-- Troubleshooting and root cause analysis
-- QA testing
-- Ticketing systems, SLA workflows, and Jira
-- Linux and Windows environments
+Skills
+• Technical Support (Tier 1–2, Enterprise)
+• Networking & VoIP Systems
+• AWS, Kibana, PRTG Monitoring
+• SQL & Database Queries
+• Troubleshooting & Root Cause Analysis
+• QA Testing
+• Ticketing Systems (SLA workflows, Jira)
+• Linux / Windows environments
 
-ADDITIONAL INFORMATION
-- Languages: native Hebrew, fluent English.
-- Fast learner, highly motivated, with strong analytical skills.
-- Strong understanding of network workflows and system operations.
+Additional Information
+• Languages: Native Hebrew, Fluent English
+• Fast learner, highly motivated, strong analytical thinking
+• Strong understanding of network workflows and system operations
