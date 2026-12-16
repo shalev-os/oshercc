@@ -92,6 +92,22 @@ try {
   globalThis.setInterval = setInterval;
 }
 
+const mobileDetail = () => document.querySelector(".mobile-site-details");
+const mobileTools = document.querySelector(".mobile-tools");
+assert.equal(mobileDetail().getAttribute("aria-expanded"), "false");
+assert.match(mobileDetail().getAttribute("aria-label"), /Deployment details for/);
+mobileDetail().click();
+assert.equal(mobileDetail().getAttribute("aria-expanded"), "true");
+byId("refresh").click();
+await new Promise(setImmediate);
+assert.equal(mobileDetail().getAttribute("aria-expanded"), "true", "refresh keeps open mobile cards");
+mobileDetail().click();
+assert.equal(mobileDetail().getAttribute("aria-expanded"), "false");
+mobileTools.open = true;
+document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
+assert.equal(mobileTools.open, false);
+assert.equal(document.activeElement, mobileTools.querySelector("summary"));
+
 assert.equal(byId("demo-controls").hidden, live);
 assert.equal(byId("live-controls").hidden, !live);
 assert.equal(byId("portfolio-link").hidden, live);
@@ -107,7 +123,7 @@ assert.equal(byId("audit-watches").textContent, "8");
 assert.equal(byId("ssh-blocked").textContent, "1");
 
 if (live) {
-  assert.equal(requests, 3);
+  assert.equal(requests, 4);
   assert.equal(byId("traffic-table").hidden, true);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
@@ -316,6 +332,7 @@ if (live) {
   assert.equal(events()[0].querySelector(".event-pinned").textContent, "Pinned");
   byId("pinned-events").click();
   scenario("rollback");
+  assert.equal(byId("attention-status").parentElement.dataset.state, "attention");
   assert.equal(events().length, 1);
   assert.equal(events()[0].querySelector(".event-inspect").textContent, pinnedMessage);
   events()[0].querySelector(".event-inspect").click();
@@ -324,6 +341,7 @@ if (live) {
   assert.match(byId("event-count").textContent, /No pinned events/);
   byId("pinned-events").click();
   scenario("healthy");
+  assert.equal(byId("attention-status").parentElement.dataset.state, "healthy");
   assert.equal(events().length, 5);
   byId("clear-filters").click();
   assert.equal(document.querySelectorAll("[data-range]").length, 6);

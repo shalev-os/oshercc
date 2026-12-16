@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Deployment Console · Osher</title>
   <link rel="stylesheet" href="console.css">
   <script type="module" src="entry.js"></script>
@@ -22,7 +22,7 @@
     <div class="bar-actions">
       <a id="portfolio-link" href="/#projects" hidden>Portfolio</a>
       <span id="connection" role="status" hidden>Connecting</span>
-      <label class="refresh-setting">Refresh rate
+      <label class="refresh-setting"><span>Refresh rate</span>
         <select id="refresh-rate">
           <option value="0">Paused</option>
           <optgroup label="Seconds">
@@ -46,6 +46,21 @@
       <button id="refresh" type="button" hidden>Refresh</button>
     </div>
   </header>
+  <nav class="mobile-dock" aria-label="Dashboard navigation">
+    <a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg>Pulse</a>
+    <a href="#sites-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>Sites</a>
+    <a href="#activity-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h11"/></svg>Events</a>
+    <a href="#security-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 22 2-1c4-2 6-5 6-9V5l-8-3-8 3v7c0 4 2 7 6 9z"/><path d="m9 12 2 2 4-4"/></svg>Security</a>
+    <details class="mobile-tools">
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>More</summary>
+      <div>
+        <a href="#host-heading">Host health</a>
+        <a href="#operations-heading">Operations</a>
+        <a href="#reliability-heading">Reliability</a>
+        <a href="#reports-heading">Reports</a>
+      </div>
+    </details>
+  </nav>
   <main>
     <section class="hero" id="overview">
       <div class="hero-content">
@@ -55,11 +70,13 @@
       </div>
       <div id="demo-controls" class="quick-controls" role="group" aria-label="Demo scenarios" hidden>
         <p id="scenario-description" aria-live="polite">All sample sites are live and file integrity checks passed.</p>
-        <button type="button" data-scenario="healthy" aria-pressed="true">Healthy</button>
-        <button type="button" data-scenario="deploying" aria-pressed="false">Deploying</button>
-        <button type="button" data-scenario="rollback" aria-pressed="false">Rollback</button>
-        <button type="button" data-scenario="integrity" aria-pressed="false">Integrity alert</button>
-        <button type="button" data-scenario="reliability" aria-pressed="false">Reliability investigation</button>
+        <div class="scenario-options">
+          <button type="button" data-scenario="healthy" aria-pressed="true">Healthy</button>
+          <button type="button" data-scenario="deploying" aria-pressed="false">Deploying</button>
+          <button type="button" data-scenario="rollback" aria-pressed="false">Rollback</button>
+          <button type="button" data-scenario="integrity" aria-pressed="false">Integrity alert</button>
+          <button type="button" data-scenario="reliability" aria-pressed="false">Reliability investigation</button>
+        </div>
       </div>
       <div class="metrics" aria-label="Production summary">
         <div><strong id="live">–</strong><span>Sites online</span></div>
@@ -407,6 +424,7 @@
     <article class="card site-card">
       <div class="card-top"><span class="site-mark" aria-hidden="true"></span><span class="badge"></span></div>
       <h3></h3><a class="site-url" target="_blank" rel="noopener"></a>
+      <button class="mobile-site-details" type="button" aria-expanded="false">Details</button>
       <div class="build-window">
         <div class="build-window-head"><span>Next build time</span><span class="timer-state"></span></div>
         <div class="build-window-time"><strong class="build-countdown"></strong><time class="next-build"></time></div>
