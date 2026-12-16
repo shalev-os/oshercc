@@ -222,7 +222,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .json-panel :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:700px){.bar{flex-wrap:wrap;gap:.45rem .7rem}.dashboard-nav{order:1;flex-basis:100%;padding:.25rem 0 .3rem}}
 @media(max-width:740px){.hero{grid-template-columns:1fr;gap:.9rem}.metrics{grid-row:2}#demo-controls{grid-row:auto}.log-primary{grid-template-columns:repeat(2,minmax(0,1fr))}.log-primary label:first-child{grid-column:1/-1}}
-@media(max-width:650px){.sites{grid-template-columns:1fr}.bar-actions{gap:.5rem}.activity-chart{grid-template-columns:repeat(3,minmax(0,1fr))}.activity li{grid-template-columns:7ch minmax(0,1fr);gap:.25rem .6rem}.activity time{grid-column:2;text-align:left}}
+@media (max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse){.sites{grid-template-columns:1fr}.bar-actions{gap:.5rem}.activity-chart{grid-template-columns:repeat(3,minmax(0,1fr))}.activity li{grid-template-columns:7ch minmax(0,1fr);gap:.25rem .6rem}.activity time{grid-column:2;text-align:left}}
 @media(max-width:460px){h2[id],#overview{scroll-margin-top:1rem}.bar{position:static;height:auto;min-height:64px;gap:.5rem;flex-wrap:wrap;padding-block:.65rem}.bar-actions{flex-wrap:wrap}.bar-actions button{padding:.45rem .65rem}}
 .health-summary{padding:.8rem 1rem}
 .attention-summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem .75rem;border:1px solid var(--line);border-radius:var(--panel-radius);background:var(--panel)}
@@ -258,7 +258,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 }
 .console-footer nav{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin-inline-start:auto}
 .console-footer nav a{text-underline-offset:.2em}
-@media(max-width:650px){.console-footer nav{flex-basis:100%;margin-inline-start:0}}
+@media (max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse){.console-footer nav{flex-basis:100%;margin-inline-start:0}}
 
 @supports (grid-template-rows: subgrid) {
   .site-card,.security-grid .security-card,.host-grid article.host-card{display:grid;grid-template-rows:subgrid}
@@ -300,10 +300,10 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 /* The phone layout is an operations pulse, not a scaled-down desktop grid. */
 .mobile-dock,.mobile-site-details{display:none}
 .scenario-options{display:contents}
-@media(max-width:650px){
-  /* Extend the header tone into Safari's top safe area. */
-  :root{background:var(--brand-paper)}
-  body{background:#faf9f6;padding-bottom:calc(4.6rem + env(safe-area-inset-bottom,0px))}
+@media (max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse){
+  /* Safari can sample the document canvas for its status bar. Keep all three surfaces white. */
+  :root,body,.bar{background-color:#fff}
+  body{padding-bottom:calc(4.6rem + env(safe-area-inset-bottom,0px))}
   main{width:calc(100% - 1.5rem);padding:.75rem 0 2rem}
   .bar{position:relative;min-height:calc(58px + env(safe-area-inset-top,0px));padding:.35rem 18px;padding-top:calc(.35rem + env(safe-area-inset-top,0px));padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
   .bar-actions{justify-content:flex-end;flex:1 1 10rem;gap:.3rem;font-size:.85rem;flex-wrap:wrap}
@@ -314,7 +314,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .bar .dashboard-nav{display:none}
   h2[id],#overview{scroll-margin-top:.75rem}
   .hero{
-    position:relative;gap:.85rem;padding:1.05rem;min-width:0;
+    position:relative;grid-template-columns:minmax(0,1fr);gap:.85rem;padding:1.05rem;min-width:0;
     border:1px solid #dfddd5;border-top:3px solid var(--accent);border-radius:1.15rem;
     background:#fff;color:var(--ink);
     box-shadow:0 10px 24px -18px #24263c4d;
@@ -344,7 +344,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   #attention-status{font-size:.86rem;font-weight:650}
   .attention-summary ul,.attention-summary #attention-next{grid-column:1/-1;margin-top:.55rem}
   #attention-next{padding:.45rem .6rem;border-radius:.55rem;background:#fff1d2}
-  .production-grid{gap:.5rem}
+  .production-grid{grid-template-columns:minmax(0,1fr);gap:.5rem}
   .production-grid .site-card{
     display:grid;grid-row:auto;grid-template-rows:auto auto;grid-template-columns:2.25rem minmax(0,1fr) auto;
     gap:.15rem .6rem;align-items:center;padding:.7rem;border-color:#e3e0d8;border-radius:1rem
@@ -376,7 +376,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 }
 
 /* Reflow narrow sections instead of squeezing text into single-letter columns. */
-@media(max-width:650px){
+@media (max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse){
   .bar-actions #connection{min-width:0;overflow-wrap:break-word}
   .site-card .badge{max-width:min(32vw,8rem);overflow-wrap:break-word}
   .site-card :is(h3,.site-url,dd),.host-card strong,.event-detail,.event-context dd{
