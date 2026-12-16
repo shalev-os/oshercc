@@ -65,6 +65,38 @@ class EventExplanationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             request_body({"invalid": "x" * MAX_PROVIDER_REQUEST_BYTES})
 
+    def test_review_maintains_shared_budget_and_privacy(self):
+        calls = []
+        def fake(facts, key, model):
+            calls.append((facts, model))
+            return {"order": [1, 0], "rationale": "A measured error comes first."}
+        one = {"mode": "review", "candidates": [{"status": 200, "path": "/private"}, {"status": 503}]}
+        two = {"mode": "review", "candidates": [{"status": 404}]}
+        with TemporaryDirectory() as path:
+            day = "2030-02-03"
+            service = Pilot(path, "placeholder", fake)
+            self.assertEqual(service.explain(one, day)[0], 200)
+            fresh = Pilot(path, "placeholder", fake)
+            self.assertEqual(fresh.explain(one, day)[1]["review"]["order"], [1, 0])
+            self.assertEqual(fresh.explain(two, day)[0], 429)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][1], ECONOMY_MODEL)
+            self.assertNotIn(b"/private", request_body(calls[0][0], ECONOMY_MODEL))
+            self.assertLessEqual(len(request_body({"mode": "review", "candidates": calls[0][0]["candidates"] * 1 + [calls[0][0]["candidates"][0]]}, ECONOMY_MODEL)), MAX_PROVIDER_REQUEST_BYTES)
+            self.assertTrue((Path(path) / f"{day}.attempt").exists())
+            self.assertTrue((Path(path) / f"{day}.review").exists())
+            with self.assertRaises(ValueError):
+                service.explain({"mode": "review", "candidates": [{}, {}, {}, {}]}, day)
+
+    def test_review_response_rejects_duplicate_or_out_of_range_indices(self):
+        def provider(order):
+            return {"status": "completed", "output": [{"type": "message", "content":
+                    [{"type": "output_text", "text": json.dumps({"order": order, "rationale": "Evidence."})}]}]}
+        self.assertEqual(parse_model_response(provider([1, 0]), 2)["order"], [1, 0])
+        for order in ([1, 1], [2, 0], [True, 0], [0]):
+            with self.assertRaises(ValueError):
+                parse_model_response(provider(order), 2)
+
     def test_rejects_incomplete_model_output(self):
         with self.assertRaises(ValueError):
             parse_model_response({"status": "incomplete", "output": []})
