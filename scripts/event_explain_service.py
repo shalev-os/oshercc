@@ -1,6 +1,7 @@
 """Opt-in, loopback-only AI event explanation service; no external packages."""
 from datetime import datetime, timezone
 from hashlib import sha256
+from fcntl import flock, LOCK_EX
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
@@ -9,6 +10,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 ORIGIN = "https://deploy.osher.cc"
 ENDPOINT = "/api/event-explain"
+DAILY_AI_ATTEMPTS = 5
 MODEL = "gpt-5.4-mini-2026-03-17"
 CATEGORIES = set("deploy build ci http integrity ssh audit security service kernel other".split())
 TYPES = set("rollback-failed rollback-restored health-check-failed published build-memory build-disk ci-deferred build-complete integrity-diff integrity-clean ssh-block http-response unclassified".split())
@@ -100,23 +102,39 @@ class Pilot:
     def explain(self, raw, day=None):
         facts = clean(raw)
         today = day or datetime.now(timezone.utc).date().isoformat()
-        marker = self.path / (today + ".attempt")
-        result_path = self.path / (today + ".json")
         digest = sha256(encode(facts)).hexdigest()
-        try:
-            # Reserve before contacting the model. Duplicate or failed attempts cannot retry.
+        # The first slot retains the original filenames so upgrades count today's
+        # existing usage and preserve the cached explanation.
+        with (self.path / (today + ".lock")).open("a", encoding="ascii") as lock:
+            flock(lock, LOCK_EX)
+            available = None
+            for slot in range(1, DAILY_AI_ATTEMPTS + 1):
+                prefix = today if slot == 1 else f"{today}.{slot}"
+                marker = self.path / (prefix + ".attempt")
+                result_path = self.path / (prefix + ".json")
+                try:
+                    reserved_digest = marker.read_text(encoding="ascii")
+                except FileNotFoundError:
+                    if available is None:
+                        available = marker, result_path
+                    continue
+                if reserved_digest != digest:
+                    continue
+                try:
+                    cache = json.loads(result_path.read_bytes())
+                    if cache.get("key") == digest:
+                        return 200, {"explanation": cache["explanation"]}
+                except (OSError, ValueError):
+                    pass
+                # Don't spend again on a duplicate or failed request.
+                return 429, {"error": "AI request already attempted today"}
+            if available is None:
+                return 429, {"error": "daily allowance used"}
+            marker, result_path = available
             with marker.open("x", encoding="ascii") as file:
                 file.write(digest)
                 file.flush()
                 os.fsync(file.fileno())
-        except FileExistsError:
-            try:
-                cache = json.loads(result_path.read_bytes())
-                if cache.get("key") == digest:
-                    return 200, {"explanation": cache["explanation"]}
-            except (OSError, ValueError):
-                pass
-            return 429, {"error": "daily allowance used"}
         try:
             result = self.generate(facts, self.key)
             tmp = result_path.with_suffix(".tmp")

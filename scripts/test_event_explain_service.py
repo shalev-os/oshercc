@@ -1,7 +1,9 @@
+from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from event_explain_service import clean, Pilot, request_body, parse_model_response
+from event_explain_service import clean, encode, Pilot, request_body, parse_model_response
 
 
 class EventExplanationTests(unittest.TestCase):
@@ -22,12 +24,19 @@ class EventExplanationTests(unittest.TestCase):
             def fake(*args):
                 calls.append(args)
                 return result
-            pilot = Pilot(path, "placeholder", fake)
-            self.assertEqual(pilot.explain({"status": 503}, "2030-01-01"), (200, {"explanation": result}))
-            fresh = Pilot(path, "placeholder", fake)
-            self.assertEqual(fresh.explain({"status": 503}, "2030-01-01")[0], 200)
-            self.assertEqual(fresh.explain({"status": 500}, "2030-01-01")[0], 429)
-            self.assertEqual(len(calls), 1)
+            # Simulate a successful first request made by the previous release.
+            day = "2030-01-01"
+            digest = sha256(encode(clean({"status": 503}))).hexdigest()
+            (Path(path) / f"{day}.attempt").write_text(digest)
+            (Path(path) / f"{day}.json").write_text(json.dumps({"key": digest, "explanation": result}))
+            for status in (503, 500, 502, 504, 200):
+                fresh = Pilot(path, "placeholder", fake)
+                self.assertEqual(fresh.explain({"status": status}, day), (200, {"explanation": result}))
+            self.assertEqual(fresh.explain({"status": 201}, day)[0], 429)
+            self.assertEqual(fresh.explain({"status": 502}, day)[0], 200)
+            self.assertEqual(len(calls), 4)
+            self.assertEqual(fresh.explain({"status": 201}, "2030-01-02")[0], 200)
+            self.assertEqual(len(calls), 5)
 
     def test_failed_request_spends_reservation(self):
         with TemporaryDirectory() as path:
@@ -39,6 +48,8 @@ class EventExplanationTests(unittest.TestCase):
             self.assertNotIn("secret", str(result))
             self.assertEqual(service.explain({}, "2030-01-01")[0], 429)
             self.assertTrue((Path(path) / "2030-01-01.attempt").exists())
+            self.assertEqual(service.explain({"status": 200}, "2030-01-01")[0], 503)
+            self.assertTrue((Path(path) / "2030-01-01.2.attempt").exists())
 
     def test_rejects_incomplete_model_output(self):
         with self.assertRaises(ValueError):
