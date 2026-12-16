@@ -71,7 +71,7 @@ const translations: Record<string, string> = {
   "contact.email": "Email",
   "contact.phone": "Phone",
   "contact.location": "Location",
-  "contact.locationVal": "Ashkelon, Israel",
+  "contact.locationVal": "Israel",
   "contact.fullName": "Full Name",
   "contact.emailPlaceholder": "Email",
   "contact.messagePlaceholder": "How can I help you?",
