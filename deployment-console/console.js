@@ -1,4 +1,4 @@
-import { eventExplanationPanel } from "./event-explanation-panel.js";
+import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
 import { downloadFile } from "./download.js";
 import { updateOperationsEvents, updateOperationsStatus } from "./operations.js";
 
@@ -626,7 +626,7 @@ function renderEvents() {
       actions.append(investigate, pin, download, copy, copyStatus);
       item.append(eventExplanationPanel(event, eventEntries, { live: liveMode,
         stale: byId("connection").dataset.stale === "true",
-        key }), eventNavigation(index), actions, json);
+        updated: eventsUpdated, key }), eventNavigation(index), actions, json);
     }
     return item;
   }));
@@ -845,9 +845,10 @@ async function refresh() {
   try {
     const response = await fetch("api/status", { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error("Status unavailable");
-    renderStatus(await response.json());
+    const data = await response.json();
     byId("connection").textContent = "Live";
     byId("connection").dataset.stale = "false";
+    renderStatus(data);
   } catch {
     byId("connection").textContent = "Live status unavailable";
     byId("connection").dataset.stale = "true";
@@ -856,6 +857,7 @@ async function refresh() {
     const next = byId("attention-next");
     next.textContent = "First check: retry refresh before acting on the last sample.";
     next.hidden = false;
+    renderEvents();
   } finally {
     button.disabled = false;
   }
@@ -1093,6 +1095,7 @@ function startEventStream() {
 
 export function startLive() {
   liveMode = true;
+  primeEventAiAvailability();
   byId("live-controls").hidden = false;
   byId("host-activity").hidden = false;
   const views = {

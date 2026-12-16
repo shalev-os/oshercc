@@ -1,12 +1,12 @@
-import { explanationFacts, localExplanation, validExplanation } from "./event-explanations.js";
+import { explanationFacts, localEvidence, localExplanation, validExplanation } from "./event-explanations.js";
 
 const fields = [
-  ["summary", "What happened"], ["impact", "Impact"], ["checks", "Next checks"], ["uncertainty", "Evidence limits"],
+  ["summary", "What happened"], ["impact", "Impact"], ["checks", "First check"], ["uncertainty", "Evidence & freshness"],
 ];
 const states = new Map();
 let serviceStatus;
 
-function serviceEnabled() {
+export function primeEventAiAvailability() {
   serviceStatus ??= fetch("/api/event-explain", { redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(4000), headers: {Accept: "application/json"} })
     .then(response => response.ok && response.json())
@@ -27,8 +27,9 @@ function renderSections(element, result) {
   element.replaceChildren(list);
 }
 
-export function eventExplanationPanel(event, events, { live, stale, key }) {
+export function eventExplanationPanel(event, events, { live, stale, updated, key }) {
   const facts = explanationFacts(event, events, stale);
+  const builtIn = localExplanation(facts, localEvidence(event, events, {live, stale, updated}));
   const panel = document.createElement("section");
   panel.className = "event-explanation";
   panel.setAttribute("aria-label", "Event explanation");
@@ -60,13 +61,13 @@ export function eventExplanationPanel(event, events, { live, stale, key }) {
       ? "AI-generated interpretation. Verify important conclusions against the evidence."
       : live ? "Built-in explanation based on event data. No data sent to AI."
       : "Built-in explanation of sample data. The public demo never calls AI.";
-    renderSections(sections, state.result || localExplanation(facts));
+    renderSections(sections, state.result || builtIn);
     status.textContent = state.status || "";
     explain.disabled = state.pending || Boolean(state.result);
   }
   update();
   if (live) {
-    serviceEnabled().then(enabled => {
+    serviceStatus?.then(enabled => {
       explain.hidden = !enabled;
       if (!enabled) status.textContent = "AI pilot is not active on this dashboard.";
     });
