@@ -1,52 +1,67 @@
-"""Generate the downloadable PDF and preview from the public plain-text résumé."""
+"""Reconstruct the photographed one-page résumé as searchable typeset text."""
 
 from pathlib import Path
-
 import pypdfium2 as pdfium
-from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
 
 output = Path(__file__).resolve().parents[1] / "public" / "cv"
-source = (output / "shalev-osher-cv.txt").read_text(encoding="utf-8")
+lines = (output / "shalev-osher-cv.txt").read_text(encoding="utf-8").splitlines()
 pdf_path = output / "shalev-osher-cv.pdf"
 width, height = A4
-margin = 38
-canvas = Canvas(str(pdf_path), pagesize=A4, invariant=True)
-canvas.setTitle("Shalev Osher | Technical Support & Infrastructure")
-canvas.setAuthor("Shalev Osher")
+pdf = Canvas(str(pdf_path), pagesize=A4, invariant=True)
+pdf.setTitle("Shalev Osher — Résumé")
+pdf.setAuthor("Shalev Osher")
+pdf.setFillColorRGB(0, 0, 0)
+font_size = 9.3
+left = 57
 
-y = height - 56
-for i, line in enumerate(source.splitlines()):
+# Centered three-line masthead, including the underlined contact links.
+for i, line in enumerate(lines[:3]):
+    y = height - 63 - 10.2 * i
+    face = "Helvetica-Bold" if i == 0 else "Helvetica"
+    pdf.setFont(face, font_size)
+    pdf.drawCentredString(width / 2, y, line)
+    if i:
+        label = line.split(" | ")[0]
+        start = (width - pdf.stringWidth(line, face, font_size)) / 2
+        end = start + pdf.stringWidth(label, face, font_size)
+        pdf.setLineWidth(0.35)
+        pdf.line(start, y - 1.2, end, y - 1.2)
+        url = "mailto:" + label if i == 1 else "https://" + label
+        pdf.linkURL(url, (start, y - 2, end, y + 9), relative=0, thickness=0)
+
+headings = {"Professional Summary", "Experience", "Education", "Skills", "Additional Information"}
+y = height - 106
+has_experience = False
+for line in lines[4:]:
     if not line:
-        y -= 4
+        y -= 10.4
         continue
-    title = i == 0
-    section = i > 2 and line.isupper()
-    role = " | " in line and i > 2
-    font = "Helvetica-Bold" if title or section or role else "Helvetica"
-    size = 25 if title else 9.5 if section or role else 9.1
-    color = "#2545bf" if section else "#151820"
-    canvas.setFont(font, size)
-    canvas.setFillColor(HexColor(color))
-    if section:
-        y -= 4
-    for j, part in enumerate(simpleSplit(line, font, size, width - 2 * margin - 10)):
-        x = margin + (10 if j and line.startswith("- ") else 0)
-        if y < 34:
-            raise ValueError("Résumé exceeds the one-page layout")
-        canvas.drawString(x, y, part)
-        y -= 26 if title else 11.5
-    if line == "linkedin.com/in/shalev-osher":
-        canvas.linkURL("https://linkedin.com/in/shalev-osher", (margin, y + 10, margin + 120, y + 22), relative=0, thickness=0)
-
-canvas.save()
+    title = line in headings
+    if line == "Experience":
+        has_experience = True
+    face = "Helvetica-Bold" if title else "Helvetica"
+    size = font_size if has_experience or title else 8.9
+    pdf.setFont(face, size)
+    x = left
+    if line.startswith("• "):
+        pdf.circle(left + 14, y + 3.1, 1.55, fill=1, stroke=0)
+        x = left + 28
+        line = line[2:]
+    elif line.startswith("  "):
+        x = left + 28
+        line = line[2:]
+    if pdf.stringWidth(line, face, size) + x > width - 33:
+        raise ValueError(f"Overwide line: {line}")
+    pdf.drawString(x, y, line)
+    y -= 10.25 if has_experience else 9.7
+assert y > 49
+pdf.save()
 
 with pdfium.PdfDocument(pdf_path) as document:
     page = document[0]
     extracted = page.get_textpage().get_text_range()
-    assert len(document) == 1 and "2023–2026" in extracted
-    assert "ashkelon" not in extracted.casefold()
-    page.render(scale=2).to_pil().save(output / "shalev-osher-cv-preview.webp", quality=92)
+    assert len(document) == 1 and "2023–2026" in extracted and "Ashkelon" not in extracted
+    page.render(scale=1.65).to_pil().save(output / "shalev-osher-cv-preview.webp", quality=88)
