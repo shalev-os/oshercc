@@ -475,6 +475,20 @@ if (live) {
   assert.match(byId("attention-next").textContent, /review the file integrity event/);
   assert.equal(byId("attention-next").hidden, false);
   assert.equal(byId("integrity-status").textContent, "Changes detected");
+  const alert = document.querySelector(".integrity-attention");
+  assert.equal(alert.open, true);
+  assert.match(alert.textContent, /2 entries in this finding/);
+  assert.match(alert.textContent, /Latest scan:.*Matching AIDE event near the scan.*Sample data/);
+  assert.match(alert.textContent, /3\/3 monitored sites reported online.*do not establish/);
+  assert.match(alert.textContent, /Timing alone does not tie/);
+  assert.match(alert.textContent, /before accepting any new baseline/);
+  alert.querySelector("button").click();
+  assert.equal(byId("event-category").value, "AIDE");
+  assert.equal(byId("event-site").value, "server");
+  const anchor = events().find(row => row.querySelector(".event-inspect").getAttribute("aria-expanded") === "true");
+  assert.match(anchor.textContent, /Integrity baseline differences detected/);
+  assert.match(anchor.querySelector(".event-explanation").textContent, /What happened/);
+  byId("clear-filters").click();
 }
 const operations = (name) => byId("operations-" + name);
 const changeOperations = (name, value) => {
@@ -658,3 +672,26 @@ assert.match(explainLocally(systemd).summary, /restart failed/);
 assert.doesNotMatch(JSON.stringify(explainLocally(systemd)), /secret\.service/);
 assert.match(explainLocally(failed, [], { updated: null }).uncertainty, /time unavailable.*no retained records/);
 assert.match(explainLocally(failed, [], { stale: true }).uncertainty, /Live connection is stale/);
+
+const { integrityAlertEvidence } = await import(new URL("integrity-alert.js", root));
+const scanEnd = Date.parse("2026-12-16T14:00:00Z");
+const scanTime = offset => new Date(scanEnd + offset * 60000).toISOString();
+const integrityFinding = (offset, details) => ({
+  component: "AIDE", site: "server", time: scanTime(offset), details, message: "suppressed /private/path",
+});
+const countable = integrityFinding(-1, {entries: 2, change: "removed", invocationId: "sensitive-id"});
+const header = integrityFinding(0, {baseline: "changed", invocationId: "sensitive-id"});
+const old = integrityFinding(-10, {entries: 98, change: "added"});
+const unrelated = integrityFinding(-1, {entries: 99, change: "added", invocationId: "another-scan"});
+const publication = {component:"Deploy", time:scanTime(-40), details:{outcome:"published", commit:"sensitive-commit"}};
+const evidence = integrityAlertEvidence([{online:true},{online:false}], {lastScan:scanTime(0)}, [header, old, unrelated, publication, countable], true, scanTime(-10), scanEnd);
+assert.equal(evidence.event, countable);
+assert.match(evidence.changed, /2 removed entries/);
+assert.match(evidence.when, /retained log snapshot is over 5 minutes old/);
+assert.match(evidence.impact, /1\/2 monitored sites reported online/);
+assert.match(evidence.checks, /Timing alone does not tie/);
+assert.doesNotMatch([evidence.changed, evidence.when, evidence.impact, evidence.checks].join(" "), /private\/path|sensitive|another-scan/);
+const noExact = integrityAlertEvidence([], {lastScan:scanTime(0)}, [old], true, null, scanEnd);
+assert.equal(noExact.event, null);
+assert.match(noExact.when, /No matching AIDE event.*freshness is unknown/);
+assert.match(noExact.checks, /does not rule out an approved change/);

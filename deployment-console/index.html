@@ -91,12 +91,24 @@
       <ul id="attention-items" hidden></ul>
       <p id="attention-next" hidden></p>
     </section>
+    <template id="integrity-attention-template">
+      <details class="integrity-attention" open>
+        <summary>File integrity changes detected</summary>
+        <dl>
+          <dt>What changed</dt><dd data-integrity="changed"></dd>
+          <dt>When</dt><dd data-integrity="when"></dd>
+          <dt>Observed impact</dt><dd data-integrity="impact"></dd>
+          <dt>Before accepting a baseline</dt><dd data-integrity="checks"></dd>
+        </dl>
+        <button type="button">Open file integrity events</button>
+      </details>
+    </template>
     <section aria-labelledby="sites-heading">
       <div class="section-heading"><h2 id="sites-heading">Sites</h2><p id="sample"></p></div>
       <div class="sites production-grid" id="sites"></div>
     </section>
     <section class="activity" aria-labelledby="activity-heading">
-      <div class="section-heading"><h2 id="activity-heading">Event log</h2><div class="event-heading-actions"><p id="event-stream" role="status" hidden></p><p id="event-update"></p></div></div>
+      <div class="section-heading"><h2 id="activity-heading" tabindex="-1">Event log</h2><div class="event-heading-actions"><p id="event-stream" role="status" hidden></p><p id="event-update"></p></div></div>
       <div class="log-panel">
         <div id="live-controls" class="quick-controls" role="group" aria-label="Production log views" hidden>
           <button type="button" data-live-view="overview">All events</button>
