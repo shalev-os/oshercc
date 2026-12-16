@@ -10,7 +10,8 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 ORIGIN = "https://deploy.osher.cc"
 ENDPOINT = "/api/event-explain"
-DAILY_AI_ATTEMPTS = 5
+DAILY_AI_ATTEMPTS = 10
+MAX_PROVIDER_REQUEST_BYTES = 2048
 MODEL = "gpt-5.4-mini-2026-03-17"
 CATEGORIES = set("deploy build ci http integrity ssh audit security service kernel other".split())
 TYPES = set("rollback-failed rollback-restored health-check-failed published build-memory build-disk ci-deferred build-complete integrity-diff integrity-clean ssh-block http-response unclassified".split())
@@ -61,7 +62,7 @@ def request_body(facts):
             "strict": True, "schema": {"type": "object",
             "properties": {key: {"type": "string"} for key in FIELDS},
             "additionalProperties": False, "required": list(FIELDS)}}}))
-    if len(payload) > 4096:
+    if len(payload) > MAX_PROVIDER_REQUEST_BYTES:
         raise ValueError("request too large")
     return payload
 
