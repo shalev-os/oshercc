@@ -302,7 +302,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .scenario-options{display:contents}
 @media(max-width:650px){
   /* Extend the header tone into Safari's top safe area. */
-  html{background:var(--brand-paper)}
+  :root{background:var(--brand-paper)}
   body{background:#faf9f6;padding-bottom:calc(4.6rem + env(safe-area-inset-bottom,0px))}
   main{width:calc(100% - 1.5rem);padding:.75rem 0 2rem}
   .bar{position:relative;min-height:calc(58px + env(safe-area-inset-top,0px));padding:.35rem 18px;padding-top:calc(.35rem + env(safe-area-inset-top,0px));padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
