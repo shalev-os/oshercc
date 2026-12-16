@@ -25,6 +25,17 @@ def property(parent, name, value=None):
     parent.append(element)
     return element
 
+# This is a Transitional Word document. Word mirrors the legacy "left"
+# justification inside a bidi paragraph, so it draws against the right margin.
+# Some Office/mobile readers do not apply the newer "start" value.
+section_bidi = OxmlElement("w:bidi")
+section._sectPr.insert_element_before(section_bidi, "w:rtlGutter", "w:docGrid", "w:sectPrChange")
+default_language = document.styles.element.find(
+    "./w:docDefaults/w:rPrDefault/w:rPr/w:lang", document.styles.element.nsmap
+)
+default_language.set(qn("w:val"), "he-IL")
+default_language.set(qn("w:bidi"), "he-IL")
+
 # Inline Latin segments are kept in their own left-to-right runs, while prose
 # and paragraph layout retain real bidirectional semantics in editable Word.
 def line(text, *, size=10.5, bold=False, gap=1.5, before=0, center=False, ltr=False, heading=False):
@@ -34,13 +45,12 @@ def line(text, *, size=10.5, bold=False, gap=1.5, before=0, center=False, ltr=Fa
         f.alignment = WD_ALIGN_PARAGRAPH.CENTER
     f.space_before, f.space_after, f.line_spacing = Pt(before), Pt(gap), 1.04
     f.keep_with_next = heading or bold
-    if not ltr:
-        pp = p._p.get_or_add_pPr()
-        bidi = OxmlElement("w:bidi")
-        bidi.set(qn("w:val"), "1")
-        pp.insert_element_before(bidi, "w:spacing", "w:jc")
-        if not center:
-            property(pp, "jc", "start")
+    pp = p._p.get_or_add_pPr()
+    bidi = OxmlElement("w:bidi")
+    bidi.set(qn("w:val"), "0" if ltr else "1")
+    pp.insert_element_before(bidi, "w:spacing", "w:jc")
+    if not center:
+        property(pp, "jc", "left")
     for part in re.split(r"\{([^{}]+)\}", text):
         if not part:
             continue
@@ -52,9 +62,12 @@ def line(text, *, size=10.5, bold=False, gap=1.5, before=0, center=False, ltr=Fa
         fonts.set(qn("w:cs"), font_name)
         property(rpr, "szCs", round(size * 2))
         if bold:
-            property(rpr, "bCs")
-        if re.search("[א-ת]", part):
-            property(rpr, "rtl", 1)
+            bcs = OxmlElement("w:bCs")
+            rpr.insert_element_before(bcs, "w:color", "w:sz", "w:szCs")
+        hebrew = bool(re.search("[א-ת]", part))
+        property(rpr, "rtl", "1" if hebrew else "0")
+        language = property(rpr, "lang", "he-IL" if hebrew else "en-US")
+        language.set(qn("w:bidi"), "he-IL")
 
 def heading(text):
     line(text, size=11.5, bold=True, before=8, gap=2, heading=True)
