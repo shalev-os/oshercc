@@ -57,10 +57,14 @@ const snapshot = {
 const fetchBlob = globalThis.fetch;
 let requests = 0;
 let aiRequests = 0;
+let aiCapabilityChecks = 0;
 globalThis.fetch = async (url, options) => {
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
-    if (options?.method !== "POST") return { ok: true, json: async () => ({ enabled: true }) };
+    if (options?.method !== "POST") {
+      aiCapabilityChecks++;
+      return { ok: true, json: async () => ({ enabled: true }) };
+    }
     aiRequests++;
     const facts = JSON.parse(options.body);
     assert.deepEqual(Object.keys(facts).sort(), ["category", "type", "level", "status", "ms",
@@ -138,6 +142,7 @@ assert.equal(byId("ssh-blocked").textContent, "1");
 
 if (live) {
   assert.equal(requests, 4);
+  assert.equal(aiCapabilityChecks, 1, "The optional AI capability is checked once at startup");
   assert.equal(byId("traffic-table").hidden, true);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
@@ -147,6 +152,9 @@ if (live) {
   const explanation = events()[0].querySelector(".event-explanation");
   assert.match(explanation.textContent, /Built-in explanation/);
   assert.equal(aiRequests, 0, "Opening an event never calls the model");
+  assert.equal(aiCapabilityChecks, 1, "The built-in explanation makes no network request");
+  assert.match(explanation.textContent, /Live log snapshot collected.*UTC/);
+  assert.match(explanation.textContent, /no HTTP response records/);
   const generate = explanation.querySelector(".event-explain-ai");
   assert.equal(generate.hidden, false);
   generate.click();
@@ -311,6 +319,10 @@ if (live) {
   assert.match(events()[0].querySelector(".event-context").textContent, /203\.0\.113\./);
   const description = events()[0].querySelector(".event-explanation");
   assert.match(description.textContent, /HTTP 200/);
+  assert.match(description.textContent, /Measured: one request received a successful response/);
+  assert.match(description.textContent, /0 of 1 retained HTTP response/);
+  assert.match(description.textContent, /Sample log snapshot/);
+  assert.equal(aiCapabilityChecks, 0);
   assert.doesNotMatch(description.textContent, /203\.0\.113\./);
   assert.equal(description.querySelector(".event-explain-ai"), null);
   assert.equal(aiRequests, 0);
@@ -618,3 +630,31 @@ assert.equal(byId("report-export").disabled, true);
 assert.match(byId("report-scope").textContent, /No reports match/);
 
 console.log(`Deployment console ${live ? "production" : "demo"} checks passed.`);
+
+// Local event summaries use bounded time windows and controlled phrases only.
+const { explanationFacts, localEvidence, localExplanation } = await import(new URL("event-explanations.js", root));
+const end = new Date("2026-12-16T12:30:00Z").getTime();
+const retained = (minutes, code, site = "local-only.internal") => ({
+  site, time: new Date(end + minutes * 60000).toISOString(), component: "Visits",
+  level: code >= 500 ? "warning" : "info", message: "secret log 203.0.113.123",
+  details: { httpStatus: code, originResponseMs: 92, clientIp: "203.0.113.123", path: "/private/log" },
+});
+const failed = retained(0, 503);
+const logs = [failed, retained(-10, 200), retained(15, 429), retained(16, 500), retained(5, 502, "another.internal")];
+const options = { live: true, stale: false, updated: new Date(end - 6 * 60000).toISOString(), now: end };
+const explainLocally = (record, entries = logs, overrides = {}) => localExplanation(
+  explanationFacts(record, entries), localEvidence(record, entries, { ...options, ...overrides }),
+);
+const failedResult = explainLocally(failed);
+assert.match(failedResult.summary, /HTTP 503 with 92 ms/);
+assert.match(failedResult.impact, /Measured:.*Overall availability is unknown/);
+assert.match(failedResult.checks, /^Refresh the dashboard.*check current readiness/i);
+assert.match(failedResult.uncertainty, /over 5 minutes old.*1 of 3 retained HTTP responses/);
+assert.doesNotMatch(JSON.stringify(failedResult), /internal|203\.0\.113|private\/log|secret log/);
+const blocked = { ...failed, component:"Fail2ban", details:{ action:"blocked", sourceIp:"203.0.113.123" } };
+assert.match(explainLocally(blocked).impact, /not evidence that an account was accessed/);
+const systemd = { ...failed, component:"Systemd", level:"error", details:{ jobType:"restart", jobResult:"failed", unit:"secret.service" } };
+assert.match(explainLocally(systemd).summary, /restart failed/);
+assert.doesNotMatch(JSON.stringify(explainLocally(systemd)), /secret\.service/);
+assert.match(explainLocally(failed, [], { updated: null }).uncertainty, /time unavailable.*no retained records/);
+assert.match(explainLocally(failed, [], { stale: true }).uncertainty, /Live connection is stale/);
