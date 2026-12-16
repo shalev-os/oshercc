@@ -229,6 +229,12 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .attention-summary h2{margin:0;font-size:.9rem}
 .attention-summary p{font-size:.875rem}
 .attention-summary ul{flex-basis:100%}
+.integrity-attention{color:var(--ink);border:1px solid #ddc998;background:#fffdf7;border-radius:.7rem;padding:.5rem .65rem;min-width:0;overflow-wrap:anywhere}
+.integrity-attention summary{min-height:2.75rem;padding:.55rem .1rem;cursor:pointer;font-weight:700}
+.integrity-attention dl{margin:.15rem 0 .65rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem;font-size:.875rem}
+.integrity-attention dt{font-weight:700}
+.integrity-attention dd{margin:0 0 .35rem;color:var(--muted)}
+.integrity-attention button{min-height:2.75rem;max-width:100%;text-align:start}
 .attention-summary:has(ul:not([hidden])){border-color:#d7b779;background:#fff9ec}
 .health-summary p{margin:0;color:var(--muted)}
 .health-summary ul{display:grid;gap:.35rem;margin:.6rem 0 0;padding-inline-start:1.25rem;color:var(--warning)}

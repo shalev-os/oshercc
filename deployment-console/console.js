@@ -1,4 +1,5 @@
 import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
+import { integrityAlertEvidence } from "./integrity-alert.js";
 import { downloadFile } from "./download.js";
 import { updateOperationsEvents, updateOperationsStatus } from "./operations.js";
 
@@ -39,6 +40,40 @@ const hostCategories = new Map([["Systemd", "host-systemd-count"], ["Host servic
 const hostErrors = "Host errors";
 let selectedWindow = null;
 let inspectedEvent = null;
+let integrityAttention = null;
+let currentIntegrityEvent = null;
+const integrityDetails = byId("integrity-attention-template").content.firstElementChild.cloneNode(true);
+const integrityAction = integrityDetails.querySelector("button");
+integrityAction.addEventListener("click", () => {
+  clearEventFilters();
+  byId("event-category").value = "AIDE";
+  if (currentIntegrityEvent) {
+    byId("event-site").value = currentIntegrityEvent.site;
+    inspectedEvent = JSON.stringify(currentIntegrityEvent);
+  } else inspectedEvent = null;
+  visibleCount = pageSize();
+  renderEvents();
+  const index = matchingEvents.findIndex(event => JSON.stringify(event) === inspectedEvent);
+  if (index >= visibleCount) {
+    visibleCount = index + 1;
+    renderEvents();
+  }
+  const row = Array.from(byId("events").children).find(item => item.dataset.event === inspectedEvent);
+  const target = row?.querySelector(".event-inspect") || byId("activity-heading");
+  target.focus({ preventScroll: true });
+  target.scrollIntoView?.({ block: "center" });
+});
+
+function renderIntegrityAttention() {
+  if (!integrityAttention) return;
+  const { sites, security } = integrityAttention;
+  const evidence = integrityAlertEvidence(sites, security, eventEntries, liveMode, eventsUpdated);
+  currentIntegrityEvent = evidence.event;
+  for (const field of ["changed", "when", "impact", "checks"]) {
+    integrityDetails.querySelector(`[data-integrity="${field}"]`).textContent = evidence[field];
+  }
+  integrityAction.textContent = currentIntegrityEvent ? "Open matching integrity event" : "Open file integrity events";
+}
 let chartWindows = [];
 let liveMode = false;
 const manualDeployments = new Map();
@@ -690,11 +725,18 @@ function renderAttention(sites, security) {
         : issues.length ? "First check: review the affected sensor or timer before making changes." : "";
   const list = byId("attention-items");
   list.hidden = !issues.length;
-  list.replaceChildren(...issues.map(issue => {
-    const item = document.createElement("li");
-    item.textContent = issue;
-    return item;
-  }));
+  integrityAttention = security.integrity === "changes" ? { sites, security } : null;
+  if (!integrityAttention) currentIntegrityEvent = null;
+  const signature = JSON.stringify(issues);
+  if (signature !== list.dataset.signature) {
+    list.dataset.signature = signature;
+    list.replaceChildren(...issues.map(issue => {
+      const item = document.createElement("li");
+      if (issue === "File integrity changes detected") item.append(integrityDetails);
+      else item.textContent = issue;
+      return item;
+    }));
+  }
 }
 
 function renderSecurityOperations(events, now, updated) {
@@ -807,6 +849,7 @@ export function renderStatus(data) {
 function renderEventSnapshot(events) {
   if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated))) {
     updateOperationsEvents({ updated: eventsUpdated, entries: eventEntries });
+    renderIntegrityAttention();
     renderEvents();
     return;
   }
@@ -819,6 +862,7 @@ function renderEventSnapshot(events) {
     if (!knownSources.has(source)) sourceSelect.add(new Option(source, source));
   }
   eventsUpdated = events.updated;
+  renderIntegrityAttention();
   const categorySelect = byId("event-category");
   for (const category of [...new Set(["SOC", "Auditd", "Fail2ban", "AIDE", "Deploy", ...eventEntries.map(event => event.component)])].sort()) {
     if (![...categorySelect.options].some(option => option.value === category)) {
