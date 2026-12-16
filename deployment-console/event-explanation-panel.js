@@ -10,8 +10,8 @@ export function primeEventAiAvailability() {
   serviceStatus ??= fetch("/api/event-explain", { redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(4000), headers: {Accept: "application/json"} })
     .then(response => response.ok && response.json())
-    .then(value => value?.enabled === true)
-    .catch(() => false);
+    .then(value => ({ enabled: value?.enabled === true, reviewEnabled: value?.enabled === true && value?.reviewEnabled === true }))
+    .catch(() => ({ enabled: false, reviewEnabled: false }));
   return serviceStatus;
 }
 
@@ -67,7 +67,7 @@ export function eventExplanationPanel(event, events, { live, stale, updated, key
   }
   update();
   if (live) {
-    serviceStatus?.then(enabled => {
+    serviceStatus?.then(({ enabled }) => {
       explain.hidden = !enabled;
       if (!enabled) status.textContent = "AI pilot is not active on this dashboard.";
     });

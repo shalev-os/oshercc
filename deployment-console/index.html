@@ -103,6 +103,8 @@
         <button type="button">Open file integrity events</button>
       </details>
     </template>
+    <div class="urgent-review-banner" hidden><a id="urgent-review-jump" href="#urgent-review-heading">Review urgent items</a></div>
+    <p class="urgent-review-sr" id="urgent-review-live" role="status" aria-atomic="true"></p>
     <section aria-labelledby="sites-heading">
       <div class="section-heading"><h2 id="sites-heading">Sites</h2><p id="sample"></p></div>
       <div class="sites production-grid" id="sites"></div>
@@ -312,8 +314,14 @@
           <summary>Release verification</summary>
           <div id="operations-verification"></div>
         </details>
-        <details open>
-          <summary>Incident triage</summary>
+        <details open id="operations-triage">
+          <summary id="operations-triage-summary">Incident triage</summary>
+          <section id="urgent-review" aria-labelledby="urgent-review-heading" hidden>
+            <h3 id="urgent-review-heading" tabindex="-1">Urgent review</h3>
+            <p id="urgent-review-notice"></p>
+            <p id="urgent-review-rationale" role="status" hidden></p>
+            <ol id="urgent-review-list"></ol>
+          </section>
           <div class="operations-controls">
             <label><input type="checkbox" id="operations-reviewed"> Include reviewed incidents</label>
           </div>

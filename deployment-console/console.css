@@ -416,3 +416,16 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .event-explanation dt{font-weight:700}
 .event-explanation dd{margin:0 0 .5rem}
 .event-explain-ai{margin:.25rem 0}
+
+
+/* Urgent review lives inside the existing Incident triage panel. */
+.urgent-review-banner{display:flex;justify-content:flex-start}
+.urgent-review-banner a{display:inline-flex;align-items:center;min-height:44px;padding:.38rem .75rem;border:1px solid var(--line);border-radius:.65rem;color:var(--accent);font-weight:700;overflow-wrap:anywhere}
+.urgent-review-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#urgent-review{border:1px solid var(--line);border-radius:var(--panel-radius);padding:.7rem .8rem;margin-block:.25rem .75rem;min-width:0}
+#urgent-review-heading{margin:0 0 .35rem;font-size:1rem;scroll-margin-top:6rem}
+#urgent-review-notice{margin:.2rem 0 .6rem}
+#urgent-review-list{display:grid;gap:.5rem;padding-inline-start:1.3rem;margin:0}
+#urgent-review-list li{min-width:0;overflow-wrap:anywhere}
+#urgent-review-list p{margin:.2rem 0}
+.urgent-review-event{margin-block:.2rem .4rem;min-height:44px;max-width:100%;white-space:normal}
