@@ -69,9 +69,10 @@ function renderIntegrityAttention() {
   const { sites, security } = integrityAttention;
   const evidence = integrityAlertEvidence(sites, security, eventEntries, liveMode, eventsUpdated);
   currentIntegrityEvent = evidence.event;
-  for (const field of ["changed", "when", "impact", "checks"]) {
+  for (const field of ["changed", "when", "verification", "impact", "checks"]) {
     integrityDetails.querySelector(`[data-integrity="${field}"]`).textContent = evidence[field];
   }
+  integrityDetails.querySelector('[data-integrity="verification"]').dataset.verified = String(evidence.deploymentVerified);
   integrityAction.textContent = currentIntegrityEvent ? "Open matching integrity event" : "Open file integrity events";
 }
 let chartWindows = [];
