@@ -1,6 +1,7 @@
 """Reconstruct the photographed one-page résumé as searchable typeset text."""
 
 from pathlib import Path
+from shutil import copyfile
 import pypdfium2 as pdfium
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen.canvas import Canvas
@@ -8,7 +9,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 output = Path(__file__).resolve().parents[1] / "public" / "cv"
 lines = Path(__file__).with_name("resume-source.txt").read_text(encoding="utf-8").splitlines()
-pdf_path = output / "shalev-osher-cv.pdf"
+pdf_path = output / "shalev-osher.pdf"
 width, height = A4
 pdf = Canvas(str(pdf_path), pagesize=A4, invariant=True)
 pdf.setTitle("Shalev Osher — Résumé")
@@ -63,5 +64,9 @@ pdf.save()
 with pdfium.PdfDocument(pdf_path) as document:
     page = document[0]
     extracted = page.get_textpage().get_text_range()
-    assert len(document) == 1 and "2023–2026" in extracted and "Ashkelon" not in extracted
-    page.render(scale=1.65).to_pil().save(output / "shalev-osher-cv-preview.webp", quality=88)
+    assert len(document) == 1 and all(period in extracted for period in ("2021–2026", "2023–2026")) and "Ashkelon" not in extracted
+    preview = output / "shalev-osher-preview.webp"
+    page.render(scale=1.65).to_pil().save(preview, quality=88)
+
+copyfile(pdf_path, output / "shalev-osher-cv.pdf")
+copyfile(preview, output / "shalev-osher-cv-preview.webp")

@@ -66,8 +66,8 @@ const CommandPalette = () => {
   const downloadCV = useCallback(() => {
     setOpen(false);
     const a = document.createElement("a");
-    a.href = "/cv/shalev-osher-cv.pdf";
-    a.download = "shalev-osher-cv.pdf";
+    a.href = "/cv/shalev-osher.pdf";
+    a.download = "shalev-osher.pdf";
     a.click();
   }, []);
 
