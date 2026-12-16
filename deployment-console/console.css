@@ -441,7 +441,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .operations-workspace-grid>details>summary{padding:1rem var(--ops-section-padding)}
 .operations-workspace-grid>details>div{padding:0 var(--ops-section-padding) 1rem}
 .operations-workspace-grid #urgent-review{margin-inline:var(--ops-section-padding)}
-#operations-verification .operations-table :is(th,td):nth-child(-n+3){white-space:nowrap}
-#operations-verification .operations-table table{min-width:31rem}
+#operations-verification.operations-table :is(th,td):nth-child(-n+3){white-space:nowrap}
+#operations-verification.operations-table table{min-width:31rem}
 #operations-release-verification{scroll-margin-top:6rem}
 .operations-jump{font-size:.875rem}
