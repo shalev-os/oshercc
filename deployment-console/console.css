@@ -430,3 +430,18 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 #urgent-review-list li{min-width:0;overflow-wrap:anywhere}
 #urgent-review-list p{margin:.2rem 0}
 .urgent-review-event{margin-block:.2rem .4rem;min-height:44px;max-width:100%;white-space:normal}
+
+
+/* The Operations workspace is a reading view: panels never compete for width. */
+.operations-workspace-grid{
+  grid-template-columns:minmax(0,1fr);
+  gap:1rem;
+  --ops-section-padding:clamp(.75rem,2vw,1.35rem);
+}
+.operations-workspace-grid>details>summary{padding:1rem var(--ops-section-padding)}
+.operations-workspace-grid>details>div{padding:0 var(--ops-section-padding) 1rem}
+.operations-workspace-grid #urgent-review{margin-inline:var(--ops-section-padding)}
+#operations-verification .operations-table :is(th,td):nth-child(-n+3){white-space:nowrap}
+#operations-verification .operations-table table{min-width:31rem}
+#operations-release-verification{scroll-margin-top:6rem}
+.operations-jump{font-size:.875rem}
