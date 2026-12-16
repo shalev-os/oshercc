@@ -375,3 +375,30 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .mobile-tools>div a{display:block;padding:.65rem .75rem;color:#26365d;text-decoration:none;border-radius:.55rem;font-weight:650;font-size:.83rem}
   .mobile-tools>div a:is(:hover,:focus-visible){background:#e8eeff}
 }
+
+/* Reflow narrow sections instead of squeezing text into single-letter columns. */
+@media(max-width:650px){
+  .bar-actions #connection{min-width:0;overflow-wrap:break-word}
+  .site-card .badge{max-width:min(32vw,8rem);overflow-wrap:break-word}
+  .site-card :is(h3,.site-url,dd),.host-card strong,.event-detail,.event-context dd{
+    min-width:0;word-break:normal;overflow-wrap:break-word
+  }
+  .event-context div{grid-template-columns:minmax(0,1fr)}
+  .event-context button{justify-self:start}
+  .operations-table table{min-width:32rem}
+  .operations-table :is(th,td){overflow-wrap:break-word}
+  .activity-chart button span{white-space:normal;overflow-wrap:break-word}
+  .json-toolbar{flex-wrap:wrap}
+}
+@media(max-width:420px){
+  .production-grid .site-card{grid-template-columns:2.25rem minmax(0,1fr) auto;row-gap:.32rem;align-items:start}
+  .site-card .site-mark{grid-row:1/span 2}
+  .site-card h3{grid-area:1/2/2/4}
+  .site-card .site-url{grid-area:2/2/3/4}
+  .site-card .badge{grid-area:3/2;justify-self:start;max-width:100%;align-self:center}
+  .site-card .mobile-site-details{grid-area:3/3}
+  .site-card dl div{display:grid;gap:.15rem}
+  .site-card dd{text-align:start}
+  .activity li{grid-template-columns:minmax(0,1fr)}
+  .activity time{grid-column:1}
+}
