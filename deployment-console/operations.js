@@ -1,3 +1,4 @@
+import { initializeUrgentReview, renderUrgentReview } from "./urgent-review.js";
 import { renderReports } from "./reports.js";
 import { configureReliability, renderReliability } from "./reliability.js";
 
@@ -115,6 +116,7 @@ function renderHost() {
 
 function render() {
   if (!status || !snapshot) return;
+  renderUrgentReview(status, snapshot, { investigate, live: location.hostname === "deploy.osher.cc" });
   const domains = new Set([...status.sites.map(site => site.domain), ...snapshot.entries.map(event => event.site)]);
   const selected = source.value;
   const known = [...source.options].slice(1).map(option => option.value);
@@ -214,6 +216,7 @@ function render() {
   copy.disabled = false;
 }
 
+initializeUrgentReview();
 configureReliability(render);
 source.addEventListener("change", render);
 range.addEventListener("change", render);

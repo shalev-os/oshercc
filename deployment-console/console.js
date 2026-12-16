@@ -407,11 +407,23 @@ function renderSourceBreakdown(events, activeSource) {
     .focus({ preventScroll: true });
 }
 
-function openInvestigation(event) {
+function openInvestigation(event, { showExplanation = false } = {}) {
   clearEventFilters();
   investigation = { event, key: JSON.stringify(event), time: Date.parse(event.time), previousOrder: byId("event-order").value };
   byId("event-order").value = "oldest";
   resetEventRows();
+  const index = showExplanation ? matchingEvents.findIndex(item => JSON.stringify(item) === investigation.key) : -1;
+  if (index >= 0) {
+    inspectedEvent = investigation.key;
+    visibleCount = Math.max(visibleCount, Math.ceil((index + 1) / pageSize()) * pageSize());
+    renderEvents();
+    const control = byId("events").children[index]?.querySelector(".event-inspect");
+    if (control) {
+      control.focus({ preventScroll: true });
+      control.scrollIntoView?.({ block: "start" });
+      return;
+    }
+  }
   byId("investigation-radius").focus();
 }
 
