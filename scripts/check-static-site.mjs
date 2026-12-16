@@ -35,12 +35,13 @@ const files = [
 for (const path of files) {
   if (!sourceExtensions.has(extname(path)) || !existsSync(path)) continue;
   const text = readFileSync(path, 'utf8');
+  const isResume = path === join(root, 'src/components/Resume.tsx');
   if (/@supabase\/|https?:\/\/[^\s"'`<>]*supabase\.(?:co|com)/i.test(text)) {
     failures.push(`Provider reference remains: ${path.slice(root.length + 1)}`);
   }
   if (/['"]\/(?:admin|auth)(?:[/'"])/i.test(text)) failures.push(`Private route remains: ${path.slice(root.length + 1)}`);
-  if (/[\u0590-\u05ff]/u.test(text)) failures.push(`Hebrew text remains: ${path.slice(root.length + 1)}`);
-  if (/\brtl:|dir\s*=\s*["'{]rtl/i.test(text)) failures.push(`RTL support remains: ${path.slice(root.length + 1)}`);
+  if (!isResume && /[\u0590-\u05ff]/u.test(text)) failures.push(`Hebrew text remains: ${path.slice(root.length + 1)}`);
+  if (!isResume && /\brtl:|dir\s*=\s*["'{]rtl/i.test(text)) failures.push(`RTL support remains: ${path.slice(root.length + 1)}`);
   if (/site-lang|lang\s*===?\s*["']he["']/i.test(text)) failures.push(`Legacy language selection remains: ${path.slice(root.length + 1)}`);
   if (!/\.[jt]sx?$/.test(path)) continue;
   for (const match of text.matchAll(/(?:from\s*|import\s*\(\s*|import\s*)['"]([^'"]+)['"]/g)) {
@@ -54,9 +55,16 @@ for (const path of files) {
   }
 }
 
+for (const basename of ['shalev-osher', 'shalev-osher-he']) {
+  for (const extension of ['.pdf', '.docx', '-preview.webp']) {
+    const file = join(root, 'public/cv', basename + extension);
+    if (!existsSync(file) || statSync(file).size === 0) failures.push(`Missing résumé file: ${basename}${extension}`);
+  }
+}
+
 if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log('Static site checks passed: English-only content, no provider SDKs, private routes, or unresolved local imports.');
+  console.log('Static site checks passed: Hebrew scoped to the résumé, no provider SDKs, private routes, or unresolved local imports.');
 }
