@@ -32,7 +32,7 @@ export default function Resume() {
         <button type="button" lang="en" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button>
         <button type="button" lang="he" dir="rtl" aria-pressed={language === "he"} onClick={() => setLanguage("he")}>עברית</button>
       </div>
-      <div className="so-actions" lang={language} dir={direction}><a className="so-button" href={`${base}.pdf`} download><Download size={16} aria-hidden="true" /> {pdf}</a><a className="so-button" href={`${base}.docx`} download><Download size={16} aria-hidden="true" /> {word}</a></div>
+      <div className="so-actions" lang={language} dir={direction}><a className="so-button" href={`${base}.pdf`} download><Download size={16} aria-hidden="true" /> {pdf}</a><a className="so-button" href={`${base}.docx${language === "he" ? "?v=rtl2" : ""}`} download><Download size={16} aria-hidden="true" /> {word}</a></div>
       <div className="so-resume-document"><img src={`${base}-preview.webp`} lang={language} alt={preview} /></div>
     </DialogContent>
   </Dialog>;
