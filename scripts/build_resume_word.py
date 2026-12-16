@@ -26,35 +26,43 @@ normal.paragraph_format.widow_control = False
 
 headings = {"Professional Summary", "Experience", "Education", "Skills", "Additional Information"}
 lines = source.splitlines()
+gap = False
+bullet_group = False
 for i, line in enumerate(lines):
-    if line.startswith("  "):
+    if not line:
+        gap = True
+        bullet_group = False
+        continue
+    if line.startswith("  ") or (bullet_group and line.startswith("• ")):
         previous.add_run().add_break()
-        previous.add_run(line[2:])
+        previous.add_run(("   " + line[2:]) if line.startswith("  ") else line)
         continue
     previous = document.add_paragraph()
     fmt = previous.paragraph_format
-    if not line:
-        fmt.line_spacing = Pt(8)
+    fmt.line_spacing = Pt(9.6)
+    fmt.space_before = Pt(3 if gap else 0)
+    fmt.space_after = Pt(0)
+    gap = False
     if i < 3:
         previous.alignment = WD_ALIGN_PARAGRAPH.CENTER
         fmt.left_indent = Pt(-23)
-    if line.startswith("• "):
-        fmt.left_indent = Pt(28)
-        fmt.first_line_indent = Pt(-14)
-        fmt.tab_stops.add_tab_stop(Pt(28))
-        line = "•\t" + line[2:]
-    run = previous.add_run(line)
-    run.bold = i == 0 or line in headings
-    if line in headings:
-        fmt.keep_with_next = True
+    # Use soft breaks for each block of bullets. This preserves tight rows
+    # in previews that add their own spacing to individual paragraphs.
+    bullet_group = line.startswith("• ")
+    if bullet_group:
+        fmt.left_indent = Pt(14)
     if i == 1:
-        run.text = ""
         email, phone = line.split(" | ")
         previous.add_run(email).underline = True
         previous.add_run(" | " + phone)
-    elif i == 2:
-        run.underline = True
-        fmt.space_after = Pt(9)
+    else:
+        run = previous.add_run(line)
+        run.bold = i == 0 or line in headings
+        if i == 2:
+            run.underline = True
+            fmt.space_after = Pt(3)
+    if line in headings:
+        fmt.keep_with_next = True
 
 target = base.parent / "public" / "cv" / "shalev-osher-cv.docx"
 document.save(target)
