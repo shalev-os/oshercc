@@ -6,7 +6,8 @@ from pathlib import Path
 IMPORT_ANCHOR = "class NotifyHandler(BaseHTTPRequestHandler):\n"
 FLAG_ANCHOR = '        flag = os.path.join(os.environ["RUNTIME_DIRECTORY"], site)\n'
 ADDITION = '''        try:
-            delivered = record_delivery(self.headers, site, os.environ["RUNTIME_DIRECTORY"])
+            delivered = record_delivery(self.headers, site, os.environ["RUNTIME_DIRECTORY"],
+                                        group_id=grp.getgrnam("osher-artifact-read").gr_gid)
         except (ReleaseError, ValueError, OSError):
             self.send_error(400)
             return
@@ -32,7 +33,7 @@ def patched(text):
     if not before.endswith(expected):
         raise ValueError("Existing authorization boundary did not match")
     output = text.replace(IMPORT_ANCHOR,
-        "from osher_record_artifact_delivery import record_delivery\n"
+        "import grp\nfrom osher_record_artifact_delivery import record_delivery\n"
         "from osher_stage_actions_release import ReleaseError\n\n" + IMPORT_ANCHOR
     ).replace(FLAG_ANCHOR, ADDITION + FLAG_ANCHOR)
     compile(output, "staged-notifier", "exec")
