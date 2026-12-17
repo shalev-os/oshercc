@@ -5,7 +5,7 @@ const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
 const commit = "a".repeat(40);
 const site = { domain: "deploy.osher.cc", deploying: true, building: true, lastCheck: at(-60), release: commit };
 const opts = { sampleAt: at(0), eventsAt: at(0), now };
-function event(seconds: number, component: string, details: Record<string, string>, domain = site.domain) {
+function event(seconds: number, component: string, details: Record<string, unknown>, domain = site.domain) {
   return { time: at(seconds), component, site: domain, level: "info", details };
 }
 const start = event(-60, "Deploy", { phase: "started" });
@@ -13,19 +13,32 @@ const render = event(-4, "Build", { tool: "Vite", phase: "render" });
 describe("deployment telemetry evidence", () => {
   it("shows verified milestones and the real phase but no ETA when history is sparse", () => {
     const v = deploymentEvidenceForSite(site, [render, start], opts);
-    expect(v).toMatchObject({ title: "Rendering output chunks", elapsedMs: 60_000, elapsedKind: "exact",
+    expect(v).toMatchObject({ title: "Rendering output chunks", tool: "Vite", elapsedMs: 60_000, elapsedKind: "exact",
       stepAgeMs: 4000, progressPercent: 50, remaining: null });
   });
   it("does not attribute the previous run or another site's events to a current one", () => {
     const v = deploymentEvidenceForSite({ ...site, lastCheck: at(-12) },
       [start, event(-7, "Build", { tool: "Vite", phase: "render" }, "osher.cc")], { ...opts, observedAt: now - 5000 });
-    expect(v).toMatchObject({ title: "Build running", elapsedMs: 5000, elapsedKind: "minimum", progressPercent: null, remaining: null });
+    expect(v).toMatchObject({ title: "Build running", tool: null, elapsedMs: 5000, elapsedKind: "minimum", progressPercent: null, remaining: null });
   });
   it("works with compatible build-phase evidence but does not invent an elapsed clock or progress", () => {
     const v = deploymentEvidenceForSite(site, [render], opts);
     expect(v).toMatchObject({ title: "Rendering output chunks", elapsedMs: null, progressPercent: null, remaining: null });
     expect(deploymentEvidenceForSite(site, [start, render], { ...opts, sampleAt: at(-360) })).toMatchObject({
       stale: true, elapsedMs: null, progressPercent: null, remaining: null,
+    });
+  });
+  it("shows npm only when the current run reports npm evidence", () => {
+    const notice = { ...event(-20, "Build", { tool: "npm", package: "example" }), level: "warning" };
+    const installed = event(-10, "Build", { tool: "npm", packages: 42, durationSeconds: 12 });
+    expect(deploymentEvidenceForSite(site, [start, notice], opts)).toMatchObject({
+      title: "Installing dependencies", tool: "npm",
+    });
+    expect(deploymentEvidenceForSite(site, [start, notice, installed], opts)).toMatchObject({
+      title: "Dependencies installed", tool: "npm",
+    });
+    expect(deploymentEvidenceForSite(site, [start, notice, installed, render], opts)).toMatchObject({
+      title: "Rendering output chunks", tool: "Vite",
     });
   });
   it("requires comparable retained history before showing a range", () => {

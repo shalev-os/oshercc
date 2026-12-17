@@ -27,11 +27,14 @@ function setup(panel) {
   }
   const header = make("header");
   const domain = make("p", "", "deploy-run-domain");
+  const step = make("p", "Latest reported step", "deploy-run-step");
+  const tool = make("span", "", "deploy-run-tool");
+  step.append(tool);
   const title = make("h3");
   const status = make("p", "", "deploy-run-status");
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-  header.append(domain, title, status);
+  header.append(domain, step, title, status);
   const summary = make("p", "", "deploy-run-summary");
   const times = make("dl", "", "deploy-run-times");
   const elapsed = make("dd"), phaseAge = make("dd");
@@ -44,7 +47,7 @@ function setup(panel) {
   progressRow.append(progressText, progress);
   const estimate = make("p", "", "deploy-run-estimate");
   panel.replaceChildren(header, summary, times, progressRow, estimate);
-  const result = { domain, title, status, summary, elapsed, phaseAge, progressRow, progressText, progress, estimate };
+  const result = { domain, tool, title, status, summary, elapsed, phaseAge, progressRow, progressText, progress, estimate };
   initialized.set(panel, result);
   return result;
 }
@@ -62,6 +65,8 @@ export function renderDeployRun(panel, view) {
   panel.dataset.active = String(active);
   setText(ui.domain, view.domain || "");
   ui.domain.hidden = !view.domain;
+  setText(ui.tool, view.tool === "npm" || view.tool === "Vite" ? view.tool : "");
+  ui.tool.hidden = !ui.tool.textContent;
   setText(ui.title, view.title || "Deployment run");
   setText(ui.summary, view.summary || "");
   ui.summary.hidden = !view.summary;

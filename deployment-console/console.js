@@ -26,6 +26,8 @@ const windowSize = 4 * hour;
 const windowCount = 6;
 const investigationPreviewLimit = 30;
 const refreshPreference = "osher-console-refresh";
+const mobileLayout = window.matchMedia?.("(max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse)");
+const refreshSeconds = select => mobileLayout?.matches ? 10 : Number(select.value);
 const eventPageSize = byId("event-page-size");
 const pageSize = () => Number(eventPageSize.value);
 let visibleCount = pageSize();
@@ -148,7 +150,16 @@ function updateDeploymentProgress() {
     card.remove();
     deployRunPanels.delete(domain);
   }
-  panel.hidden = !seen.size;
+  panel.hidden = false;
+  const empty = byId("deploy-run-empty");
+  empty.hidden = seen.size > 0;
+  if (!empty.hidden) {
+    const message = !commandSnapshot ? "Waiting for live status." : unavailable
+      ? "Live status is unavailable; active deployments cannot be confirmed."
+      : "No deployment is running. The current step and progress appear here during deployment.";
+    if (empty.textContent !== message) empty.textContent = message;
+  }
+  byId("deploy-run-guide").hidden = !seen.size;
 }
 
 function updateDeployControl(control) {
@@ -194,15 +205,42 @@ async function deploySite(target) {
 }
 
 const expandedMobileSites = new Set();
-const mobileTools = document.querySelector(".mobile-tools");
-mobileTools?.addEventListener("click", event => {
-  if (event.target.closest("a")) mobileTools.open = false;
+const mobileNavigation = byId("mobile-navigation");
+let mobileNavigationTrigger;
+let mobileNavigationTarget;
+for (const trigger of document.querySelectorAll("[data-open-mobile-nav]")) {
+  trigger.addEventListener("click", () => {
+    if (mobileNavigation.open) return;
+    mobileNavigationTrigger = trigger;
+    mobileNavigation.showModal();
+  });
+}
+mobileNavigation.querySelector("[data-close-mobile-nav]").addEventListener("click", () => mobileNavigation.close());
+mobileNavigation.addEventListener("click", event => {
+  if (event.target === mobileNavigation) mobileNavigation.close();
+  const link = event.target.closest("a");
+  if (!link) return;
+  const target = byId(link.hash.slice(1));
+  if (!target) return;
+  event.preventDefault();
+  mobileNavigationTarget = target;
+  mobileNavigation.close();
 });
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && mobileTools?.open) {
-    mobileTools.open = false;
-    mobileTools.querySelector("summary").focus();
+mobileNavigation.addEventListener("close", () => {
+  const target = mobileNavigationTarget;
+  mobileNavigationTarget = undefined;
+  if (target) {
+    if (location.hash !== "#" + target.id) window.history.pushState(null, "", "#" + target.id);
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  } else if (mobileLayout?.matches) {
+    mobileNavigationTrigger?.focus();
   }
+  mobileNavigationTrigger = undefined;
+});
+mobileLayout?.addEventListener("change", () => {
+  if (!mobileLayout.matches && mobileNavigation.open) mobileNavigation.close();
 });
 
 function renderSite(site) {
@@ -1179,7 +1217,7 @@ export function startRefresh(update) {
   }
   const schedule = () => {
     clearInterval(timer);
-    const seconds = Number(select.value);
+    const seconds = refreshSeconds(select);
     if (seconds > 0) {
       timer = setInterval(() => {
         if (!document.hidden) update();
@@ -1193,7 +1231,11 @@ export function startRefresh(update) {
       // Keep the user's selection for this page even without persistent storage.
     }
     schedule();
-    if (select.value !== "0") update();
+    if (refreshSeconds(select) > 0) update();
+  });
+  mobileLayout?.addEventListener("change", () => {
+    schedule();
+    if (refreshSeconds(select) > 0 && !document.hidden) update();
   });
   button.hidden = false;
   button.addEventListener("click", update);
@@ -1212,9 +1254,10 @@ function startEventStream() {
   if (!window.WebSocket) return;
   let connected = false;
   let latest;
+  const paused = () => refreshSeconds(speed) === 0;
   const showStatus = () => {
     status.hidden = false;
-    status.textContent = speed.value === "0" ? "Log updates paused" : connected ? "Live stream" : "Polling";
+    status.textContent = paused() ? "Log updates paused" : connected ? "Live stream" : "Polling";
   };
   const connect = () => {
     const url = new URL("/api/events", location.href);
@@ -1229,7 +1272,7 @@ function startEventStream() {
         const events = JSON.parse(data);
         if (!Array.isArray(events.entries) || !Number.isFinite(Date.parse(events.updated))) return;
         latest = events;
-        if (speed.value !== "0") renderEventSnapshot(events);
+        if (!paused()) renderEventSnapshot(events);
       } catch {
         socket.close();
       }
@@ -1240,10 +1283,12 @@ function startEventStream() {
       setTimeout(connect, 5000);
     });
   };
-  speed.addEventListener("change", () => {
+  const syncRefreshMode = () => {
     showStatus();
-    if (speed.value !== "0" && latest) renderEventSnapshot(latest);
-  });
+    if (!paused() && latest) renderEventSnapshot(latest);
+  };
+  speed.addEventListener("change", syncRefreshMode);
+  mobileLayout?.addEventListener("change", syncRefreshMode);
   showStatus();
   connect();
 }
@@ -1257,6 +1302,7 @@ export function startLive() {
     if (target?.tagName === "DETAILS") target.open = true;
   });
   liveMode = true;
+  updateDeploymentProgress();
   primeEventAiAvailability();
   byId("live-controls").hidden = false;
   byId("host-activity").hidden = false;

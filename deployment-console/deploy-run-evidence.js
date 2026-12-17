@@ -5,6 +5,7 @@ const phaseText = {
   queued: ["Deployment requested", "The server accepted a check. It has not confirmed that a deployment started."],
   deploy: ["Deployment started", "The server started the deployment service. It has not reported the specific step yet."],
   build: ["Build running", "The site build service is active. No specific build command has been reported yet."],
+  npm: ["Installing dependencies", "npm reported a dependency notice during the install. Completion has not been reported yet."],
   installed: ["Dependencies installed", "npm reported that installation finished. The next step has not been reported yet."],
   vite: ["Building production assets", "Vite reported starting the production build."],
   transform: ["Transforming source modules", "Vite is processing the source modules for the production bundle."],
@@ -41,13 +42,16 @@ function eventPhase(event) {
     if (d.tool === "Vite" && d.phase === "transform") return event.level === "success" ? "transformed" : "transform";
     if (d.tool === "Vite" && d.phase === "build") return "vite";
     if (d.tool === "npm" && Number.isFinite(d.packages) && Number.isFinite(d.durationSeconds)) return "installed";
+    if (d.tool === "npm" && event.level === "warning" && typeof d.package === "string" && d.package) return "npm";
     if (d.phase === "started") return "build";
   }
   return null;
 }
 
 const terminal = new Set(["published", "rollback", "rollbackFailed", "deferred", "failed"]);
-const buildPhases = new Set(["build", "installed", "vite", "transform", "transformed", "render", "measure", "built", "buildServiceFinished"]);
+const buildPhases = new Set(["build", "npm", "installed", "vite", "transform", "transformed", "render", "measure", "built", "buildServiceFinished"]);
+const toolByPhase = new Map([["npm", "npm"], ["installed", "npm"],
+  ...["vite", "transform", "transformed", "render", "measure", "built"].map(phase => [phase, "Vite"])]);
 const q = (sorted, percentile) => sorted[Math.round((sorted.length - 1) * percentile)];
 export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, unavailable = false, observedAt, queued = false, now = Date.now() } = {}) {
   const active = site?.deploying === true || site?.building === true;
@@ -125,7 +129,7 @@ export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, un
   const count = currentRun?.milestones.size ??
     (recentTerminal?.phase === "published" && recentTerminal.milestones === 3 ? 4 : null);
   return {
-    domain: site.domain, title, summary: statusStale ? "The last status sample is stale or unavailable. Refresh before relying on it."
+    domain: site.domain, title, tool: toolByPhase.get(phase) ?? null, summary: statusStale ? "The last status sample is stale or unavailable. Refresh before relying on it."
       : active && !currentRun && logStale ? summary + " Event evidence is stale or unavailable." : summary,
     active, stale: statusStale, elapsedMs, elapsedKind: elapsedMs === null ? null : currentRun || recentTerminal ? "exact" : "minimum",
     stepAgeMs, progressPercent: count ? count * 25 : null, progressLabel: count ? `${count} of 4 verified milestones reached` : null, remaining,

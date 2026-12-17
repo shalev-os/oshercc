@@ -15,6 +15,14 @@ globalThis.document = dom.window.document;
 globalThis.location = dom.window.location;
 globalThis.Option = dom.window.Option;
 globalThis.window = dom.window;
+const mobileMedia = new window.EventTarget();
+mobileMedia.matches = false;
+window.matchMedia = () => mobileMedia;
+const drawer = document.getElementById("mobile-navigation");
+// jsdom has no dialog top layer; real focus trapping is covered by browser testing.
+drawer.showModal = () => { drawer.open = true; };
+drawer.close = () => { drawer.open = false; drawer.dispatchEvent(new window.Event("close")); };
+window.HTMLElement.prototype.scrollIntoView = () => {};
 let socket;
 window.WebSocket = class extends window.EventTarget {
   constructor(url) {
@@ -114,7 +122,6 @@ try {
 }
 
 const mobileDetail = () => document.querySelector(".mobile-site-details");
-const mobileTools = document.querySelector(".mobile-tools");
 assert.equal(mobileDetail().getAttribute("aria-expanded"), "false");
 assert.match(mobileDetail().getAttribute("aria-label"), /Deployment details for/);
 mobileDetail().click();
@@ -124,10 +131,26 @@ await new Promise(setImmediate);
 assert.equal(mobileDetail().getAttribute("aria-expanded"), "true", "refresh keeps open mobile cards");
 mobileDetail().click();
 assert.equal(mobileDetail().getAttribute("aria-expanded"), "false");
-mobileTools.open = true;
-document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
-assert.equal(mobileTools.open, false);
-assert.equal(document.activeElement, mobileTools.querySelector("summary"));
+mobileMedia.matches = true;
+const triggers = [...document.querySelectorAll("[data-open-mobile-nav]")];
+for (const trigger of triggers) {
+  trigger.focus();
+  trigger.click();
+  assert.equal(drawer.open, true);
+  drawer.querySelector("[data-close-mobile-nav]").click();
+  assert.equal(drawer.open, false);
+  assert.equal(document.activeElement, trigger);
+}
+triggers[1].click();
+drawer.querySelector('a[href="#sites-heading"]').click();
+assert.equal(drawer.open, false);
+assert.equal(window.location.hash, "#sites-heading");
+assert.equal(document.activeElement, byId("sites-heading"));
+mobileMedia.matches = false;
+assert.equal(byId("deploy-run-overview").hidden, !live);
+assert.equal(byId("deploy-run-overview").parentElement.id, "overview");
+assert(byId("deploy-run-overview").previousElementSibling.classList.contains("metrics"));
+assert.equal(byId("deploy-run-empty").hidden, false);
 
 assert.equal(byId("demo-controls").hidden, live);
 const command = byId("command-center");
