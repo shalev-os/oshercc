@@ -10,7 +10,7 @@ from osher_stage_actions_release import check_storage_url
 
 FIELDS = ("Run", "Commit", "Site-Id", "Site-Url", "Console-Id", "Console-Url")
 
-def record_delivery(headers, site, runtime_dir, now=None):
+def record_delivery(headers, site, runtime_dir, now=None, *, group_id=None):
     # Nginx supplies site; callers cannot select arbitrary roots or filenames.
     if site not in ("osher.cc", "mazonhaosher.co.il"):
         return False
@@ -42,11 +42,15 @@ def record_delivery(headers, site, runtime_dir, now=None):
         }))
     inbox = Path(runtime_dir) / "artifacts"
     inbox.mkdir(mode=0o750, exist_ok=True)
+    if group_id is not None:
+        os.chown(inbox, -1, group_id)
     os.chmod(inbox, 0o750)
     with tempfile.TemporaryDirectory(prefix=".delivery-", dir=inbox) as tmp:
         for target, data in deliveries:
             file = Path(tmp) / (target + ".json")
             file.write_text(json.dumps(data, separators=(",", ":")))
+            if group_id is not None:
+                os.chown(file, -1, group_id)
             file.chmod(0o640)
         for target, _ in deliveries:
             os.replace(Path(tmp) / (target + ".json"), inbox / (target + ".json"))
