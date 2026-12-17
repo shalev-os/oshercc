@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Fetch a validated Actions artifact into the existing systemd publisher's staging area."""
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+API = "https://api.github.com"
+LIMIT = 100 * 1024 * 1024
+MAX_FILE = 50 * 1024 * 1024
+MAX_ITEMS = 20000
+SHA = re.compile(r"[a-f0-9]{40}")
+DIGEST = re.compile(r"sha256:([a-f0-9]{64})")
+TARGETS = {
+    "osher.cc": ("shalev-os/oshercc", "site"),
+    "deploy.osher.cc": ("shalev-os/oshercc", "console"),
+    "mazonhaosher.co.il": ("shalev-os/mazonhaosher", "site"),
+}
+
+class ReleaseError(Exception):
+    pass
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+OPENER = urllib.request.build_opener(NoRedirect())
+
+def log(phase):
+    print(f"osher artifact phase: {phase}", flush=True)
+
+def api(path, token):
+    if not re.fullmatch(r"/repos/[A-Za-z0-9_./?=&-]+", path):
+        raise ReleaseError("Invalid GitHub API path")
+    req = urllib.request.Request(API + path, headers={
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "osher-artifact-stager",
+    })
+    req.add_unredirected_header("Authorization", f"Bearer {token}")
+    return OPENER.open(req, timeout=12)
+
+def object_at(path, token):
+    with api(path, token) as res:
+        body = res.read(4 * 1024 * 1024 + 1)
+    if len(body) > 4 * 1024 * 1024:
+        raise ReleaseError("GitHub metadata was too large")
+    value = json.loads(body)
+    if not isinstance(value, dict):
+        raise ReleaseError("Unexpected GitHub metadata")
+    return value
+
+def main_sha(repo, token):
+    value = object_at(f"/repos/{repo}/git/ref/heads/main", token)
+    sha = (value.get("object") or {}).get("sha", "")
+    if value.get("ref") != "refs/heads/main" or not SHA.fullmatch(sha):
+        raise ReleaseError("No verified main revision")
+    return sha
+
+def pick_run(data, sha, repo):
+    for item in data.get("workflow_runs", []):
+        if (item.get("head_sha") == sha and item.get("head_branch") == "main"
+            and item.get("event") in ("push", "workflow_dispatch")
+            and (item.get("head_repository") or {}).get("full_name") == repo
+            and item.get("status") == "completed" and item.get("conclusion") == "success"
+            and type(item.get("id")) is int and item["id"] > 0
+            and type(item.get("run_attempt")) is int and item["run_attempt"] > 0):
+            return item
+    return None
+
+def pick_artifact(data, name):
+    rows = [item for item in data.get("artifacts", []) if item.get("name") == name and item.get("expired") is False]
+    if len(rows) != 1:
+        raise ReleaseError("Expected a single current artifact")
+    item = rows[0]
+    digest = DIGEST.fullmatch(item.get("digest") or "")
+    size = item.get("size_in_bytes")
+    if not digest or type(item.get("id")) is not int or item["id"] <= 0 or type(size) is not int or not 0 < size <= LIMIT + 65536:
+        raise ReleaseError("Invalid artifact digest or size")
+    return item["id"], digest.group(1), size
+
+def download(repo, artifact, dest, token):
+    aid, digest, size = artifact
+    try:
+        with api(f"/repos/{repo}/actions/artifacts/{aid}/zip", token):
+            raise ReleaseError("Unexpected direct artifact response")
+    except urllib.error.HTTPError as err:
+        if err.code != 302:
+            raise
+        url = err.headers.get("Location", "")
+        err.close()
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.port not in (None, 443):
+        raise ReleaseError("Invalid GitHub storage redirect")
+    hasher = hashlib.sha256()
+    total = 0
+    # The signed storage URL is short-lived. Do not forward GitHub credentials.
+    with OPENER.open(url, timeout=25) as src, dest.open("xb") as f:
+        while buf := src.read(1024 * 1024):
+            total += len(buf)
+            if total > size:
+                raise ReleaseError("Artifact exceeded expected size")
+            hasher.update(buf)
+            f.write(buf)
+    if total != size or hasher.hexdigest() != digest:
+        raise ReleaseError("Artifact checksum or file size did not match GitHub")
+
+def unpack(outer, bundle, dist):
+    def file_kind(info):
+        kind = stat.S_IFMT(info.external_attr >> 16)
+        if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
+            raise ReleaseError("Unexpected archive entry type")
+        return kind
+    with zipfile.ZipFile(outer) as z:
+        entries = z.infolist()
+        if len(entries) != 1 or entries[0].filename != bundle or not 0 < entries[0].file_size <= LIMIT or file_kind(entries[0]) == stat.S_IFDIR:
+            raise ReleaseError("Unexpected Actions archive layout")
+        inner = outer.parent / "bundle.zip"
+        with z.open(entries[0]) as src, inner.open("xb") as out:
+            shutil.copyfileobj(src, out, 1024 * 1024)
+    with zipfile.ZipFile(inner) as z:
+        entries = z.infolist()
+        if not entries or len(entries) > MAX_ITEMS:
+            raise ReleaseError("Unexpected static file count")
+        total = 0
+        seen = set()
+        for info in entries:
+            raw = info.filename.removesuffix("/") if info.is_dir() else info.filename
+            parts = raw.split("/")
+            if (not raw or raw in seen or any(x in ("", ".", "..") for x in parts)
+                or "\\" in raw or ":" in raw or any(ord(c) < 32 for c in raw)
+                or parts[-1].lower() == "web.config"):
+                raise ReleaseError("Invalid static archive path")
+            kind = file_kind(info)
+            if (kind == stat.S_IFDIR) != info.is_dir() and kind != 0:
+                raise ReleaseError("Invalid static archive entry type")
+            seen.add(raw)
+            total += info.file_size
+            if total > LIMIT or info.file_size > MAX_FILE or info.is_dir() and info.file_size:
+                raise ReleaseError("Static asset size limit exceeded")
+            dest = dist.joinpath(*parts)
+            if info.is_dir():
+                dest.mkdir(parents=True, exist_ok=True, mode=0o755)
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+                with z.open(info) as src, dest.open("xb") as out:
+                    shutil.copyfileobj(src, out, 1024 * 1024)
+    if not (dist / "index.html").is_file() or (dist / "index.html").stat().st_size == 0:
+        raise ReleaseError("Missing static index")
+
+def stage(domain, work, token):
+    repo, prefix = TARGETS[domain]
+    (work / "ready").unlink(missing_ok=True)
+    log("checkingCI")
+    sha = main_sha(repo, token)
+    served = Path("/var/lib/osher-site-releases", domain)
+    if served.exists() and served.read_text().strip() == sha:
+        return
+    run = pick_run(object_at(f"/repos/{repo}/actions/workflows/deploy.yml/runs?branch=main&head_sha={sha}&per_page=20", token), sha, repo)
+    if run is None:
+        print("Waiting for successful CI for the current main revision.", flush=True)
+        return
+    metadata = object_at(f"/repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100", token)
+    artifact = pick_artifact(metadata, f"{prefix}-{sha}-{run['run_attempt']}")
+    with tempfile.TemporaryDirectory(prefix=".stage-", dir=work) as location:
+        tmp = Path(location)
+        bundle = tmp / "download.zip"
+        log("downloading")
+        download(repo, artifact, bundle, token)
+        log("verifyingArtifact")
+        source = tmp / "source"
+        unpack(bundle, prefix + ".zip", source / "dist")
+        # Reject a release if main moved while downloading.
+        if main_sha(repo, token) != sha:
+            raise ReleaseError("Main advanced while staging the artifact")
+        # Preserve the existing publisher contract; a ready marker is written last.
+        old = work / "source"
+        if old.is_symlink():
+            raise ReleaseError("Unexpected staging symlink")
+        if old.exists():
+            shutil.rmtree(old)
+        os.replace(source, old)
+        ready = tmp / "ready"
+        ready.write_text(sha + "\n")
+        os.replace(ready, work / "ready")
+    log("artifactReady")
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in TARGETS:
+        raise ReleaseError("Unsupported deployment target")
+    credential = Path(os.environ["CREDENTIALS_DIRECTORY"], "github-actions-read")
+    token = credential.read_text().strip()
+    if not re.fullmatch(r"[A-Za-z0-9_]{20,512}", token):
+        raise ReleaseError("Invalid GitHub Actions read credential")
+    os.umask(0o022)
+    stage(sys.argv[1], Path(os.environ["CACHE_DIRECTORY"]), token)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except ReleaseError as err:
+        sys.exit(str(err))
+    except urllib.error.HTTPError as err:
+        # Never echo upstream error URLs or request headers.
+        sys.exit(f"GitHub artifact request failed (HTTP {err.code})")
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, zipfile.BadZipFile, urllib.error.URLError):
+        sys.exit("GitHub artifact staging failed; previous release unchanged.")

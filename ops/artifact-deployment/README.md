@@ -1,0 +1,10 @@
+# Artifact-only deployment
+GitHub Actions builds and tests the portfolio and standalone console and uploads distinct, immutable archives. The catalog already publishes a matching `site-<commit>-<run_attempt>` artifact from its own pipeline.
+
+The replacement for the host's build unit is **staging only**. It verifies the site's allowlisted GitHub repository, current main revision, successful main run, exact artifact name, and GitHub SHA-256 digest. It downloads, verifies and safely extracts static assets into the current publisher's expected staging directory. Nginx publication and rollback remain in the existing service. No `npm`, Node build, cloning, or fallback to local compilation. If CI or download isn't ready, keep serving the last good release. No webhook, timer or production changes are made by this PR.
+
+## Before enabling
+1. Provision a GitHub credential restricted to **Actions: Read** and standard metadata read on the two repositories. Put it in a root-owned secret store on the server and mount via systemd `LoadCredential=github-actions-read:...`. Do not embed or echo this credential. Existing workflow OIDC authentication must not be weakened.
+2. Verify each live per-site unit's cache layout, lock, staged file ownership and Nginx rollback behavior. Disable the old local-build entry points before enabling the artifact-only replacement. Preserve the last good directories. Use the existing publisher/health check; do not publish directly.
+3. Connect fixed journal markers only for phases that actually occur. The staging service emits CI lookup, artifact download, validation, and ready. The publish wrapper should emit the distinct waiting-lock, publishing, and health phases immediately before the corresponding operations. Build steps themselves are available in GitHub Actions. If there is no signal, show that the service is active without guessing a command.
+4. Canary the console, verify the serving commit and successful HTTP check before enabling the other targets. Verify failed, missing, expired, and tampered artifacts do not publish. Make sure reverting the code cannot silently re-enable server-side compilation.
