@@ -1,3 +1,4 @@
+import { mountGitHubBuildStatus } from "./github-build-status.js";
 import { monitoringCoverage, renderMonitoringCoverage } from "./monitoring-coverage.js";
 import { deploymentEvidenceForSite, reconcileDeploymentObservations } from "./deploy-run-evidence.js";
 import { renderDeployRun } from "./deploy-run-view.js";
@@ -34,6 +35,7 @@ let eventEntries = [];
 let eventsUpdated = null;
 let improvementSites = [];
 let commandSnapshot = null;
+let paintGitHubBuilds;
 function updateCommandCenter() {
   if (!liveMode) return;
   renderCommandCenter(byId("command-center"), commandSnapshot && { ...commandSnapshot, eventsUpdated },
@@ -126,6 +128,7 @@ let deploymentEventsBySite = new Map();
 
 function updateDeploymentProgress() {
   if (!liveMode) return;
+  paintGitHubBuilds?.();
   const panel = byId("deploy-run-overview");
   const list = byId("deploy-run-list");
   if (deploymentEventSource !== eventEntries) {
@@ -169,7 +172,7 @@ function updateDeploymentProgress() {
   if (!empty.hidden) {
     const message = !commandSnapshot ? "Waiting for live status." : unavailable
       ? "Live status is unavailable; active deployments cannot be confirmed."
-      : "No deployment is running. The current step and progress appear here during deployment.";
+      : "No server deployment is running. GitHub builds are tracked above.";
     if (empty.textContent !== message) empty.textContent = message;
   }
   byId("deploy-run-guide").hidden = !seen.size;
@@ -1326,6 +1329,15 @@ export function startLive() {
     if (target?.tagName === "DETAILS") target.open = true;
   });
   liveMode = true;
+  const gitSection = document.createElement("section");
+  gitSection.setAttribute("aria-labelledby", "github-build-heading");
+  const gitHeading = document.createElement("h3");
+  gitHeading.id = "github-build-heading";
+  gitHeading.textContent = "GitHub Actions builds";
+  gitSection.append(gitHeading);
+  byId("deploy-run-empty").before(gitSection);
+  paintGitHubBuilds = mountGitHubBuildStatus(gitSection,
+    () => byId("connection").dataset.stale === "false" ? improvementSites : []);
   updateDeploymentProgress();
   primeEventAiAvailability();
   byId("live-controls").hidden = false;
