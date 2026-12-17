@@ -37,18 +37,17 @@ h2[id],#overview{scroll-margin-top:8rem}
 .brand{display:inline-flex;align-items:center;gap:12px;min-height:44px;flex:none;color:inherit;text-decoration:none;font:850 26px/1 var(--display);letter-spacing:-.09em;white-space:nowrap}
 .brand-sub{font:600 11px/1 var(--mono);letter-spacing:.09em;border-left:1px solid var(--brand-line);padding-left:12px}
 .site-mark{display:grid;place-items:center;background:var(--selected);border:1px solid #c4cffd;color:var(--accent)}
-#connection{font-size:.875rem;color:var(--green)}
+.connection-summary{display:grid;gap:.08rem;min-width:0;color:var(--muted);white-space:nowrap}
+#connection{display:flex;align-items:center;gap:.35rem;font-size:.82rem;font-weight:650;color:var(--green)}
+#connection::before{content:"";width:.43rem;height:.43rem;flex:none;border-radius:50%;background:currentColor}
 #connection[data-stale="true"]{color:var(--warning)}
+#connection[data-state="offline"]{color:var(--error)}
+#connection-sample{font-size:.72rem;font-variant-numeric:tabular-nums}
 button,.workflow,select,input[type="search"]{border-radius:var(--control-radius)}
 button,.workflow{border:1px solid var(--control-line);color:inherit;background:var(--surface);padding:.6rem .95rem;font:inherit;cursor:pointer}
 .activity-chart button,.host-activity-grid button,summary{border-radius:var(--panel-radius)}
-#refresh{background:var(--accent);border-color:var(--accent);color:white}
-#refresh:hover:not(:disabled){background:#1734b9}
 button:disabled{opacity:.55}
 button:hover,.workflow:hover{border-color:var(--accent)}
-.refresh-setting{display:flex;align-items:center;gap:.4rem;color:var(--muted);font-size:.8rem;white-space:nowrap}
-#refresh-rate{appearance:none;border:1px solid var(--control-line);padding:.6rem 1.55rem .6rem .65rem;color:inherit;font:.8rem var(--mono);background:linear-gradient(45deg,transparent 50%,var(--muted) 50%) calc(100% - 13px) 50% / 4px 4px no-repeat,linear-gradient(135deg,var(--muted) 50%,transparent 50%) calc(100% - 9px) 50% / 4px 4px no-repeat,var(--surface)}
-#refresh-rate:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 main{width:min(1160px,calc(100% - 2rem));padding:0 0 4rem;margin:auto}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(18rem,24rem);align-items:center;gap:1rem 2rem;padding:clamp(1.4rem,4vw,2.75rem) 0 1.25rem}
 .eyebrow{font-weight:700;font-size:.75rem;letter-spacing:.1em;color:var(--accent);margin:0}
@@ -317,8 +316,6 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   main{width:calc(100% - 1.5rem);padding:.75rem 0 2rem}
   .bar{position:relative;min-height:calc(58px + env(safe-area-inset-top,0px));padding:.35rem 18px;padding-top:calc(.35rem + env(safe-area-inset-top,0px));padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
   .bar-actions{justify-content:flex-end;flex:1 1 10rem;gap:.3rem;font-size:.85rem;flex-wrap:wrap}
-  .bar .refresh-setting{display:none}
-  .bar #refresh{padding-inline:.55rem}
   .mobile-menu-toggle,.mobile-navigation-header button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;background:var(--panel);border-color:var(--line);color:var(--ink)}
   .mobile-navigation[open]{
     display:block;position:fixed;inset:0 0 0 auto;margin:0;width:min(88vw,23rem);max-width:none;
@@ -333,7 +330,8 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .mobile-navigation nav{display:grid;gap:.15rem}
   .mobile-navigation nav a{display:flex;align-items:center;min-height:44px;padding:.55rem .7rem;border-radius:.65rem;color:var(--ink);font-weight:650;text-decoration:none}
   .mobile-navigation nav a:is(:focus-visible,:hover){background:var(--selected);color:var(--accent)}
-  .bar-actions #connection{max-width:100%;overflow-wrap:anywhere}
+  .bar-actions .connection-summary{text-align:end;margin-inline-end:.2rem}
+  .bar-actions #connection{justify-content:flex-end;white-space:normal}
   .bar .dashboard-nav{display:none}
   h2[id],#overview{scroll-margin-top:.75rem}
   .hero{

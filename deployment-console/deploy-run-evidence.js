@@ -150,7 +150,7 @@ export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, un
   const count = currentRun?.milestones.size ??
     (recentTerminal?.phase === "published" && recentTerminal.milestones === 3 ? 4 : null);
   return {
-    domain: site.domain, title, tool: toolByPhase.get(phase) ?? null, summary: statusStale ? "The last status sample is stale or unavailable. Refresh before relying on it."
+    domain: site.domain, title, tool: toolByPhase.get(phase) ?? null, summary: statusStale ? "The last status sample is stale or unavailable. Wait for a fresh sample before relying on it."
       : active && !currentRun && logStale ? summary + " Event evidence is stale or unavailable." : summary,
     active, stale: statusStale, elapsedMs, elapsedKind: elapsedMs === null ? null : currentRun || recentTerminal ? "exact" : "minimum",
     stepAgeMs, progressPercent: count ? count * 25 : null, progressLabel: count ? `${count} of 4 verified milestones reached` : null, remaining,

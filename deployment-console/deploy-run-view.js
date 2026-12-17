@@ -27,7 +27,7 @@ function setup(panel) {
   }
   const header = make("header");
   const domain = make("p", "", "deploy-run-domain");
-  const step = make("p", "Latest reported step", "deploy-run-step");
+  const step = make("p", "Latest reported step ", "deploy-run-step");
   const tool = make("span", "", "deploy-run-tool");
   step.append(tool);
   const title = make("h3");

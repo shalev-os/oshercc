@@ -25,9 +25,7 @@ const hour = 3600000;
 const windowSize = 4 * hour;
 const windowCount = 6;
 const investigationPreviewLimit = 30;
-const refreshPreference = "osher-console-refresh";
 const mobileLayout = window.matchMedia?.("(max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse)");
-const refreshSeconds = select => mobileLayout?.matches ? 10 : Number(select.value);
 const eventPageSize = byId("event-page-size");
 const pageSize = () => Number(eventPageSize.value);
 let visibleCount = pageSize();
@@ -340,7 +338,8 @@ function updateBuildCountdowns() {
     const seconds = Math.max(0, Math.ceil((next - now) / 1000));
     const minutes = Math.floor(seconds / 60);
     schedule.querySelector(".build-countdown").textContent =
-      seconds > 0 ? `${minutes}m ${String(seconds % 60).padStart(2, "0")}s` : "Check due";
+      seconds <= 0 ? "Check due" : minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+        : `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
     const meter = schedule.querySelector(".build-progress");
     meter.hidden = !(last < next);
     if (!meter.hidden) meter.value = Math.max(0, Math.min(100, 100 * (now - last) / (next - last)));
@@ -1036,32 +1035,62 @@ function renderEventSnapshot(events) {
   renderEvents();
 }
 
-async function refresh() {
-  const button = byId("refresh");
-  if (button.disabled) return;
-  button.disabled = true;
+let refreshing = false;
+let consecutivePollFailures = 0;
+let nextPollAt = 0;
+const headerSampleTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+function paintConnection(state, label) {
+  const connection = byId("connection");
+  connection.dataset.state = state;
+  connection.dataset.stale = String(state !== "live");
+  if (connection.textContent !== label) connection.textContent = label;
+}
+function markStatusUnavailable(state, label) {
+  paintConnection(state, label);
+  updateCommandCenter();
+  updateDeploymentProgress();
+  renderImprovement();
+  renderReadiness();
+  byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
+  byId("attention-items").hidden = true;
+  const next = byId("attention-next");
+  next.textContent = "The dashboard will reconnect automatically. Wait for a fresh sample before acting.";
+  next.hidden = false;
+  renderEvents();
+}
+async function refresh(force = false) {
+  if (refreshing || document.hidden || (!force && Date.now() < nextPollAt)) return;
+  if (window.navigator.onLine === false) {
+    if (byId("connection").dataset.state !== "offline") markStatusUnavailable("offline", "Offline");
+    return;
+  }
+  refreshing = true;
   try {
     const response = await fetch("api/status", { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error("Status unavailable");
     const data = await response.json();
-    byId("connection").textContent = "Live";
-    byId("connection").dataset.stale = "false";
+    const time = Date.parse(data.sampled);
+    if (!Number.isFinite(time) || time > Date.now() + 60_000) throw new Error("Invalid sample time");
+    if (time < Date.parse(commandSnapshot?.sampled)) return;
+    const sample = byId("connection-sample");
+    sample.dateTime = new Date(time).toISOString();
+    sample.textContent = "Sample " + headerSampleTime.format(new Date(time));
+    sample.title = "Most recent server sample: " + timestamp(data.sampled);
+    sample.hidden = false;
+    const delayed = Date.now() - time > 5 * 60_000;
+    paintConnection(delayed ? "delayed" : "live", delayed ? "Data delayed" : "Live");
     renderStatus(data);
+    consecutivePollFailures = 0;
   } catch {
-    byId("connection").textContent = "Live status unavailable";
-    byId("connection").dataset.stale = "true";
-    updateCommandCenter();
-    updateDeploymentProgress();
-    renderImprovement();
-    renderReadiness();
-    byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
-    byId("attention-items").hidden = true;
-    const next = byId("attention-next");
-    next.textContent = "First check: retry refresh before acting on the last sample.";
-    next.hidden = false;
-    renderEvents();
+    consecutivePollFailures += 1;
+    markStatusUnavailable("retrying", "Reconnecting");
   } finally {
-    button.disabled = false;
+    refreshing = false;
+    const active = improvementSites.some(site => site.deploying || site.building);
+    nextPollAt = Date.now() + (consecutivePollFailures
+      ? Math.min(60_000, 10_000 * 2 ** Math.min(consecutivePollFailures, 3))
+      : active ? 5_000 : 20_000);
   }
 }
 
@@ -1218,91 +1247,54 @@ byId("copy-json").addEventListener("click", async () => {
   }
 });
 export function startRefresh(update) {
-  const select = byId("refresh-rate");
-  const button = byId("refresh");
-  let timer;
-  try {
-    const saved = window.localStorage.getItem(refreshPreference);
-    const preferred = saved === "ultra" ? "5" : saved;
-    if ([...select.options].some(option => option.value === preferred)) select.value = preferred;
-  } catch {
-    // The current page still works when browser storage is unavailable.
-  }
-  const schedule = () => {
-    clearInterval(timer);
-    const seconds = refreshSeconds(select);
-    if (seconds > 0) {
-      timer = setInterval(() => {
-        if (!document.hidden) update();
-      }, seconds * 1000);
-    }
-  };
-  select.addEventListener("change", () => {
-    try {
-      window.localStorage.setItem(refreshPreference, select.value);
-    } catch {
-      // Keep the user's selection for this page even without persistent storage.
-    }
-    schedule();
-    if (refreshSeconds(select) > 0) update();
-  });
-  mobileLayout?.addEventListener("change", () => {
-    schedule();
-    if (refreshSeconds(select) > 0 && !document.hidden) update();
-  });
-  button.hidden = false;
-  button.addEventListener("click", update);
   setInterval(() => {
+    if (document.hidden) return;
     updateBuildCountdowns();
     updateCommandCenter();
     updateDeploymentProgress();
   }, 1000);
-  schedule();
-  update();
+  if (liveMode) {
+    setInterval(() => update(), 5000);
+    const resume = () => { if (!document.hidden) update(true); };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", () => markStatusUnavailable("offline", "Offline"));
+  }
+  update(true);
 }
 
 function startEventStream() {
   const status = byId("event-stream");
-  const speed = byId("refresh-rate");
   if (!window.WebSocket) return;
-  let connected = false;
-  let latest;
-  const paused = () => refreshSeconds(speed) === 0;
-  const showStatus = () => {
+  const showStatus = connected => {
     status.hidden = false;
-    status.textContent = paused() ? "Log updates paused" : connected ? "Live stream" : "Polling";
+    status.textContent = connected ? "Live stream" : "Polling";
   };
+  let reconnectDelay = 5000;
   const connect = () => {
     const url = new URL("/api/events", location.href);
     url.protocol = "wss:";
     const socket = new window.WebSocket(url);
     socket.addEventListener("open", () => {
-      connected = true;
-      showStatus();
+      reconnectDelay = 5000;
+      showStatus(true);
     });
     socket.addEventListener("message", ({ data }) => {
       try {
         const events = JSON.parse(data);
         if (!Array.isArray(events.entries) || !Number.isFinite(Date.parse(events.updated))) return;
-        latest = events;
-        if (!paused()) renderEventSnapshot(events);
+        renderEventSnapshot(events);
       } catch {
         socket.close();
       }
     });
     socket.addEventListener("close", () => {
-      connected = false;
-      showStatus();
-      setTimeout(connect, 5000);
+      showStatus(false);
+      setTimeout(connect, reconnectDelay);
+      reconnectDelay = Math.min(60_000, reconnectDelay * 2);
     });
   };
-  const syncRefreshMode = () => {
-    showStatus();
-    if (!paused() && latest) renderEventSnapshot(latest);
-  };
-  speed.addEventListener("change", syncRefreshMode);
-  mobileLayout?.addEventListener("change", syncRefreshMode);
-  showStatus();
+  showStatus(false);
   connect();
 }
 

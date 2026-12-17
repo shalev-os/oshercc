@@ -7,6 +7,7 @@ const pilotPreview = process.argv.includes("--pilot-preview");
 const root = new URL("../deployment-console/", import.meta.url);
 const html = await readFile(new URL("index.html", root), "utf8");
 const dom = new JSDOM(html, {
+  pretendToBeVisual: true,
   url: live ? "https://deploy.osher.cc/" : pilotPreview
     ? "http://127.0.0.1:8080/deployment-console/?pilot=improvements"
     : "https://osher.cc/deployment-console/",
@@ -67,6 +68,7 @@ const snapshot = {
 };
 const fetchBlob = globalThis.fetch;
 let requests = 0;
+let statusUnavailable = false;
 let aiRequests = 0;
 let aiCapabilityChecks = 0;
 globalThis.fetch = async (url, options) => {
@@ -89,7 +91,7 @@ globalThis.fetch = async (url, options) => {
   requests++;
   assert.equal(live, true, "The public demo must not request production data");
   assert.equal(url, "api/status");
-  return { ok: true, json: async () => snapshot };
+  return { ok: !statusUnavailable, json: async () => snapshot };
 };
 const setInterval = globalThis.setInterval;
 const scheduled = [];
@@ -101,22 +103,10 @@ try {
   const { ready } = await import(new URL("entry.js", root));
   await ready;
   await new Promise(setImmediate);
-  const speed = byId("refresh-rate");
-  assert.equal(speed.value, "10");
-  assert.deepEqual([...speed.options].map(option => Number(option.value)), [0, 5, 10, 20, 30, 40, 50, 60, 600, 1200, 1800, 2700, 3600]);
-  speed.value = "1200";
-  speed.dispatchEvent(new dom.window.Event("change"));
-  await new Promise(setImmediate);
-  assert.deepEqual(scheduled, [1000, 10000, 1200000]);
-  assert.equal(window.localStorage.getItem("osher-console-refresh"), "1200");
-  speed.value = "0";
-  speed.dispatchEvent(new dom.window.Event("change"));
-  await new Promise(setImmediate);
-  assert.deepEqual(scheduled, [1000, 10000, 1200000]);
-  assert.equal(window.localStorage.getItem("osher-console-refresh"), "0");
-  assert.equal(requests, live ? 2 : 0);
-  byId("refresh").click();
-  await new Promise(setImmediate);
+  assert.equal(byId("refresh-rate"), null);
+  assert.equal(byId("refresh"), null);
+  assert.deepEqual(scheduled, live ? [1000, 5000] : [1000]);
+  assert.equal(requests, live ? 1 : 0);
 } finally {
   globalThis.setInterval = setInterval;
 }
@@ -126,7 +116,7 @@ assert.equal(mobileDetail().getAttribute("aria-expanded"), "false");
 assert.match(mobileDetail().getAttribute("aria-label"), /Deployment details for/);
 mobileDetail().click();
 assert.equal(mobileDetail().getAttribute("aria-expanded"), "true");
-byId("refresh").click();
+window.dispatchEvent(new window.Event("online"));
 await new Promise(setImmediate);
 assert.equal(mobileDetail().getAttribute("aria-expanded"), "true", "refresh keeps open mobile cards");
 mobileDetail().click();
@@ -185,7 +175,7 @@ if (live || pilotPreview) {
 }
 assert.equal(byId("live-controls").hidden, !live);
 assert.equal(byId("portfolio-link").hidden, live);
-assert.equal(byId("refresh").hidden, false);
+assert.equal(byId("connection-summary").hidden, !live);
 assert.equal(byId("activity-chart").children.length, 6);
 assert.doesNotMatch(html, />\s*Checking\s*</i);
 assert.equal(byId("audit-status").hidden, false);
@@ -197,7 +187,17 @@ assert.equal(byId("audit-watches").textContent, "8");
 assert.equal(byId("ssh-blocked").textContent, "1");
 
 if (live) {
-  assert.equal(requests, 4);
+  assert.equal(requests, 2);
+  assert.equal(byId("connection-sample").dateTime, time);
+  statusUnavailable = true;
+  window.dispatchEvent(new window.Event("online"));
+  await new Promise(setImmediate);
+  assert.equal(byId("connection").textContent, "Reconnecting");
+  assert.equal(byId("connection-sample").dateTime, time, "the last valid sample stays visible");
+  statusUnavailable = false;
+  window.dispatchEvent(new window.Event("online"));
+  await new Promise(setImmediate);
+  assert.equal(byId("connection").textContent, "Live");
   assert.equal(aiCapabilityChecks, 1, "The optional AI capability is checked once at startup");
   assert.equal(byId("traffic-table").hidden, true);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
@@ -243,17 +243,6 @@ if (live) {
     }),
   });
   socket.dispatchEvent(push);
-  assert.equal(byId("event-stream").textContent, "Log updates paused");
-  assert.match(events()[0].textContent, /Protected files match/);
-  byId("refresh-rate").value = "10";
-  const realSetInterval = globalThis.setInterval;
-  globalThis.setInterval = () => 0;
-  try {
-    byId("refresh-rate").dispatchEvent(new window.Event("change"));
-  } finally {
-    globalThis.setInterval = realSetInterval;
-  }
-  await new Promise(setImmediate);
   assert.equal(byId("event-stream").textContent, "Live stream");
   assert.match(events()[0].textContent, /Release event delivered by WebSocket/);
   assert.equal(events().length, 5);
@@ -727,7 +716,7 @@ const explainLocally = (record, entries = logs, overrides = {}) => localExplanat
 const failedResult = explainLocally(failed);
 assert.match(failedResult.summary, /HTTP 503 with 92 ms/);
 assert.match(failedResult.impact, /Measured:.*Overall availability is unknown/);
-assert.match(failedResult.checks, /^Refresh the dashboard.*check current readiness/i);
+assert.match(failedResult.checks, /^Wait for a fresh dashboard sample.*check current readiness/i);
 assert.match(failedResult.uncertainty, /over 5 minutes old.*1 of 3 retained HTTP responses/);
 assert.doesNotMatch(JSON.stringify(failedResult), /internal|203\.0\.113|private\/log|secret log/);
 const blocked = { ...failed, component:"Fail2ban", details:{ action:"blocked", sourceIp:"203.0.113.123" } };

@@ -176,7 +176,7 @@ export function localExplanation(facts, evidence) {
     : "Same source, ±15 min: no retained records available. This does not rule out other failures.";
   return {
     summary: parts[0], impact: parts[1],
-    checks: (evidence.refreshFirst ? "Refresh the dashboard before relying on this snapshot. Then: " : "First: ") + parts[2],
+    checks: (evidence.refreshFirst ? "Wait for a fresh dashboard sample before relying on this snapshot. Then: " : "First: ") + parts[2],
     uncertainty: evidence.freshness + " " + coverage,
   };
 }
