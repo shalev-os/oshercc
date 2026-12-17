@@ -1,6 +1,6 @@
 [Unit]
 Description=Local Lynis hardening audit (report only)
-ConditionPathIsExecutable=/usr/bin/lynis
+ConditionFileIsExecutable=/usr/bin/lynis
 
 [Service]
 Type=oneshot
