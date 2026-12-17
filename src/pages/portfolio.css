@@ -92,7 +92,7 @@
   .so-nav.is-open{display:grid;gap:0}
   .so-nav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:8px 0}
   @supports (backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px)){
-    .so-nav{background:rgb(255 255 255 / .54);-webkit-backdrop-filter:blur(20px) saturate(1.35);backdrop-filter:blur(20px) saturate(1.35)}
+    .so-nav{background:rgb(255 255 255 / .54);-webkit-backdrop-filter:blur(5px) saturate(1.15);backdrop-filter:blur(5px) saturate(1.15)}
   }
   @media(prefers-reduced-transparency:reduce){
     .so-nav{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
