@@ -130,6 +130,22 @@ assert.equal(mobileTools.open, false);
 assert.equal(document.activeElement, mobileTools.querySelector("summary"));
 
 assert.equal(byId("demo-controls").hidden, live);
+const command = byId("command-center");
+assert.equal(command.hidden, !live);
+assert.equal([...document.querySelectorAll("[data-private-command-link]")].some(link => !link.hidden), live);
+if (live) {
+  assert.equal(command.dataset.state, "current");
+  assert.match(document.querySelector(".release-readiness").textContent, /No matching publication proof retained/);
+  assert.match(command.querySelector('[data-command="impact"]').textContent, /1\/1 sites reported online/);
+  const details = byId("operations-release-verification");
+  details.open = false;
+  command.querySelector('a[href="#operations-release-verification"]').click();
+  assert.equal(details.open, true, "Command center opens the target section");
+} else {
+  assert.equal(command.querySelector(".command-signal"), null);
+  assert.equal(document.querySelector(".release-readiness"), null);
+}
+
 assert.equal(byId("improvement-proposal").hidden, !(live || pilotPreview));
 assert.equal(byId("improvement-jump").hidden, !(live || pilotPreview));
 if (live || pilotPreview) {

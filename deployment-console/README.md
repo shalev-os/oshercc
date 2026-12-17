@@ -53,3 +53,19 @@ status and retained event snapshots. It counts only exact matches to a current
 release with a recorded passing publication check. Missing or stale evidence is
 not a failed verification. The ordinary public demo leaves the queue empty and
 hidden. The panel makes no extra requests and has no approval or deployment actions.
+
+### Private command center
+
+- Command center collects priority signals with a first check and a direct link.
+  A failed deployment is separate from a failed availability check. If status is
+  older than five minutes or a refresh fails, the overview does not present it
+  as current.
+- Release readiness shows both the reported release and its publication proof,
+  when there is a matching retained record. A historical check is not uptime.
+- Select **Track case** on an incident to make a private, browser-local case.
+  Cases survive reloads in that profile, do not sync between devices, and can
+  be searched, completed, copied, or deleted. Handoffs contain the operator's
+  notes, not the source logs; do not add secrets or personal data to notes.
+
+These features consume existing snapshots and add no API/AI requests. The
+public demo does not mount them or read their local storage.

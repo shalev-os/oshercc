@@ -1,0 +1,12 @@
+.incident-casebook { margin-block: 1rem; border-block: 1px solid #cbd1dd; padding-block: .65rem; }
+.incident-casebook summary { cursor: pointer; font-weight: 700; }
+.incident-casebook [hidden] { display: none; }
+.incident-casebook p { overflow-wrap: anywhere; }
+.incident-casebook form, .incident-casebook-controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+.incident-casebook form { padding-block: .5rem; }
+.incident-casebook label { display: grid; flex: 1 1 11rem; min-width: 0; gap: .2rem; }
+.incident-casebook form label:has(textarea), .incident-casebook form > textarea, .incident-casebook form > div { flex-basis: 100%; }
+.incident-casebook input, .incident-casebook select, .incident-casebook textarea { width: 100%; min-width: 0; font: inherit; padding: .45rem; }
+.incident-casebook textarea { resize: vertical; }
+.incident-casebook ul { padding-inline-start: 1.25rem; }
+.incident-casebook li button { max-width: 100%; text-align: start; white-space: normal; overflow-wrap: anywhere; }

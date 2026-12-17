@@ -6,12 +6,15 @@
   <meta name="theme-color" content="#ffffff">
   <title>Deployment Console · Osher</title>
   <link rel="stylesheet" href="console.css">
+  <link rel="stylesheet" href="command-center.css">
+  <link rel="stylesheet" href="incident-casebook.css">
   <script type="module" src="entry.js"></script>
 </head>
 <body>
   <header class="bar">
     <a class="brand" href="#overview" aria-label="Osher Deployment Console overview"><span>SO<span class="brand-dot">.</span></span><span class="brand-sub">OSHER.CC</span></a>
     <nav class="dashboard-nav" aria-label="Dashboard navigation">
+      <a href="#command-center" data-private-command-link hidden>Command center</a>
       <a href="#sites-heading">Sites</a>
       <a href="#activity-heading">Events</a>
       <a href="#security-heading">Security</a>
@@ -55,6 +58,7 @@
     <details class="mobile-tools">
       <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>More</summary>
       <div>
+        <a href="#command-center" data-private-command-link hidden>Command center</a>
         <a href="#host-heading">Host health</a>
         <a href="#operations-heading">Operations</a>
         <a href="#reliability-heading">Reliability</a>
@@ -106,6 +110,22 @@
     </template>
     <div class="urgent-review-banner" hidden><a id="urgent-review-jump" href="#urgent-review-heading">Review urgent items</a></div>
     <p class="urgent-review-sr" id="urgent-review-live" role="status" aria-atomic="true"></p>
+    <section class="command-center" id="command-center" aria-labelledby="command-heading" hidden>
+      <div class="command-center-head">
+        <div><p class="eyebrow">OPERATIONS</p><h2 id="command-heading">Command center</h2></div>
+        <span class="command-freshness" data-command="freshness">Waiting for live status</span>
+      </div>
+      <div class="command-summary">
+        <strong data-command="headline">Current conditions are unknown</strong>
+        <p data-command="impact"></p>
+      </div>
+      <ol class="command-signals" aria-label="Priority signals" data-command="signals" hidden></ol>
+      <nav class="command-quick" aria-label="Command center shortcuts">
+        <a href="#operations-triage">Incident triage</a>
+        <a href="#operations-release-verification">Release verification</a>
+        <a href="#improvement-proposal">Improvement queue</a>
+      </nav>
+    </section>
     <section aria-labelledby="sites-heading">
       <div class="section-heading"><h2 id="sites-heading">Sites</h2><p id="sample"></p></div>
       <div class="sites production-grid" id="sites"></div>
