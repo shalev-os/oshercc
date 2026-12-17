@@ -157,7 +157,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = globalTh
   }
   render();
   poll();
-  window.setInterval(poll, 15000);
+  setInterval(poll, 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { render(); poll(); } });
   return render;
 }
