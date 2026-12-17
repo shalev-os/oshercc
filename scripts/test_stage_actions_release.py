@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 import stat
+import sys
+from email.message import Message
 import tempfile
 import unittest
 import zipfile
@@ -9,6 +11,10 @@ path = Path(__file__).resolve().parents[1] / "ops/artifact-deployment/stage_acti
 spec = importlib.util.spec_from_file_location("stager", path)
 stager = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stager)
+sys.modules["osher_stage_actions_release"] = stager
+notify_spec = importlib.util.spec_from_file_location("receiver", path.with_name("record_artifact_delivery.py"))
+receiver = importlib.util.module_from_spec(notify_spec)
+notify_spec.loader.exec_module(receiver)
 
 class StagerTests(unittest.TestCase):
     def make_package(self, root, files):
@@ -57,3 +63,40 @@ class StagerTests(unittest.TestCase):
                 outer = self.make_package(root, [("index.html", "OK"), (name, "bad")])
                 with self.assertRaises(stager.ReleaseError):
                     stager.unpack(outer, "site.zip", root / "source/dist")
+
+
+class KeylessDeliveryTests(unittest.TestCase):
+    def headers(self):
+        headers = Message()
+        headers["X-Osher-Run"] = "42"
+        headers["X-Osher-Commit"] = "a" * 40
+        for kind, aid in (("Site", "100"), ("Console", "101")):
+            headers["X-Osher-" + kind + "-Id"] = aid
+            headers["X-Osher-" + kind + "-Url"] = "https://productionresultssa1.blob.core.windows.net/artifacts/example?sig=sample"
+        return headers
+
+    def test_matched_delivery_and_expiration(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.assertTrue(receiver.record_delivery(self.headers(), "osher.cc", root, now=100))
+            got = stager.read_delivery("deploy.osher.cc", root / "artifacts", now=110)
+            self.assertEqual(got["artifact"], 101)
+            self.assertEqual(got["run"], 42)
+            self.assertIsNone(stager.read_delivery("deploy.osher.cc", root / "artifacts", now=157))
+            self.assertEqual(stat.S_IMODE((root / "artifacts/osher.cc.json").stat().st_mode), 0o640)
+
+    def test_rejects_cross_site_duplicates_and_untrusted_storage_origins(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            with self.assertRaises(ValueError):
+                receiver.record_delivery(self.headers(), "mazonhaosher.co.il", root, now=100)
+            dups = self.headers()
+            dups["X-Osher-Run"] = "43"
+            with self.assertRaises(ValueError):
+                receiver.record_delivery(dups, "osher.cc", root, now=100)
+            self.assertFalse((root / "artifacts").exists())
+        for invalid in ("https://example.org/a?s=1", "http://productionresultssa1.blob.core.windows.net/a?s=1",
+                        "https://productionresultssa1.blob.core.windows.net.evil.example/a?s=1",
+                        "https://productionresultssa1.blob.core.windows.net@evil.example/a?s=1"):
+            with self.subTest(invalid=invalid), self.assertRaises(stager.ReleaseError):
+                stager.check_storage_url(invalid)
