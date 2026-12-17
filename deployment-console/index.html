@@ -26,29 +26,10 @@
     </nav>
     <div class="bar-actions">
       <a id="portfolio-link" href="/#projects" hidden>Portfolio</a>
-      <span id="connection" role="status" hidden>Connecting</span>
-      <label class="refresh-setting"><span>Refresh rate</span>
-        <select id="refresh-rate">
-          <option value="0">Paused</option>
-          <optgroup label="Seconds">
-            <option value="5">5 sec</option>
-            <option value="10" selected>10 sec</option>
-            <option value="20">20 sec</option>
-            <option value="30">30 sec</option>
-            <option value="40">40 sec</option>
-            <option value="50">50 sec</option>
-            <option value="60">60 sec</option>
-          </optgroup>
-          <optgroup label="Minutes">
-            <option value="600">10 min</option>
-            <option value="1200">20 min</option>
-            <option value="1800">30 min</option>
-            <option value="2700">45 min</option>
-            <option value="3600">60 min</option>
-          </optgroup>
-        </select>
-      </label>
-      <button id="refresh" type="button" hidden>Refresh</button>
+      <div class="connection-summary" id="connection-summary" hidden>
+        <span id="connection" role="status" data-state="connecting" data-stale="true">Connecting</span>
+        <time id="connection-sample" hidden></time>
+      </div>
       <button class="mobile-menu-toggle" type="button" aria-label="Open navigation" aria-haspopup="dialog" aria-controls="mobile-navigation" data-open-mobile-nav>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>

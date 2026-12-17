@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deploymentEvidenceForSite } from "../../deployment-console/deploy-run-evidence.js";
+import { deploymentEvidenceForSite, reconcileDeploymentObservations } from "../../deployment-console/deploy-run-evidence.js";
 const now = Date.parse("2026-12-17T20:00:00Z");
 const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
 const commit = "a".repeat(40);
@@ -59,5 +59,19 @@ describe("deployment telemetry evidence", () => {
     expect(deploymentEvidenceForSite(idle, [start, event(-12, "Build", { outcome: "built" }), publish], opts))
       .toMatchObject({ progressPercent: 100, elapsedMs: 55_000, active: false, remaining: null });
     expect(deploymentEvidenceForSite({ ...idle, release: "b".repeat(40) }, [start, finished, publish], opts)).toBeNull();
+  });
+});
+
+describe("retaining the elapsed anchor", () => {
+  it("keeps the same anchor on refresh and tab reload, ignores older status, then resets for a new check", () => {
+    const first = reconcileDeploymentObservations(null, [site], at(-10), now);
+    const reloaded = JSON.parse(JSON.stringify(first));
+    const refreshed = reconcileDeploymentObservations(reloaded, [{ ...site, building: false }], at(-5), now);
+    expect(refreshed.runs[site.domain].since).toBe(now - 10_000);
+    const idle = { ...site, deploying: false, building: false };
+    expect(reconcileDeploymentObservations(refreshed, [idle], at(-9), now)).toBe(refreshed);
+    const newRun = { ...site, lastCheck: at(-3) };
+    expect(reconcileDeploymentObservations(refreshed, [newRun], at(-1), now).runs[site.domain].since).toBe(now - 1000);
+    expect(reconcileDeploymentObservations(refreshed, [idle], at(0), now).runs[site.domain]).toBeUndefined();
   });
 });

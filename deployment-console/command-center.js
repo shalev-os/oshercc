@@ -74,7 +74,7 @@ export function renderCommandCenter(panel, data, opts) {
   byField("impact").textContent = model.state === "current"
     ? (model.sites ? `${model.online}/${model.sites} sites reported online${model.unknown ? `; ${model.unknown} unknown` : ""}.`
       : "No site availability data in this sample.")
-    : "Refresh before making decisions based on an earlier sample.";
+    : "Wait for a fresh sample before acting.";
   const doc = panel.ownerDocument;
   list.hidden = !model.signals.length;
   list.replaceChildren(...model.signals.map(signal => {

@@ -1,6 +1,27 @@
 const minute = 60_000;
 const maxRun = 60 * minute;
 const maxFresh = 5 * minute;
+export function reconcileDeploymentObservations(previous, sites, sampleAt, now = Date.now()) {
+  const sampled = Date.parse(sampleAt);
+  const snapshot = previous && typeof previous.runs === "object" && previous.runs && !Array.isArray(previous.runs)
+    ? previous : { sampled: 0, runs: {} };
+  if (!Number.isFinite(sampled) || sampled > now + minute || now - sampled > maxFresh
+    || (Number.isFinite(snapshot.sampled) && sampled < snapshot.sampled && snapshot.sampled <= now + minute)) {
+    return snapshot;
+  }
+  const runs = Object.create(null);
+  for (const site of sites) {
+    if (site.deploying !== true && site.building !== true) continue;
+    const check = Date.parse(site.lastCheck);
+    const key = Number.isFinite(check) && check <= sampled ? check : null;
+    const old = Object.hasOwn(snapshot.runs, site.domain) ? snapshot.runs[site.domain] : null;
+    const sameRun = old && old.check === key && Number.isFinite(old.since)
+      && old.since <= Math.min(sampled, now) && sampled - old.since <= maxRun;
+    runs[site.domain] = { check: key, since: sameRun ? old.since : Math.min(sampled, now) };
+  }
+  return { sampled, runs };
+}
+
 const phaseText = {
   queued: ["Deployment requested", "The server accepted a check. It has not confirmed that a deployment started."],
   deploy: ["Deployment started", "The server started the deployment service. It has not reported the specific step yet."],
@@ -129,7 +150,7 @@ export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, un
   const count = currentRun?.milestones.size ??
     (recentTerminal?.phase === "published" && recentTerminal.milestones === 3 ? 4 : null);
   return {
-    domain: site.domain, title, tool: toolByPhase.get(phase) ?? null, summary: statusStale ? "The last status sample is stale or unavailable. Refresh before relying on it."
+    domain: site.domain, title, tool: toolByPhase.get(phase) ?? null, summary: statusStale ? "The last status sample is stale or unavailable. Wait for a fresh sample before relying on it."
       : active && !currentRun && logStale ? summary + " Event evidence is stale or unavailable." : summary,
     active, stale: statusStale, elapsedMs, elapsedKind: elapsedMs === null ? null : currentRun || recentTerminal ? "exact" : "minimum",
     stepAgeMs, progressPercent: count ? count * 25 : null, progressLabel: count ? `${count} of 4 verified milestones reached` : null, remaining,

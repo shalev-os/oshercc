@@ -15,7 +15,7 @@ if (showImprovementProposal(location, byId("improvement-proposal"))) {
 }
 
 if (live) {
-  byId("connection").hidden = false;
+  byId("connection-summary").hidden = false;
   byId("command-center").hidden = false;
   document.querySelectorAll("[data-private-command-link]").forEach(link => { link.hidden = false; });
   startLive();
