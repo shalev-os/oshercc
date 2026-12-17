@@ -1,0 +1,9 @@
+[Unit]
+Description=Run a local hardening audit once a week
+
+[Timer]
+OnCalendar=Sun *-*-* 06:20:00 Asia/Jerusalem
+Persistent=false
+
+[Install]
+WantedBy=timers.target

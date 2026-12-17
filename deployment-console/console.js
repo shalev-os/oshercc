@@ -1,3 +1,4 @@
+import { monitoringCoverage, renderMonitoringCoverage } from "./monitoring-coverage.js";
 import { deploymentEvidenceForSite, reconcileDeploymentObservations } from "./deploy-run-evidence.js";
 import { renderDeployRun } from "./deploy-run-view.js";
 import { renderReleaseReadiness } from "./release-readiness.js";
@@ -25,7 +26,7 @@ const hour = 3600000;
 const windowSize = 4 * hour;
 const windowCount = 6;
 const investigationPreviewLimit = 30;
-const mobileLayout = window.matchMedia?.("(max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse)");
+const mobileLayout = window.matchMedia?.("(max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse), (max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse)");
 const eventPageSize = byId("event-page-size");
 const pageSize = () => Number(eventPageSize.value);
 let visibleCount = pageSize();
@@ -888,6 +889,15 @@ function renderSecurityOperations(events, now, updated) {
   byId("soc-audit").textContent = updated ? recent.filter(event => event.component === "Auditd").length : "—";
   byId("soc-integrity").textContent = updated ? recent.filter(event => event.component === "AIDE" && ["warning", "error"].includes(event.level)).length : "—";
   byId("soc-freshness").textContent = updated ? "Collected " + timestamp(updated) : "Security event snapshot unavailable";
+  if (liveMode) {
+    const panel = byId("security-coverage");
+    panel.hidden = false;
+    renderMonitoringCoverage(panel, monitoringCoverage({
+      security: commandSnapshot?.security,
+      statusAt: commandSnapshot?.sampled, eventsAt: updated, events,
+      unavailable: byId("connection").dataset.stale === "true",
+    }), category => openSecurityLog(category));
+  }
   const alerts = recent.filter(event => event.component === "SOC");
   byId("soc-alert-status").textContent = updated
     ? alerts.length + " alerts in the last 24 hours"
@@ -1052,6 +1062,7 @@ function markStatusUnavailable(state, label) {
   updateDeploymentProgress();
   renderImprovement();
   renderReadiness();
+  renderSecurityOperations(eventEntries, Date.now(), eventsUpdated);
   byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
   byId("attention-items").hidden = true;
   const next = byId("attention-next");
@@ -1092,6 +1103,14 @@ async function refresh(force = false) {
       ? Math.min(60_000, 10_000 * 2 ** Math.min(consecutivePollFailures, 3))
       : active ? 5_000 : 20_000);
   }
+}
+
+function openSecurityLog(category) {
+  clearEventFilters();
+  byId("event-range").value = category === "Lynis" ? "" : "24";
+  byId("event-category").value = category;
+  resetEventRows();
+  byId("activity-heading").scrollIntoView?.();
 }
 
 for (const button of document.querySelectorAll("[data-soc-view], [data-event-preset]")) {

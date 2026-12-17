@@ -1,0 +1,2 @@
+# Permit one fixed report-only operation; not arbitrary systemctl, package, or shell commands.
+shalev ALL=(root) NOPASSWD: /usr/bin/systemctl start osher-lynis-audit.service
