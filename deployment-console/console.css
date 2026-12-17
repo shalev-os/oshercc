@@ -445,3 +445,24 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 #operations-verification.operations-table table{min-width:31rem}
 #operations-release-verification{scroll-margin-top:6rem}
 .operations-jump{font-size:.875rem}
+
+.improvement-proposal {
+  scroll-margin-top: 6rem;
+  margin-block: 1.2rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: #fff;
+  border: 1px solid #d8dee9;
+  border-radius: 1rem;
+  overflow-wrap: break-word;
+}
+.improvement-proposal header { display: flex; align-items: baseline; flex-wrap: wrap; gap: .55rem 1rem; }
+.improvement-proposal h2, .improvement-proposal h3 { margin: 0; }
+.improvement-proposal > p { color: #4b5563; margin: .45rem 0 1rem; }
+.improvement-status { background: #eef0ff; color: #233bb0; border-radius: 999px; padding: .3rem .7rem; font-weight: 700; }
+.improvement-proposal dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .65rem 1rem; margin-bottom: 0; }
+.improvement-proposal dt { font-weight: 700; }
+.improvement-proposal dd { margin: 0; }
+@media (max-width: 500px) {
+  .improvement-proposal dl { grid-template-columns: minmax(0, 1fr); row-gap: .35rem; }
+  .improvement-proposal dd + dt { margin-top: .45rem; }
+}

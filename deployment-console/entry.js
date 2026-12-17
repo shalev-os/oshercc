@@ -1,4 +1,5 @@
 import { startLive } from "./console.js";
+import { showImprovementProposal } from "./improvement-proposal.js";
 
 const live = location.hostname === "deploy.osher.cc";
 const byId = (id) => document.getElementById(id);
@@ -8,6 +9,10 @@ byId("sites-heading").textContent = live ? "Production sites" : "Sample sites";
 byId("console-description").textContent = live
   ? "Live release status for the Osher websites."
   : "Sample releases, events, and server metrics.";
+
+if (showImprovementProposal(location, byId("improvement-proposal"))) {
+  byId("improvement-jump").hidden = false;
+}
 
 if (live) {
   byId("connection").hidden = false;

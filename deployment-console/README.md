@@ -42,3 +42,11 @@ The console and demo use the same frontend files. On the deployment hostname the
 The portfolio's CI tests both modes. The portfolio deployment publishes the public demo. The authenticated dashboard has its own release and can be published manually after validation on `main`. Vite includes content hashes in the asset names so an HTML release can request its exact assets through the CDN.
 
 Open [the public demo](https://osher.cc/deployment-console/) or serve this directory with a static HTTP server.
+
+### Improvement-queue pilot
+
+With the local dev server running, open
+`http://127.0.0.1:8080/deployment-console/?pilot=improvements`.
+One fictional proposal is shown as awaiting review in the authenticated console
+under Operations. The ordinary public demo leaves it hidden. The panel uses no
+AI calls or real telemetry and has no approval or deployment actions.
