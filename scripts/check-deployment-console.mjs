@@ -71,7 +71,21 @@ let requests = 0;
 let statusUnavailable = false;
 let aiRequests = 0;
 let aiCapabilityChecks = 0;
+let githubChecks = 0;
 globalThis.fetch = async (url, options) => {
+  if (String(url).startsWith("https://api.github.com/")) {
+    assert.equal(live, true, "The public demo must never poll GitHub");
+    assert.equal(options.credentials, "omit");
+    assert.equal(options.referrerPolicy, "no-referrer");
+    githubChecks++;
+    const repo = String(url).includes("/mazonhaosher/") ? "shalev-os/mazonhaosher" : "shalev-os/oshercc";
+    const built = { id: 41, path: ".github/workflows/deploy.yml", head_branch: "main",
+      head_sha: "a".repeat(40), head_repository: { full_name: repo },
+      event: "push", run_started_at: time, created_at: time, status: "completed", conclusion: "success" };
+    const send = { ...built, id: 42, path: ".github/workflows/trigger-linux-deploy.yml",
+      event: "workflow_run", conclusion: "failure" };
+    return { ok: true, json: async () => ({ workflow_runs: [built, send] }) };
+  }
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
     if (options?.method !== "POST") {
@@ -105,7 +119,9 @@ try {
   await new Promise(setImmediate);
   assert.equal(byId("refresh-rate"), null);
   assert.equal(byId("refresh"), null);
-  assert.deepEqual(scheduled, live ? [1000, 5000] : [1000]);
+  assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
+  assert.equal(githubChecks, live ? 2 : 0);
+  if (live) assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
   assert.equal(requests, live ? 1 : 0);
 } finally {
   globalThis.setInterval = setInterval;
