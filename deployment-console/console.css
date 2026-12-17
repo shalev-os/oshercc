@@ -323,7 +323,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
     background:var(--panel);color:var(--ink);box-shadow:-12px 0 32px #16254929;overscroll-behavior:contain
   }
   @supports (backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px)){
-    .mobile-navigation[open]{background:rgb(255 255 255 / .54);-webkit-backdrop-filter:blur(5px) saturate(1.15);backdrop-filter:blur(5px) saturate(1.15)}
+    .mobile-navigation[open]{background:rgb(255 255 255 / .54);-webkit-backdrop-filter:blur(2px) saturate(1.12);backdrop-filter:blur(2px) saturate(1.12)}
   }
   @media (prefers-reduced-transparency:reduce){
     .mobile-navigation[open]{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -393,7 +393,13 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
     padding:.28rem;border:1px solid #dfddd5;border-radius:1.15rem;background:#fff;
     box-shadow:0 9px 30px #16254929
   }
-  .mobile-dock>a,.mobile-dock-more{display:grid;place-items:center;align-content:center;gap:.15rem;min-height:2.9rem;padding:.2rem;color:#26365d;text-decoration:none;font-size:.67rem;font-weight:650;cursor:pointer;border-radius:.82rem}
+  @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
+    .mobile-dock{background:rgb(255 255 255 / .54);-webkit-backdrop-filter:blur(2px) saturate(1.12);backdrop-filter:blur(2px) saturate(1.12)}
+  }
+  @media (prefers-reduced-transparency:reduce){
+    .mobile-dock{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+  }
+  .mobile-dock>a,.mobile-dock-more{display:grid;place-items:center;align-content:center;gap:.15rem;min-height:2.9rem;padding:.2rem;color:#151820;text-decoration:none;font-size:.67rem;font-weight:650;cursor:pointer;border-radius:.82rem}
   .mobile-dock>a:focus-visible,.mobile-dock>a:hover,.mobile-dock-more:is(:hover,:focus-visible){background:#e8eeff;color:#2449e8}
   .mobile-dock svg{width:1.06rem;height:1.06rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .mobile-dock-more{width:100%;border:0;background:transparent;font-family:inherit;line-height:inherit}
