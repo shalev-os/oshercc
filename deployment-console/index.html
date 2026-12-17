@@ -242,6 +242,11 @@
     </section>
     <section aria-labelledby="security-heading">
       <div class="section-heading"><h2 id="security-heading">Security operations</h2><p id="soc-freshness">Waiting for security events</p></div>
+      <section class="card security-coverage" id="security-coverage" aria-labelledby="security-coverage-heading" hidden>
+        <div class="section-heading"><h3 id="security-coverage-heading">Monitoring coverage</h3><p id="coverage-freshness">Waiting for server evidence</p></div>
+        <div class="coverage-list" id="coverage-list"></div>
+        <p class="coverage-note">Service state and recent evidence are separate. Silence does not mean an incident was ruled out.</p>
+      </section>
       <div class="security-grid soc-overview" aria-label="Security signals in the last 24 hours">
         <article class="card security-card">
           <h3>SSH protection</h3><strong id="soc-ssh">—</strong><p>Blocked SSH sources in the last 24 hours</p>

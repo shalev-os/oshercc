@@ -4,6 +4,7 @@ import json
 import ipaddress
 import os
 import re
+import runpy
 import subprocess
 import tempfile
 import time
@@ -274,6 +275,14 @@ def collect():
     events.extend(host_events())
     events.extend(audit_events())
     events.extend(visit_events())
+    lynis_helper = Path("/usr/local/libexec/osher-lynis-summary.py")
+    if lynis_helper.is_file():
+        try:
+            summary = runpy.run_path(str(lynis_helper))["scan_event"]()
+            if summary:
+                events.append(summary)
+        except (OSError, ValueError, KeyError):
+            pass
     return events
 
 
