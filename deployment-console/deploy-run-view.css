@@ -23,8 +23,10 @@
 .deploy-run-progress p { margin-bottom: .2rem; }
 .deploy-run-progress progress { width: 100%; height: .75rem; accent-color: var(--accent, #1761a5); }
 .deploy-run-estimate { color: var(--muted, #516079); }
-.deploy-run-overview{margin:0 0 1rem;padding:clamp(.8rem,2.2vw,1.2rem);border:1px solid var(--line);border-top:.22rem solid var(--accent);border-radius:var(--panel-radius);background:var(--panel)}
+.deploy-run-overview{grid-column:1/-1;min-width:0;padding:.7rem 0 0;border-top:1px solid var(--line)}
 .deploy-run-overview h2{font-size:1.2rem;margin:0 0 .25rem}
-.deploy-run-overview>p{color:var(--muted);margin:0 0 .65rem;font-size:.875rem}
+.deploy-run-overview>p{color:var(--muted);margin:0;font-size:.875rem}
+#deploy-run-guide{margin-bottom:.65rem}
 .deploy-run-overview>a{display:inline-flex;align-items:center;min-height:44px;font-size:.875rem}
+.deploy-run-overview:has(#deploy-run-empty:not([hidden]))>a{display:none}
 #deploy-run-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.65rem;align-items:start}
