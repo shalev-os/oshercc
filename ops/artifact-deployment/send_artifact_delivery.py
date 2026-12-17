@@ -2,6 +2,7 @@
 """Trusted main-branch Actions job: deliver only short-lived, signed artifact URLs."""
 from contextlib import contextmanager
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -19,6 +20,15 @@ def http_phase(label):
     try:
         yield
     except urllib.error.HTTPError as e:
+        # Permit only fixed categories and a validated correlation ID in logs.
+        # Never emit raw headers, URLs, response bodies, or credentials.
+        if label == "Osher receiver":
+            challenge = e.headers.get("CF-Mitigated", "").lower() == "challenge"
+            ray = e.headers.get("CF-Ray", "")
+            if re.fullmatch(r"[0-9a-f]{12,32}-[A-Z]{3}", ray):
+                print(f"Cloudflare correlation ID: {ray}", file=sys.stderr)
+            if challenge:
+                print("Cloudflare explicitly returned a challenge.", file=sys.stderr)
         raise SystemExit(f"Artifact delivery failed at {label} (HTTP {e.code}).") from None
 
 def signed_url(repo, artifact_id, credential):
