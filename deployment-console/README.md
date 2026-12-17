@@ -47,6 +47,9 @@ Open [the public demo](https://osher.cc/deployment-console/) or serve this direc
 
 With the local dev server running, open
 `http://127.0.0.1:8080/deployment-console/?pilot=improvements`.
-One fictional proposal is shown as awaiting review in the authenticated console
-under Operations. The ordinary public demo leaves it hidden. The panel uses no
-AI calls or real telemetry and has no approval or deployment actions.
+The explicit loopback preview shows a fictional example. The authenticated console
+under Operations instead calculates one read-only recommendation from its existing
+status and retained event snapshots. It counts only exact matches to a current
+release with a recorded passing publication check. Missing or stale evidence is
+not a failed verification. The ordinary public demo leaves the queue empty and
+hidden. The panel makes no extra requests and has no approval or deployment actions.

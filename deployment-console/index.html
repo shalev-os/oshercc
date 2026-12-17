@@ -364,14 +364,13 @@
           <h2 id="improvement-heading">Improvement queue</h2>
           <span class="improvement-status">Awaiting review</span>
         </header>
-        <p>Pilot preview · fictional example · no changes applied</p>
+        <p data-proposal="source"></p>
         <article aria-labelledby="proposal-title">
-          <h3 id="proposal-title">Show when a release was last verified</h3>
+          <h3 id="proposal-title" data-proposal="title"></h3>
           <dl>
-            <dt>Need</dt><dd>Tell a newly verified release apart from one that has not been checked recently.</dd>
-            <dt>Evidence</dt><dd>Sample: Studio Portfolio is online, but its last verification is 28 minutes old.</dd>
-            <dt>Proposed change</dt><dd>Put the last verified time next to the release. Say “Not verified” if no check exists.</dd>
-            <dt>Test results</dt><dd>Example only: recent checks show the timestamp; missing checks show “Not verified”; neither changes the site’s uptime status.</dd>
+            <dt>Measured evidence</dt><dd data-proposal="evidence"></dd>
+            <dt>What this does not show</dt><dd data-proposal="limits"></dd>
+            <dt>Suggested improvement</dt><dd data-proposal="suggestion"></dd>
           </dl>
         </article>
       </section>

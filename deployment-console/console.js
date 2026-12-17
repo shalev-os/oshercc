@@ -1,3 +1,4 @@
+import { updateImprovementProposal } from "./improvement-proposal.js";
 import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
 import { integrityAlertEvidence } from "./integrity-alert.js";
 import { downloadFile } from "./download.js";
@@ -26,6 +27,13 @@ const pageSize = () => Number(eventPageSize.value);
 let visibleCount = pageSize();
 let eventEntries = [];
 let eventsUpdated = null;
+let improvementSites = [];
+function renderImprovement() {
+  if (!liveMode) return;
+  const freshStatus = byId("connection").dataset.stale !== "true";
+  updateImprovementProposal(location, byId("improvement-proposal"), improvementSites, eventEntries,
+    freshStatus ? eventsUpdated : null);
+}
 let matchingEvents = [];
 let sampledTime = Date.now();
 let clockOffset = 0;
@@ -814,6 +822,7 @@ function renderTraffic(events, now, updated) {
 
 export function renderStatus(data) {
   const { sites, security } = data;
+  if (liveMode) improvementSites = sites;
   byId("live").textContent = sites.filter((site) => site.online).length + "/" + sites.length;
   byId("building").textContent = sites.filter((site) => site.deploying).length;
   const independentSites = sites.filter(site => !site.sharedTimer && !site.manualDeploy);
@@ -862,6 +871,7 @@ export function renderStatus(data) {
 function renderEventSnapshot(events) {
   if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated))) {
     updateOperationsEvents({ updated: eventsUpdated, entries: eventEntries });
+    renderImprovement();
     renderIntegrityAttention();
     renderEvents();
     return;
@@ -875,6 +885,7 @@ function renderEventSnapshot(events) {
     if (!knownSources.has(source)) sourceSelect.add(new Option(source, source));
   }
   eventsUpdated = events.updated;
+  renderImprovement();
   renderIntegrityAttention();
   const categorySelect = byId("event-category");
   for (const category of [...new Set(["SOC", "Auditd", "Fail2ban", "AIDE", "Deploy", ...eventEntries.map(event => event.component)])].sort()) {
@@ -909,6 +920,7 @@ async function refresh() {
   } catch {
     byId("connection").textContent = "Live status unavailable";
     byId("connection").dataset.stale = "true";
+    renderImprovement();
     byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
     byId("attention-items").hidden = true;
     const next = byId("attention-next");
