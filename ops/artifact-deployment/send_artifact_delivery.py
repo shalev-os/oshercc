@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Trusted main-branch Actions job: deliver only short-lived, signed artifact URLs."""
+from contextlib import contextmanager
 import os
 import sys
 import urllib.error
@@ -12,6 +13,13 @@ DEST = {
     "shalev-os/oshercc": "https://osher.cc/_ops/deploy",
     "shalev-os/mazonhaosher": "https://mazonhaosher.co.il/_ops/deploy",
 }
+
+@contextmanager
+def http_phase(label):
+    try:
+        yield
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"Artifact delivery failed at {label} (HTTP {e.code}).") from None
 
 def signed_url(repo, artifact_id, credential):
     try:
@@ -29,13 +37,15 @@ def main():
     dest = DEST[repo]
     credential = os.environ["GH_ARTIFACT_READ_TOKEN"]
     requested = int(os.environ["BUILD_RUN_ID"])
-    sha = main_sha(repo, credential)
-    run = pick_run(object_at(f"/repos/{repo}/actions/workflows/deploy.yml/runs?branch=main&head_sha={sha}&per_page=20",
-                             credential), sha, repo)
+    with http_phase("GitHub build lookup"):
+        sha = main_sha(repo, credential)
+        run = pick_run(object_at(f"/repos/{repo}/actions/workflows/deploy.yml/runs?branch=main&head_sha={sha}&per_page=20",
+                                 credential), sha, repo)
     if not run or run["id"] != requested:
         print("The triggering build is no longer the successful build for main. Nothing sent.")
         return
-    packed = object_at(f"/repos/{repo}/actions/runs/{requested}/artifacts?per_page=100", credential)
+    with http_phase("GitHub artifact listing"):
+        packed = object_at(f"/repos/{repo}/actions/runs/{requested}/artifacts?per_page=100", credential)
     targets = [("site", "Site")] + ([("console", "Console")] if repo.endswith("/oshercc") else [])
     headers = {"X-Osher-Run": str(requested), "X-Osher-Commit": sha}
     # Mint OIDC first so artifact links are only minted once the request is ready to send.
@@ -43,18 +53,19 @@ def main():
     oidc_req = urllib.request.Request(oidc_uri, headers={
         "Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"],
     })
-    with urllib.request.urlopen(oidc_req, timeout=8) as f:
+    with http_phase("GitHub OIDC"), urllib.request.urlopen(oidc_req, timeout=8) as f:
         import json
         oidc = json.load(f)["value"]
     for prefix, field in targets:
         aid, _, _ = pick_artifact(packed, f"{prefix}-{sha}-{run['run_attempt']}")
         headers["X-Osher-" + field + "-Id"] = str(aid)
-        headers["X-Osher-" + field + "-Url"] = signed_url(repo, aid, credential)
+        with http_phase("GitHub signed URL"):
+            headers["X-Osher-" + field + "-Url"] = signed_url(repo, aid, credential)
     # Block redirects; do not send signed URLs or OIDC to any other origin.
     from stage_actions_release import OPENER
     req = urllib.request.Request(dest, headers=headers, data=b"", method="POST")
     req.add_unredirected_header("Authorization", "Bearer " + oidc)
-    with OPENER.open(req, timeout=15) as f:
+    with http_phase("Osher receiver"), OPENER.open(req, timeout=15) as f:
         if f.status != 202:
             raise ValueError("Delivery not accepted")
     print("GitHub artifact delivery accepted by deployment receiver.")
