@@ -17,4 +17,5 @@ StandardOutput=null
 StandardError=null
 ExecStartPre=/usr/bin/rm -f -- /var/lib/osher-lynis/report.next
 ExecStart=/usr/bin/lynis audit system --cronjob --quiet --report-file /var/lib/osher-lynis/report.next
+ExecStartPost=/usr/bin/chmod 0600 /var/lib/osher-lynis/report.next
 ExecStartPost=/usr/bin/mv -T -- /var/lib/osher-lynis/report.next /var/lib/osher-lynis/report.dat
