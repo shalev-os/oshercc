@@ -3,10 +3,13 @@ import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 
 const live = process.argv.includes("--live");
+const pilotPreview = process.argv.includes("--pilot-preview");
 const root = new URL("../deployment-console/", import.meta.url);
 const html = await readFile(new URL("index.html", root), "utf8");
 const dom = new JSDOM(html, {
-  url: live ? "https://deploy.osher.cc/" : "https://osher.cc/deployment-console/",
+  url: live ? "https://deploy.osher.cc/" : pilotPreview
+    ? "http://127.0.0.1:8080/deployment-console/?pilot=improvements"
+    : "https://osher.cc/deployment-console/",
 });
 globalThis.document = dom.window.document;
 globalThis.location = dom.window.location;
@@ -127,6 +130,18 @@ assert.equal(mobileTools.open, false);
 assert.equal(document.activeElement, mobileTools.querySelector("summary"));
 
 assert.equal(byId("demo-controls").hidden, live);
+assert.equal(byId("improvement-proposal").hidden, !(live || pilotPreview));
+assert.equal(byId("improvement-jump").hidden, !(live || pilotPreview));
+if (live || pilotPreview) {
+  const queue = byId("improvement-proposal");
+  assert.equal(queue.querySelectorAll("article").length, 1);
+  assert.match(queue.textContent, /fictional example · no changes applied/);
+  assert.equal(byId("improvement-jump").getAttribute("href"), "#improvement-proposal");
+  assert.equal(queue.querySelector(".improvement-status").textContent, "Awaiting review");
+  assert.deepEqual([...queue.querySelectorAll("dt")].map(el => el.textContent),
+    ["Need", "Evidence", "Proposed change", "Test results"]);
+  assert.equal(queue.querySelectorAll("button, a, form").length, 0);
+}
 assert.equal(byId("live-controls").hidden, !live);
 assert.equal(byId("portfolio-link").hidden, live);
 assert.equal(byId("refresh").hidden, false);
