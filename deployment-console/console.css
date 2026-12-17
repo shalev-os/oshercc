@@ -323,7 +323,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
     background:var(--panel);color:var(--ink);box-shadow:-12px 0 32px #16254929;overscroll-behavior:contain
   }
   @supports (backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px)){
-    .mobile-navigation[open]{background:rgb(255 255 255 / .54);-webkit-backdrop-filter:blur(20px) saturate(1.35);backdrop-filter:blur(20px) saturate(1.35)}
+    .mobile-navigation[open]{background:rgb(255 255 255 / .54);-webkit-backdrop-filter:blur(5px) saturate(1.15);backdrop-filter:blur(5px) saturate(1.15)}
   }
   @media (prefers-reduced-transparency:reduce){
     .mobile-navigation[open]{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
