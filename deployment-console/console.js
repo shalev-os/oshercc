@@ -1086,7 +1086,7 @@ async function refresh(force = false) {
     if (time < Date.parse(commandSnapshot?.sampled)) return;
     const sample = byId("connection-sample");
     sample.dateTime = new Date(time).toISOString();
-    sample.textContent = "Sample " + headerSampleTime.format(new Date(time));
+    sample.textContent = headerSampleTime.format(new Date(time));
     sample.title = "Most recent server sample: " + timestamp(data.sampled);
     sample.hidden = false;
     const delayed = Date.now() - time > 5 * 60_000;

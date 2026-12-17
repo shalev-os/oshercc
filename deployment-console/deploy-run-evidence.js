@@ -25,7 +25,14 @@ export function reconcileDeploymentObservations(previous, sites, sampleAt, now =
 const phaseText = {
   queued: ["Deployment requested", "The server accepted a check. It has not confirmed that a deployment started."],
   deploy: ["Deployment started", "The server started the deployment service. It has not reported the specific step yet."],
-  build: ["Build running", "The site build service is active. No specific build command has been reported yet."],
+  build: ["Checking release", "The release preparation service has started. Waiting for the first verified step."],
+  waitingLock: ["Waiting for another deployment", "The server has not yet acquired the deployment lock."],
+  checkingCI: ["Checking GitHub Actions", "Looking for a successful main-branch build of the exact release."],
+  downloading: ["Downloading build from GitHub", "The server is fetching the completed GitHub Actions artifact, not building it."],
+  verifyingArtifact: ["Verifying downloaded build", "Checking the package digest and preparing safe static files."],
+  artifactReady: ["GitHub build verified", "The downloaded build passed checksum and archive checks and is staged for publication."],
+  publishing: ["Publishing the verified files", "The server is switching the live release to the verified files."],
+  health: ["Checking site availability", "The server is checking the new release before marking it live."],
   npm: ["Installing dependencies", "npm reported a dependency notice during the install. Completion has not been reported yet."],
   installed: ["Dependencies installed", "npm reported that installation finished. The next step has not been reported yet."],
   vite: ["Building production assets", "Vite reported starting the production build."],
@@ -52,8 +59,10 @@ function eventPhase(event) {
     if (d.phase === "failed") return "failed";
     if (d.outcome === "published" && d.healthCheck === "passed" && sha(d.commit)) return "published";
     if (d.phase === "started") return "deploy";
+    if (["waitingLock", "publishing", "health"].includes(d.phase)) return d.phase;
   }
   if (event.component === "Build") {
+    if (["checkingCI", "downloading", "verifyingArtifact", "artifactReady"].includes(d.phase)) return d.phase;
     if (d.outcome === "deferred") return "deferred";
     if (d.phase === "failed" || d.outcome === "terminated" || d.error) return "failed";
     if (d.outcome === "built") return "built";
@@ -70,8 +79,10 @@ function eventPhase(event) {
 }
 
 const terminal = new Set(["published", "rollback", "rollbackFailed", "deferred", "failed"]);
+const artifactPhases = new Set(["checkingCI", "downloading", "verifyingArtifact", "artifactReady"]);
+const deployPhases = new Set(["waitingLock", "publishing", "health"]);
 const buildPhases = new Set(["build", "npm", "installed", "vite", "transform", "transformed", "render", "measure", "built", "buildServiceFinished"]);
-const toolByPhase = new Map([["npm", "npm"], ["installed", "npm"],
+const toolByPhase = new Map([...Array.from(artifactPhases, phase => [phase, "GitHub Actions"]), ["npm", "npm"], ["installed", "npm"],
   ...["vite", "transform", "transformed", "render", "measure", "built"].map(phase => [phase, "Vite"])]);
 const q = (sorted, percentile) => sorted[Math.round((sorted.length - 1) * percentile)];
 export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, unavailable = false, observedAt, queued = false, now = Date.now() } = {}) {
@@ -94,7 +105,7 @@ export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, un
 
   for (const row of rows) {
     if (row.phase === "deploy" || terminal.has(row.phase)) lastBuildEvidence = null;
-    else if (buildPhases.has(row.phase)) lastBuildEvidence = row;
+    else if (buildPhases.has(row.phase) || artifactPhases.has(row.phase) || deployPhases.has(row.phase)) lastBuildEvidence = row;
     if (row.phase === "deploy") {
       if (run?.start !== row.t) run = { start: row.t, boot: row.boot, latest: row, milestones: new Set(["start"]) };
       continue;
@@ -110,6 +121,8 @@ export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, un
       run = null;
       continue;
     }
+    if (artifactPhases.has(row.phase) || deployPhases.has(row.phase)) run.latest = row;
+    if (row.phase === "artifactReady") { run.milestones.add("build"); run.milestones.add("artifact"); }
     if (buildPhases.has(row.phase)) {
       run.milestones.add("build");
       if (row.phase === "built") run.milestones.add("artifact");
@@ -130,7 +143,8 @@ export function deploymentEvidenceForSite(site, events, { sampleAt, eventsAt, un
   if (statusStale) fallback = "unknown";
   // Older collectors may send Vite events but no trusted deployment start.
   // Use a recent exact-site observation inside the reported build window only.
-  const compatible = active && site.building === true && !statusStale && !logStale && lastBuildEvidence
+  const compatible = active && !statusStale && !logStale && lastBuildEvidence
+    && (site.building === true || deployPhases.has(lastBuildEvidence.phase))
     && Number.isFinite(lastCheck) && lastBuildEvidence.t >= lastCheck
     && now - lastBuildEvidence.t <= maxFresh && lastBuildEvidence.t <= now ? lastBuildEvidence : null;
   const phase = currentRun?.latest.phase ?? compatible?.phase ?? recentTerminal?.phase ?? fallback;

@@ -19,7 +19,7 @@ describe("deployment telemetry evidence", () => {
   it("does not attribute the previous run or another site's events to a current one", () => {
     const v = deploymentEvidenceForSite({ ...site, lastCheck: at(-12) },
       [start, event(-7, "Build", { tool: "Vite", phase: "render" }, "osher.cc")], { ...opts, observedAt: now - 5000 });
-    expect(v).toMatchObject({ title: "Build running", tool: null, elapsedMs: 5000, elapsedKind: "minimum", progressPercent: null, remaining: null });
+    expect(v).toMatchObject({ title: "Checking release", tool: null, elapsedMs: 5000, elapsedKind: "minimum", progressPercent: null, remaining: null });
   });
   it("works with compatible build-phase evidence but does not invent an elapsed clock or progress", () => {
     const v = deploymentEvidenceForSite(site, [render], opts);
@@ -27,6 +27,17 @@ describe("deployment telemetry evidence", () => {
     expect(deploymentEvidenceForSite(site, [start, render], { ...opts, sampleAt: at(-360) })).toMatchObject({
       stale: true, elapsedMs: null, progressPercent: null, remaining: null,
     });
+  });
+  it("shows verified GitHub artifact and host phases without inventing a build milestone", () => {
+    const download = event(-17, "Build", { phase: "downloading" });
+    const health = event(-3, "Deploy", { phase: "health" });
+    expect(deploymentEvidenceForSite(site, [start, download], opts)).toMatchObject({
+      title: "Downloading build from GitHub", tool: "GitHub Actions", progressPercent: 25,
+    });
+    expect(deploymentEvidenceForSite(site, [start, download, health], opts)).toMatchObject({
+      title: "Checking site availability", tool: null, stepAgeMs: 3000, progressPercent: 25,
+    });
+    expect(deploymentEvidenceForSite({ ...site, lastCheck: at(-12) }, [download], opts)?.title).toBe("Checking release");
   });
   it("shows npm only when the current run reports npm evidence", () => {
     const notice = { ...event(-20, "Build", { tool: "npm", package: "example" }), level: "warning" };

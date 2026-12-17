@@ -51,6 +51,18 @@ jobs:
           test "$size" -le 104857600
           test -z "$(find dist -type f -size +50M -print -quit)"
 
+      - name: Build the standalone deployment console
+        run: |
+          set -euo pipefail
+          npm exec --no -- vite build deployment-console --outDir "$PWD/console-dist" --emptyOutDir
+          test -s console-dist/index.html
+          test -z "$(find console-dist -iname web.config -print -quit)"
+          test -z "$(find console-dist ! -type f ! -type d -print -quit)"
+          test "$(du -sb console-dist | cut -f1)" -le 104857600
+          test -z "$(find console-dist -type f -size +50M -print -quit)"
+          (cd console-dist && zip -q -r ../console.zip .)
+          test "$(stat -c '%s' console.zip)" -le 104857600
+
       - name: Package production build
         run: |
           set -euo pipefail
@@ -68,3 +80,12 @@ jobs:
           compression-level: 0
           overwrite: false
 
+      - name: Upload immutable standalone console
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: console-${{ github.sha }}-${{ github.run_attempt }}
+          path: console.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: false

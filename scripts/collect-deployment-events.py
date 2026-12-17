@@ -72,6 +72,13 @@ def describe(message, component):
             and (level == "error" or component == "GitHub Actions")):
             return level, f"{component} {detail}", {"phase": detail, "trigger": "GitHub Actions" if component == "GitHub Actions" else "systemd"}
     if component == "Deploy":
+        release_stage = {
+            "osher publish phase: waitingLock": ("Waiting for the deployment lock", "waitingLock"),
+            "osher publish phase: publishing": ("Publishing the verified static files", "publishing"),
+            "osher publish phase: health": ("Checking the published release", "health"),
+        }.get(message)
+        if release_stage:
+            return "info", release_stage[0], {"phase": release_stage[1]}
         match = re.fullmatch(r"Deployed [\w.-]+ at ([0-9a-f]{40})", message)
         if match:
             return "success", f"Release {match[1][:7]} is serving traffic", {"commit": match[1], "healthCheck": "passed", "outcome": "published"}
@@ -80,6 +87,14 @@ def describe(message, component):
         if message.startswith("Rollback failed"):
             return "error", "Rollback failed. Inspect the production journal.", {"rollback": "failed", "operatorAction": "Review deployment journal"}
     if component == "Build":
+        artifact_stage = {
+            "osher artifact phase: checkingCI": ("Checking GitHub Actions for the current revision", "checkingCI"),
+            "osher artifact phase: downloading": ("Downloading the completed GitHub Actions artifact", "downloading"),
+            "osher artifact phase: verifyingArtifact": ("Verifying the GitHub Actions artifact", "verifyingArtifact"),
+            "osher artifact phase: artifactReady": ("Verified GitHub Actions artifact staged", "artifactReady"),
+        }.get(message)
+        if artifact_stage:
+            return "info", artifact_stage[0], {"tool": "GitHub Actions", "phase": artifact_stage[1]}
         match = re.fullmatch(r"Waiting for successful CI for \S+ at ([0-9a-f]{40}) \(status: ([a-z_]+)\)", message)
         if match:
             return "warning", f"Release {match[1][:7]} is waiting for CI ({match[2]})", {"commit": match[1], "ciStatus": match[2], "outcome": "deferred"}
