@@ -8,6 +8,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -38,7 +39,7 @@ OPENER = urllib.request.build_opener(NoRedirect())
 def log(phase):
     print(f"osher artifact phase: {phase}", flush=True)
 
-def api(path, token):
+def api(path, token=None):
     if not re.fullmatch(r"/repos/[A-Za-z0-9_./?=&-]+", path):
         raise ReleaseError("Invalid GitHub API path")
     req = urllib.request.Request(API + path, headers={
@@ -46,10 +47,11 @@ def api(path, token):
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "osher-artifact-stager",
     })
-    req.add_unredirected_header("Authorization", f"Bearer {token}")
+    if token is not None:
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
     return OPENER.open(req, timeout=12)
 
-def object_at(path, token):
+def object_at(path, token=None):
     with api(path, token) as res:
         body = res.read(4 * 1024 * 1024 + 1)
     if len(body) > 4 * 1024 * 1024:
@@ -59,7 +61,7 @@ def object_at(path, token):
         raise ReleaseError("Unexpected GitHub metadata")
     return value
 
-def main_sha(repo, token):
+def main_sha(repo, token=None):
     value = object_at(f"/repos/{repo}/git/ref/heads/main", token)
     sha = (value.get("object") or {}).get("sha", "")
     if value.get("ref") != "refs/heads/main" or not SHA.fullmatch(sha):
@@ -88,19 +90,21 @@ def pick_artifact(data, name):
         raise ReleaseError("Invalid artifact digest or size")
     return item["id"], digest.group(1), size
 
-def download(repo, artifact, dest, token):
-    aid, digest, size = artifact
-    try:
-        with api(f"/repos/{repo}/actions/artifacts/{aid}/zip", token):
-            raise ReleaseError("Unexpected direct artifact response")
-    except urllib.error.HTTPError as err:
-        if err.code != 302:
-            raise
-        url = err.headers.get("Location", "")
-        err.close()
+STORAGE_HOST = re.compile(r"productionresultssa[0-9a-z]{1,28}\.blob\.core\.windows\.net")
+
+def check_storage_url(url):
+    if not isinstance(url, str) or len(url) > 3072 or any(ord(c) < 33 for c in url):
+        raise ReleaseError("Invalid artifact storage URL")
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.port not in (None, 443):
-        raise ReleaseError("Invalid GitHub storage redirect")
+    if (parsed.scheme != "https" or not STORAGE_HOST.fullmatch(parsed.hostname or "")
+        or parsed.username or parsed.password or parsed.port not in (None, 443)
+        or parsed.fragment or not parsed.path.startswith("/") or not parsed.query):
+        raise ReleaseError("Unrecognized GitHub artifact storage")
+    return url
+
+def download(url, artifact, dest):
+    _, digest, size = artifact
+    url = check_storage_url(url)
     hasher = hashlib.sha256()
     total = 0
     # The signed storage URL is short-lived. Do not forward GitHub credentials.
@@ -157,32 +161,58 @@ def unpack(outer, bundle, dist):
     if not (dist / "index.html").is_file() or (dist / "index.html").stat().st_size == 0:
         raise ReleaseError("Missing static index")
 
-def stage(domain, work, token):
+def read_delivery(domain, inbox, now=None):
+    now = time.time() if now is None else now
+    path = inbox / (domain + ".json")
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 8192 or info.st_mode & 0o022:
+            raise ReleaseError("Unexpected delivery metadata permissions")
+        data = json.loads(file.read(8193))
+    if not isinstance(data, dict) or data.keys() != {"sha", "run", "artifact", "url", "created"}:
+        raise ReleaseError("Unexpected delivery metadata shape")
+    if type(data["created"]) is not int or data["created"] > now + 5 or now - data["created"] > 55:
+        return None
+    if not SHA.fullmatch(data["sha"]) or any(type(data[k]) is not int or data[k] <= 0 for k in ("run", "artifact")):
+        raise ReleaseError("Invalid delivery identifiers")
+    check_storage_url(data["url"])
+    return data
+
+def stage(domain, work, inbox):
     repo, prefix = TARGETS[domain]
     (work / "ready").unlink(missing_ok=True)
+    delivery = read_delivery(domain, inbox)
+    if delivery is None:
+        print("No current GitHub delivery; keeping the serving release.", flush=True)
+        return
     log("checkingCI")
-    sha = main_sha(repo, token)
+    sha = main_sha(repo)
+    if delivery["sha"] != sha:
+        raise ReleaseError("Delivery does not match current main")
     served = Path("/var/lib/osher-site-releases", domain)
     if served.exists() and served.read_text().strip() == sha:
         return
-    run = pick_run(object_at(f"/repos/{repo}/actions/workflows/deploy.yml/runs?branch=main&head_sha={sha}&per_page=20", token), sha, repo)
-    if run is None:
-        print("Waiting for successful CI for the current main revision.", flush=True)
-        return
-    metadata = object_at(f"/repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100", token)
+    run = pick_run(object_at(f"/repos/{repo}/actions/workflows/deploy.yml/runs?branch=main&head_sha={sha}&per_page=20"), sha, repo)
+    if not run or run["id"] != delivery["run"]:
+        raise ReleaseError("Delivery does not match the successful main run")
+    metadata = object_at(f"/repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")
     artifact = pick_artifact(metadata, f"{prefix}-{sha}-{run['run_attempt']}")
+    if artifact[0] != delivery["artifact"]:
+        raise ReleaseError("Delivery does not match the verified artifact")
     with tempfile.TemporaryDirectory(prefix=".stage-", dir=work) as location:
         tmp = Path(location)
         bundle = tmp / "download.zip"
         log("downloading")
-        download(repo, artifact, bundle, token)
+        download(delivery["url"], artifact, bundle)
         log("verifyingArtifact")
         source = tmp / "source"
         unpack(bundle, prefix + ".zip", source / "dist")
-        # Reject a release if main moved while downloading.
-        if main_sha(repo, token) != sha:
+        if main_sha(repo) != sha:
             raise ReleaseError("Main advanced while staging the artifact")
-        # Preserve the existing publisher contract; a ready marker is written last.
         old = work / "source"
         if old.is_symlink():
             raise ReleaseError("Unexpected staging symlink")
@@ -197,12 +227,9 @@ def stage(domain, work, token):
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in TARGETS:
         raise ReleaseError("Unsupported deployment target")
-    credential = Path(os.environ["CREDENTIALS_DIRECTORY"], "github-actions-read")
-    token = credential.read_text().strip()
-    if not re.fullmatch(r"[A-Za-z0-9_]{20,512}", token):
-        raise ReleaseError("Invalid GitHub Actions read credential")
     os.umask(0o022)
-    stage(sys.argv[1], Path(os.environ["CACHE_DIRECTORY"]), token)
+    stage(sys.argv[1], Path(os.environ["CACHE_DIRECTORY"]),
+          Path("/run/osher-site-notify/artifacts"))
 
 if __name__ == "__main__":
     try:
