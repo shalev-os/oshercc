@@ -135,11 +135,13 @@ assert.equal(byId("improvement-jump").hidden, !(live || pilotPreview));
 if (live || pilotPreview) {
   const queue = byId("improvement-proposal");
   assert.equal(queue.querySelectorAll("article").length, 1);
-  assert.match(queue.textContent, /fictional example · no changes applied/);
+  assert.match(queue.textContent, live ? /Built-in recommendation · read-only · no changes applied/
+    : /fictional example · no changes applied/);
+  assert.match(queue.textContent, live ? /1 without a matching retained record/ : /Sample: Studio Portfolio/);
   assert.equal(byId("improvement-jump").getAttribute("href"), "#improvement-proposal");
   assert.equal(queue.querySelector(".improvement-status").textContent, "Awaiting review");
   assert.deepEqual([...queue.querySelectorAll("dt")].map(el => el.textContent),
-    ["Need", "Evidence", "Proposed change", "Test results"]);
+    ["Measured evidence", "What this does not show", "Suggested improvement"]);
   assert.equal(queue.querySelectorAll("button, a, form").length, 0);
 }
 assert.equal(byId("live-controls").hidden, !live);
@@ -757,3 +759,22 @@ if (live) {
     assert.match(row.textContent, expected ? /Matches a verified deployment.*Deployed by Dot/ : /Not verified for this scan/);
   }
 }
+
+
+const {releaseVerificationSuggestion} = await import(new URL("improvement-proposal.js", root));
+const verificationNow = Date.now();
+const verificationTime = minutes => new Date(verificationNow + minutes * 60000).toISOString();
+const releaseSha = "a".repeat(40);
+const currentSites = [{domain:"one.internal",online:true,release:releaseSha}, {domain:"two.internal",online:true,release:releaseSha},
+  {domain:"three.internal",online:true,release:"b".repeat(40)}, {domain:"offline.internal",online:false,release:releaseSha}];
+const deployProof = (site, minutes) => ({site,component:"Deploy",level:"success",time:verificationTime(minutes),
+  message:"Private log",details:{commit:releaseSha,healthCheck:"passed",outcome:"published"}});
+const retainedDeploys = [deployProof("one.internal",-1), deployProof("two.internal",-32), deployProof("three.internal",-1),
+  {...deployProof("two.internal",-1),level:"warning"}, {...deployProof("two.internal",1),level:"success"}];
+const verified = releaseVerificationSuggestion(currentSites, retainedDeploys, verificationTime(0), verificationNow);
+assert.match(verified.evidence, /3\. Exact.*1 in the last 30 minutes, 1 older; 1 without/);
+assert.doesNotMatch(verified.evidence, /internal|Private log|aaaaaa/);
+assert.match(verified.limits, /missing record does not prove a failed check/);
+assert.match(releaseVerificationSuggestion(currentSites, retainedDeploys, verificationTime(-6), verificationNow).evidence, /more than 5 minutes old/);
+assert.match(releaseVerificationSuggestion(currentSites, retainedDeploys, null, verificationNow).evidence, /No release event snapshot timestamp/);
+if (!(live || pilotPreview)) assert.equal(byId("improvement-proposal").querySelector('[data-proposal="evidence"]').textContent, "");

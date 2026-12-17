@@ -49,23 +49,25 @@ export function rankUrgent(status, snapshot, { now = Date.now(), live = true } =
   const freshStatus = recent(stateTime);
   const freshLogs = recent(logTime);
   const candidates = [];
-  const add = (key, rank, title, reason, check, facts, predicate) => {
+  const add = (key, rank, title, reason, impact, check, facts, predicate) => {
     const event = predicate && freshLogs ? snapshot.entries.reduce((latest, item) => {
       const time = Date.parse(item.time);
       if (!Number.isFinite(time) || time < logTime - 60 * minute || time > logTime || !predicate(item)) return latest;
       return !latest || time > Date.parse(latest.time) ? item : latest;
     }, null) : null;
-    candidates.push({ key, rank, title, reason, check, event, facts });
+    candidates.push({ key, rank, title, reason, impact, check, event, facts });
   };
   for (const site of status.sites) {
     if (site.online === false) {
       add("offline:" + site.domain, 10, site.domain + " · reported offline",
-        "The origin check reported the site offline. It does not establish what all visitors saw.",
+        "The origin check reported the site offline.",
+        "Visitor reachability is not verified.",
         "Check the site from an external connection, then compare with recent release and health data.",
         {category: "http", type: "unclassified", level: "error"}, item => item.site === site.domain && deployIncident(item));
     } else if (site.failed === true) {
       add("release:" + site.domain, 40, site.domain + " · failed deployment",
-        "The release status reports a failed deploy. That does not establish a service outage.",
+        "The release status reports a failed deploy.",
+        "A service outage is not established.",
         "Identify the failing step and verify which release is currently serving.",
         {category: "deploy", type: "unclassified", level: "error"}, item => item.site === site.domain && deployIncident(item));
     }
@@ -73,18 +75,21 @@ export function rankUrgent(status, snapshot, { now = Date.now(), live = true } =
   const { security } = status;
   if (security.integrity === "changes") {
     add("integrity:changes", 20, "Integrity review required",
-      "The latest status reports protected-file differences. This does not establish how or why they changed.",
+      "The latest status reports protected-file differences.",
+        "The cause and effect on service are not established.",
       "Compare the affected entries with a trusted release and approved changes before accepting a baseline.",
       {category: "integrity", type: "unclassified", level: "warning"}, integrityChange);
   } else if (security.integrity === "failed") {
     add("integrity:failed", 30, "Integrity scan failed",
-      "The latest status reports a scan failure, so the integrity check did not confirm file state.",
+      "The latest status reports a scan failure.",
+        "The scan did not confirm the state of protected files.",
       "Review the scan failure and restore working monitoring before drawing conclusions.",
       {category: "integrity", type: "unclassified", level: "error"}, integrityFailure);
   }
   if (security.auditActive === false || security.fail2ban === false || security.integrityTimer === false) {
     add("monitoring:gap", 50, "Monitoring coverage gap",
-      "At least one configured audit, SSH-protection or integrity timer signal is inactive. Visibility may be incomplete.",
+      "At least one audit, SSH-protection or integrity timer signal is inactive.",
+        "Monitoring visibility may be incomplete.",
       "Confirm which control is inactive in Security operations and check its latest status.", {category: "security", type: "unclassified", level: "warning"});
   }
   candidates.sort((left, right) => left.rank - right.rank || left.key.localeCompare(right.key));
@@ -123,7 +128,8 @@ export function renderUrgentReview(status, snapshot, { investigate, live }) {
   const ai = batchKey && analysis?.key === batchKey ? analysis.value : null;
   // Let AI prioritize the evidence it evaluated, without hiding any other issue.
   const items = ai ? [...ai.order.map(index => batch[index]), ...local.slice(batch.length)] : local;
-  const signature = JSON.stringify([freshStatus, freshLogs, ai?.rationale, ...items.map(({ key, event }) => [key, event?.time])]);
+  const rankedKeys = new Set(ai ? batch.map(item => item.key) : []);
+  const signature = JSON.stringify([live, freshStatus, freshLogs, ai?.rationale, ...items.map(({ key, event }) => [key, event?.time, rankedKeys.has(key)])]);
   if (panel.dataset.signature === signature) return;
   panel.dataset.signature = signature;
   const count = items.length;
@@ -137,7 +143,7 @@ export function renderUrgentReview(status, snapshot, { investigate, live }) {
   notice.textContent = !live ? "Sample status. No changes are made."
     : !freshStatus ? "Status may be stale. Confirm current conditions before treating these as urgent."
     : !freshLogs ? "Prioritized from current status. Recent event evidence is unavailable."
-    : ai ? "AI-ranked from a limited set of current signals. Verify against the evidence."
+    : ai ? "AI prioritized " + rankedKeys.size + " of " + count + (count === 1 ? " item." : " items.") + " Verify the findings below."
     : "Built-in priority from current status.";
   const rationale = doc.getElementById("urgent-review-rationale");
   rationale.hidden = !ai;
@@ -146,11 +152,22 @@ export function renderUrgentReview(status, snapshot, { investigate, live }) {
     const row = doc.createElement("li");
     const title = doc.createElement("strong");
     title.textContent = item.title;
-    const reason = doc.createElement("p");
-    reason.textContent = item.reason;
-    const check = doc.createElement("p");
-    check.textContent = "First check: " + item.check;
-    row.append(title, reason, check);
+    const line = (label, value) => {
+      const paragraph = doc.createElement("p");
+      const lead = doc.createElement("b");
+      lead.textContent = label + ": ";
+      paragraph.append(lead, value);
+      return paragraph;
+    };
+    const evidence = item.event ? "Related event available. It does not establish cause."
+      : !freshLogs ? "Recent event log unavailable."
+      : "No related event linked. Based on the status signal only.";
+    row.append(title,
+      line(freshStatus ? "Observed" : "Last reported", item.reason),
+      line("Impact", item.impact),
+      line("Evidence", evidence),
+      line("First check", item.check));
+    if (ai && !rankedKeys.has(item.key)) row.append(line("Order", "Built-in priority. Not included in this AI review."));
     if (item.event) {
       const button = doc.createElement("button");
       button.type = "button";

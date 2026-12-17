@@ -51,6 +51,12 @@ describe("Urgent review", () => {
     expect(document.activeElement.id).toBe("urgent-review-heading");
     await vi.waitFor(() => expect(document.querySelector("#urgent-review-list li strong").textContent).toBe("Integrity review required"));
     expect(document.getElementById("urgent-review-rationale").textContent).toMatch(/Review integrity first/);
+    const rows = document.querySelectorAll("#urgent-review-list li");
+    expect(rows[0].textContent).toContain("Observed: The latest status reports protected-file differences.");
+    expect(rows[0].textContent).toContain("Impact: The cause and effect on service are not established.");
+    expect(rows[0].textContent).toContain("Evidence: Related event available. It does not establish cause.");
+    expect(rows[1].textContent).toContain("Evidence: No related event linked.");
+    expect(rows[0].textContent).not.toMatch(/PRIVATE-MESSAGE|private\/app/);
     document.querySelector<HTMLButtonElement>(".urgent-review-event").click();
     expect(investigate).toHaveBeenCalledWith(event, { showExplanation: true });
     render();
@@ -73,6 +79,7 @@ describe("Urgent review", () => {
     render(status, false);
     render({ ...status, sampled: "2020-01-01T00:00:00Z" }, true);
     expect(fetch).not.toHaveBeenCalled();
+    expect(document.querySelector("#urgent-review-list li").textContent).toContain("Last reported:");
     expect(validUrgentReview({ order: [0, 0], rationale: "Duplicate" }, 2)).toBe(false);
     render(status, true);
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
