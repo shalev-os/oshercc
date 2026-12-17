@@ -2,7 +2,7 @@ import {describe, expect, it} from "vitest";
 import {renderDeployRun} from "../../deployment-console/deploy-run-view.js";
 
 const view = {
-  domain:"portfolio.example",title:"Publishing release",summary:"Files validated",elapsedMs:92312,
+  domain:"portfolio.example",tool:"npm",title:"Publishing release",summary:"Files validated",elapsedMs:92312,
   elapsedKind:"exact",stepAgeMs:12345,progressPercent:42,progressLabel:"Reported build progress",
   remaining:{lowMs:23000,highMs:41000,samples:4},stale:false,active:true,
 };
@@ -16,6 +16,7 @@ describe("deploy run presentation", () => {
     expect(panel.querySelector('[role="status"]')?.textContent).toBe("Running");
     expect(panel.querySelector("progress")?.getAttribute("aria-label")).toBe("Reported deployment progress");
     expect(panel.querySelector("progress")?.value).toBe(42);
+    expect(panel.querySelector(".deploy-run-tool")?.textContent).toBe("npm");
     expect(panel.querySelector("p.deploy-run-estimate")?.textContent).toContain("23s to 41s · Based on 4 comparable runs");
     expect([...panel.querySelectorAll("dd")].map(el=>el.textContent)).toEqual(["1m 32s","12s"]);
     expect(panel.querySelectorAll("a, button, input, [tabindex]")).toHaveLength(0);

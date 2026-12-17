@@ -13,6 +13,8 @@
 .deploy-run header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .85rem; }
 .deploy-run header h3 { flex: 1 1 10rem; font-size: 1.02rem; }
 .deploy-run p, .deploy-run h3 { margin: 0; }
+.deploy-run-step { flex: 1 0 100%; color: var(--muted); font-size: .78rem; }
+.deploy-run-tool { margin-inline-start: .4rem; padding: .12rem .4rem; border-radius: .35rem; background: var(--selected); color: var(--ink); font: 700 .75rem var(--mono); }
 .deploy-run-domain { flex: 1 0 100%; color: var(--muted, #516079); font-size: .78rem; }
 .deploy-run .deploy-run-status { font-size: .8rem; font-weight: 700; }
 .deploy-run[data-stale="true"] .deploy-run-status { color: #814513; }
