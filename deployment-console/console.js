@@ -1,3 +1,5 @@
+import { renderReleaseReadiness } from "./release-readiness.js";
+import { renderCommandCenter } from "./command-center.js";
 import { updateImprovementProposal } from "./improvement-proposal.js";
 import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
 import { integrityAlertEvidence } from "./integrity-alert.js";
@@ -28,6 +30,19 @@ let visibleCount = pageSize();
 let eventEntries = [];
 let eventsUpdated = null;
 let improvementSites = [];
+let commandSnapshot = null;
+function updateCommandCenter() {
+  if (!liveMode) return;
+  renderCommandCenter(byId("command-center"), commandSnapshot && { ...commandSnapshot, eventsUpdated },
+    { stale: byId("connection").dataset.stale === "true" });
+}
+function renderReadiness() {
+  if (!liveMode) return;
+  renderReleaseReadiness(location, byId("sites"), {
+    sites: improvementSites, events: eventEntries, statusAt: commandSnapshot?.sampled, logAt: eventsUpdated,
+    unavailable: byId("connection").dataset.stale === "true",
+  });
+}
 function renderImprovement() {
   if (!liveMode) return;
   const freshStatus = byId("connection").dataset.stale !== "true";
@@ -822,7 +837,10 @@ function renderTraffic(events, now, updated) {
 
 export function renderStatus(data) {
   const { sites, security } = data;
-  if (liveMode) improvementSites = sites;
+  if (liveMode) {
+    improvementSites = sites;
+    commandSnapshot = { sites, security, host: data.host, sampled: data.sampled };
+  }
   byId("live").textContent = sites.filter((site) => site.online).length + "/" + sites.length;
   byId("building").textContent = sites.filter((site) => site.deploying).length;
   const independentSites = sites.filter(site => !site.sharedTimer && !site.manualDeploy);
@@ -871,7 +889,9 @@ export function renderStatus(data) {
 function renderEventSnapshot(events) {
   if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated))) {
     updateOperationsEvents({ updated: eventsUpdated, entries: eventEntries });
+    updateCommandCenter();
     renderImprovement();
+    renderReadiness();
     renderIntegrityAttention();
     renderEvents();
     return;
@@ -885,7 +905,9 @@ function renderEventSnapshot(events) {
     if (!knownSources.has(source)) sourceSelect.add(new Option(source, source));
   }
   eventsUpdated = events.updated;
+  updateCommandCenter();
   renderImprovement();
+  renderReadiness();
   renderIntegrityAttention();
   const categorySelect = byId("event-category");
   for (const category of [...new Set(["SOC", "Auditd", "Fail2ban", "AIDE", "Deploy", ...eventEntries.map(event => event.component)])].sort()) {
@@ -920,7 +942,9 @@ async function refresh() {
   } catch {
     byId("connection").textContent = "Live status unavailable";
     byId("connection").dataset.stale = "true";
+    updateCommandCenter();
     renderImprovement();
+    renderReadiness();
     byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
     byId("attention-items").hidden = true;
     const next = byId("attention-next");
@@ -1115,7 +1139,10 @@ export function startRefresh(update) {
   });
   button.hidden = false;
   button.addEventListener("click", update);
-  setInterval(updateBuildCountdowns, 1000);
+  setInterval(() => {
+    updateBuildCountdowns();
+    updateCommandCenter();
+  }, 1000);
   schedule();
   update();
 }
@@ -1163,6 +1190,13 @@ function startEventStream() {
 }
 
 export function startLive() {
+  const commandPanel = byId("command-center");
+  commandPanel.addEventListener("focusout", () => queueMicrotask(updateCommandCenter));
+  commandPanel.addEventListener("click", event => {
+    const hash = event.target.closest("a")?.hash;
+    const target = hash && byId(hash.slice(1));
+    if (target?.tagName === "DETAILS") target.open = true;
+  });
   liveMode = true;
   primeEventAiAvailability();
   byId("live-controls").hidden = false;

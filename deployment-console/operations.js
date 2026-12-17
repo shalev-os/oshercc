@@ -1,3 +1,4 @@
+import { mountIncidentCasebook } from "./incident-casebook.js";
 import { initializeUrgentReview, renderUrgentReview } from "./urgent-review.js";
 import { renderReports } from "./reports.js";
 import { configureReliability, renderReliability } from "./reliability.js";
@@ -11,6 +12,10 @@ const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric"
 const hour = 3600000;
 const hostSamples = [];
 const reviewed = new Set();
+const casebook = location.hostname === "deploy.osher.cc" ? mountIncidentCasebook(byId("operations-triage"), {
+  getItem: key => window.localStorage.getItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value),
+}, text => window.navigator.clipboard.writeText(text)) : null;
 let status;
 let snapshot;
 let investigate;
@@ -89,6 +94,7 @@ function renderIncidents(incidents) {
     const key = eventKey(event);
     return [time(event.time), event.site, `${event.level} · ${event.message}`, [
       button("Investigate", () => investigate(event), key + ":investigate"),
+      ...(casebook ? [button("Track case", () => casebook.track(event), key + ":case")] : []),
       button(reviewed.has(key) ? "Reopen" : "Mark reviewed", () => {
         if (reviewed.has(key)) reviewed.delete(key);
         else reviewed.add(key);
