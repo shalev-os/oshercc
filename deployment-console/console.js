@@ -1,4 +1,4 @@
-import { deploymentEvidenceForSite } from "./deploy-run-evidence.js";
+import { deploymentEvidenceForSite, reconcileDeploymentObservations } from "./deploy-run-evidence.js";
 import { renderDeployRun } from "./deploy-run-view.js";
 import { renderReleaseReadiness } from "./release-readiness.js";
 import { renderCommandCenter } from "./command-center.js";
@@ -105,7 +105,21 @@ function renderIntegrityAttention() {
 let chartWindows = [];
 let liveMode = false;
 const manualDeployments = new Map();
-const deployRunObserved = new Map();
+const deployObservationKey = "osher-deploy-observation-v1";
+let deployRunObserved;
+function trackDeployObservations(sites, sampled) {
+  if (!deployRunObserved) {
+    try { deployRunObserved = JSON.parse(window.sessionStorage.getItem(deployObservationKey)); }
+    catch { /* A blocked or malformed tab cache must not stop live refresh. */ }
+  }
+  const updated = reconcileDeploymentObservations(deployRunObserved, sites, sampled);
+  if (updated === deployRunObserved) return;
+  deployRunObserved = updated;
+  try {
+    const runs = Object.fromEntries(Object.entries(updated.runs).filter(([, run]) => run.check !== null));
+    window.sessionStorage.setItem(deployObservationKey, JSON.stringify({ sampled: updated.sampled, runs }));
+  } catch { /* Keep the clock in memory if session storage is unavailable. */ }
+}
 const deployAcknowledged = new Map();
 const deployRunPanels = new Map();
 let deploymentEventSource;
@@ -133,7 +147,7 @@ function updateDeploymentProgress() {
     if (active || site.failed || (queuedAt && now - queuedAt >= 60_000)) deployAcknowledged.delete(site.domain);
     const view = deploymentEvidenceForSite(site, deploymentEventsBySite.get(site.domain), {
       sampleAt: commandSnapshot?.sampled, eventsAt: eventsUpdated, unavailable,
-      observedAt: deployRunObserved.get(site.domain), queued: deployAcknowledged.has(site.domain), now,
+      observedAt: deployRunObserved?.runs?.[site.domain]?.since, queued: deployAcknowledged.has(site.domain), now,
     });
     if (!view) continue;
     seen.add(site.domain);
@@ -927,11 +941,10 @@ function renderTraffic(events, now, updated) {
 export function renderStatus(data) {
   const { sites, security } = data;
   if (liveMode) {
+    const sampled = Date.parse(data.sampled);
+    if (sampled < Date.parse(commandSnapshot?.sampled)) return;
     improvementSites = sites;
-    const active = new Set(sites.filter(site => site.deploying === true || site.building === true).map(site => site.domain));
-    const now = Date.now();
-    for (const domain of active) if (!deployRunObserved.has(domain)) deployRunObserved.set(domain, now);
-    for (const domain of deployRunObserved.keys()) if (!active.has(domain)) deployRunObserved.delete(domain);
+    trackDeployObservations(sites, data.sampled);
     commandSnapshot = { sites, security, host: data.host, sampled: data.sampled };
   }
   byId("live").textContent = sites.filter((site) => site.online).length + "/" + sites.length;
