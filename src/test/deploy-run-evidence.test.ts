@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { deploymentEvidenceForSite } from "../../deployment-console/deploy-run-evidence.js";
+const now = Date.parse("2026-12-17T20:00:00Z");
+const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
+const commit = "a".repeat(40);
+const site = { domain: "deploy.osher.cc", deploying: true, building: true, lastCheck: at(-60), release: commit };
+const opts = { sampleAt: at(0), eventsAt: at(0), now };
+function event(seconds: number, component: string, details: Record<string, string>, domain = site.domain) {
+  return { time: at(seconds), component, site: domain, level: "info", details };
+}
+const start = event(-60, "Deploy", { phase: "started" });
+const render = event(-4, "Build", { tool: "Vite", phase: "render" });
+describe("deployment telemetry evidence", () => {
+  it("shows verified milestones and the real phase but no ETA when history is sparse", () => {
+    const v = deploymentEvidenceForSite(site, [render, start], opts);
+    expect(v).toMatchObject({ title: "Rendering output chunks", elapsedMs: 60_000, elapsedKind: "exact",
+      stepAgeMs: 4000, progressPercent: 50, remaining: null });
+  });
+  it("does not attribute the previous run or another site's events to a current one", () => {
+    const v = deploymentEvidenceForSite({ ...site, lastCheck: at(-12) },
+      [start, event(-7, "Build", { tool: "Vite", phase: "render" }, "osher.cc")], { ...opts, observedAt: now - 5000 });
+    expect(v).toMatchObject({ title: "Build running", elapsedMs: 5000, elapsedKind: "minimum", progressPercent: null, remaining: null });
+  });
+  it("works with compatible build-phase evidence but does not invent an elapsed clock or progress", () => {
+    const v = deploymentEvidenceForSite(site, [render], opts);
+    expect(v).toMatchObject({ title: "Rendering output chunks", elapsedMs: null, progressPercent: null, remaining: null });
+    expect(deploymentEvidenceForSite(site, [start, render], { ...opts, sampleAt: at(-360) })).toMatchObject({
+      stale: true, elapsedMs: null, progressPercent: null, remaining: null,
+    });
+  });
+  it("requires comparable retained history before showing a range", () => {
+    const sample = Array.from({ length: 5 }, (_, i) => {
+      const t = -500 - i * 240;
+      return [event(t, "Deploy", { phase: "started" }), event(t + 50, "Build", { outcome: "built" }),
+        event(t + 95 + i * 10, "Deploy", { outcome: "published", healthCheck: "passed", commit })];
+    }).flat();
+    expect(deploymentEvidenceForSite(site, [...sample, start, render], opts)?.remaining)
+      .toEqual({ lowMs: 45000, highMs: 65000, samples: 5 });
+  });
+  it("does not treat a successful systemd job as a publication and verifies 100% only after publication", () => {
+    const idle = { ...site, deploying: false, building: false };
+    const finished = event(-12, "Build", { phase: "finished" });
+    const publish = event(-5, "Deploy", { outcome: "published", healthCheck: "passed", commit });
+    expect(deploymentEvidenceForSite(site, [start, finished], opts)?.progressPercent).toBe(50);
+    expect(deploymentEvidenceForSite(idle, [start, finished], opts)).toBeNull();
+    expect(deploymentEvidenceForSite(idle, [start, event(-12, "Build", { outcome: "built" }), publish], opts))
+      .toMatchObject({ progressPercent: 100, elapsedMs: 55_000, active: false, remaining: null });
+    expect(deploymentEvidenceForSite({ ...idle, release: "b".repeat(40) }, [start, finished, publish], opts)).toBeNull();
+  });
+});

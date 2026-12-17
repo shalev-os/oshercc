@@ -48,6 +48,12 @@ UNIT_EVENTS = (
     ("Finished ", "success", "finished"),
     ("Failed to start ", "error", "failed"),
 )
+# systemd sd-messages.h: these IDs describe start jobs, not a release outcome.
+MANAGER_PHASES = {
+    "7d4958e842da4a758f6c1cdc7b36dcc5": ("info", "started"),
+    "39f53479d3a045ac8e11786248231fbf": ("success", "finished"),
+    "be02cf6855d2428ba40df7e9d022f03d": ("error", "failed"),
+}
 AUDIT_CHANGES = {
     "osher_web_config": "Web server configuration changed",
     "osher_tunnel_config": "Cloudflare Tunnel configuration changed",
@@ -61,7 +67,8 @@ AUDIT_CHANGES = {
 
 def describe(message, component):
     for prefix, level, detail in UNIT_EVENTS:
-        if message.startswith(prefix) and (level == "error" or component == "GitHub Actions"):
+        if (component not in ("Deploy", "Build") and message.startswith(prefix)
+            and (level == "error" or component == "GitHub Actions")):
             return level, f"{component} {detail}", {"phase": detail, "trigger": "GitHub Actions" if component == "GitHub Actions" else "systemd"}
     if component == "Deploy":
         match = re.fullmatch(r"Deployed [\w.-]+ at ([0-9a-f]{40})", message)
@@ -125,6 +132,29 @@ def describe(message, component):
                     "Fail2ban blocked an SSH source." if blocked else "SSH block expired or was lifted.",
                     details)
     return None
+
+
+def deployment_manager_phase(record, unit):
+    """Read an allowlisted local manager start job; never parse its text."""
+    target = UNIT_TYPES.get(unit)
+    if (not target or target[1] not in ("Deploy", "Build") or record.get("UNIT") != unit
+            or record.get("_PID") != "1" or record.get("_UID") != "0"):
+        return None
+    message_id = record.get("MESSAGE_ID")
+    if not isinstance(message_id, str) or message_id not in MANAGER_PHASES:
+        return None
+    level, phase = MANAGER_PHASES[message_id]
+    if record.get("JOB_TYPE") not in (None, "start"):
+        return None
+    result = record.get("JOB_RESULT")
+    if result is not None and (phase == "started" or not isinstance(result, str)
+                               or (result == "done") != (phase == "finished")):
+        return None
+    context = {"phase": phase, "trigger": "systemd"}
+    job_id = record.get("JOB_ID")
+    if isinstance(job_id, str) and re.fullmatch(r"[1-9][0-9]{0,9}", job_id) and int(job_id) <= 4294967295:
+        context["jobId"] = int(job_id)
+    return level, f"{target[1]} start job {phase}", context
 
 
 def journal_details(record, unit):
@@ -201,7 +231,7 @@ def kernel_summary(message):
 def collect():
     command = [
         "journalctl", "--no-pager", "--quiet", "--since=14 days ago", "--lines=1600",
-        "--output=json", "--output-fields=" + ",".join(("UNIT", "_SYSTEMD_UNIT", "MESSAGE", *JOURNAL_FIELDS)),
+        "--output=json", "--output-fields=" + ",".join(("UNIT", "_SYSTEMD_UNIT", "MESSAGE", "_UID", "JOB_ID", *JOURNAL_FIELDS)),
     ]
     events = []
     deployment_proof = load_proof()
@@ -212,13 +242,27 @@ def collect():
             record = json.loads(line)
             journal_unit = record.get("UNIT") or record.get("_SYSTEMD_UNIT")
             message = record.get("MESSAGE")
-            if journal_unit != unit or not isinstance(message, str):
+            if journal_unit != unit:
                 continue
-            details = describe(message, component)
+            if component in ("Deploy", "Build") and record.get("_PID") == "1":
+                details = deployment_manager_phase(record, unit)
+            else:
+                if not isinstance(message, str):
+                    continue
+                details = describe(message, component)
             if details is None:
                 continue
             level, text, context = details
-            context.update(journal_details(record, unit))
+            if context.get("phase") in ("started", "finished", "failed") and component in ("Deploy", "Build"):
+                stamp = record.get("__REALTIME_TIMESTAMP")
+                if not isinstance(stamp, str) or not re.fullmatch(r"[0-9]{1,17}", stamp):
+                    continue
+                context.update(source="systemd journal", unit=unit, timestampMicros=int(stamp))
+                boot_id = record.get("_BOOT_ID")
+                if isinstance(boot_id, str) and re.fullmatch(r"[0-9a-f]{32}", boot_id):
+                    context["bootId"] = boot_id
+            else:
+                context.update(journal_details(record, unit))
             if (deployment_proof and component == "AIDE" and context.get("baseline") == "changed"
                 and record.get("_SYSTEMD_UNIT") == unit
                 and context["timestampMicros"] == deployment_proof["scanTimestampMicros"]):
@@ -355,6 +399,13 @@ def retain_events(recent):
         previous = json.loads((DIRECTORY / "events.json").read_text())
     except (OSError, ValueError):
         previous = []
+    # Older Deploy/Build failures matched free-form text without manager evidence.
+    # Do not retain those rows as if they were verified start-job failures.
+    previous = [event for event in previous if not (
+        event.get("component") in ("Deploy", "Build")
+        and event.get("message") == f'{event["component"]} failed'
+        and event.get("details", {}).get("phase") == "failed"
+        and event["details"].get("trigger") == "systemd")]
     # A proof must be re-established from the current trusted files on each run.
     for event in previous:
         event.get("details", {}).pop("deploymentProof", None)

@@ -1,3 +1,5 @@
+import { deploymentEvidenceForSite } from "./deploy-run-evidence.js";
+import { renderDeployRun } from "./deploy-run-view.js";
 import { renderReleaseReadiness } from "./release-readiness.js";
 import { renderCommandCenter } from "./command-center.js";
 import { updateImprovementProposal } from "./improvement-proposal.js";
@@ -101,6 +103,53 @@ function renderIntegrityAttention() {
 let chartWindows = [];
 let liveMode = false;
 const manualDeployments = new Map();
+const deployRunObserved = new Map();
+const deployAcknowledged = new Map();
+const deployRunPanels = new Map();
+let deploymentEventSource;
+let deploymentEventsBySite = new Map();
+
+function updateDeploymentProgress() {
+  if (!liveMode) return;
+  const panel = byId("deploy-run-overview");
+  const list = byId("deploy-run-list");
+  if (deploymentEventSource !== eventEntries) {
+    deploymentEventSource = eventEntries;
+    deploymentEventsBySite = new Map();
+    for (const event of eventEntries) {
+      if (event.component !== "Deploy" && event.component !== "Build") continue;
+      if (!deploymentEventsBySite.has(event.site)) deploymentEventsBySite.set(event.site, []);
+      deploymentEventsBySite.get(event.site).push(event);
+    }
+  }
+  const now = Date.now();
+  const unavailable = byId("connection").dataset.stale === "true";
+  const seen = new Set();
+  for (const site of improvementSites) {
+    const active = site.deploying === true || site.building === true;
+    const queuedAt = deployAcknowledged.get(site.domain);
+    if (active || site.failed || (queuedAt && now - queuedAt >= 60_000)) deployAcknowledged.delete(site.domain);
+    const view = deploymentEvidenceForSite(site, deploymentEventsBySite.get(site.domain), {
+      sampleAt: commandSnapshot?.sampled, eventsAt: eventsUpdated, unavailable,
+      observedAt: deployRunObserved.get(site.domain), queued: deployAcknowledged.has(site.domain), now,
+    });
+    if (!view) continue;
+    seen.add(site.domain);
+    let card = deployRunPanels.get(site.domain);
+    if (!card) {
+      card = document.createElement("article");
+      deployRunPanels.set(site.domain, card);
+      list.append(card);
+    }
+    renderDeployRun(card, view);
+  }
+  for (const [domain, card] of deployRunPanels) {
+    if (seen.has(domain)) continue;
+    card.remove();
+    deployRunPanels.delete(domain);
+  }
+  panel.hidden = !seen.size;
+}
 
 function updateDeployControl(control) {
   const request = manualDeployments.get(control.dataset.deployTarget);
@@ -128,6 +177,8 @@ async function deploySite(target) {
     });
     if (response.status !== 202) throw new Error("Deployment request failed");
     request.message = "Deployment check queued.";
+    deployAcknowledged.set(target, Date.now());
+    updateDeploymentProgress();
     setTimeout(() => {
       if (manualDeployments.get(target) !== request) return;
       manualDeployments.delete(target);
@@ -839,6 +890,10 @@ export function renderStatus(data) {
   const { sites, security } = data;
   if (liveMode) {
     improvementSites = sites;
+    const active = new Set(sites.filter(site => site.deploying === true || site.building === true).map(site => site.domain));
+    const now = Date.now();
+    for (const domain of active) if (!deployRunObserved.has(domain)) deployRunObserved.set(domain, now);
+    for (const domain of deployRunObserved.keys()) if (!active.has(domain)) deployRunObserved.delete(domain);
     commandSnapshot = { sites, security, host: data.host, sampled: data.sampled };
   }
   byId("live").textContent = sites.filter((site) => site.online).length + "/" + sites.length;
@@ -890,6 +945,7 @@ function renderEventSnapshot(events) {
   if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated))) {
     updateOperationsEvents({ updated: eventsUpdated, entries: eventEntries });
     updateCommandCenter();
+    updateDeploymentProgress();
     renderImprovement();
     renderReadiness();
     renderIntegrityAttention();
@@ -906,6 +962,7 @@ function renderEventSnapshot(events) {
   }
   eventsUpdated = events.updated;
   updateCommandCenter();
+  updateDeploymentProgress();
   renderImprovement();
   renderReadiness();
   renderIntegrityAttention();
@@ -943,6 +1000,7 @@ async function refresh() {
     byId("connection").textContent = "Live status unavailable";
     byId("connection").dataset.stale = "true";
     updateCommandCenter();
+    updateDeploymentProgress();
     renderImprovement();
     renderReadiness();
     byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
@@ -1142,6 +1200,7 @@ export function startRefresh(update) {
   setInterval(() => {
     updateBuildCountdowns();
     updateCommandCenter();
+    updateDeploymentProgress();
   }, 1000);
   schedule();
   update();
