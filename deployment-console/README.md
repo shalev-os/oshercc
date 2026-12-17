@@ -69,3 +69,25 @@ hidden. The panel makes no extra requests and has no approval or deployment acti
 
 These features consume existing snapshots and add no API/AI requests. The
 public demo does not mount them or read their local storage.
+
+### Deployment progress
+
+The private console displays separate live cards for active attempts and recent
+recorded outcomes. Status polling and the existing event stream are reused;
+the timer counting down to the next automatic check is not deployment progress.
+An elapsed time is exact only when the host reports the attempt's start; otherwise
+the browser can show a lower bound since it first saw the attempt running. The
+progress bar is the count of verified milestones: deployment started, build
+observed, asset build completed, and matching release published and checked.
+A remaining-time range needs five comparable recorded successes for the same
+site and is hidden when status is stale or the run has exceeded the range.
+The step descriptions use allowlisted observations, not process arguments.
+
+**Server prerequisite for full telemetry:** install the updated
+`scripts/collect-deployment-events.py` at the existing production collector's
+script path using its normal maintenance procedure. The portfolio/frontend
+deployment does not install this file. Confirm the runner can read the allowlisted
+systemd units and the private status snapshot receives current lifecycle events.
+Keep the existing service identity, job schedule and Cloudflare Access rules.
+The frontend can show limited status with the older collector; it will not
+substitute the next fallback timer for time remaining.

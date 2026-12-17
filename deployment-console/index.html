@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>Deployment Console · Osher</title>
   <link rel="stylesheet" href="console.css">
+  <link rel="stylesheet" href="deploy-run-view.css">
   <link rel="stylesheet" href="command-center.css">
   <link rel="stylesheet" href="incident-casebook.css">
   <script type="module" src="entry.js"></script>
@@ -88,6 +89,12 @@
         <div><strong id="building">–</strong><span>Deploying</span></div>
         <div><strong id="fallback">–</strong><span>Fallback timers</span></div>
       </div>
+    </section>
+    <section class="deploy-run-overview" id="deploy-run-overview" aria-labelledby="deploy-run-heading" hidden>
+      <h2 id="deploy-run-heading">Deployment progress</h2>
+      <p>Percentages count verified milestones, not time. The fallback countdown is for the next automatic check.</p>
+      <div id="deploy-run-list"></div>
+      <a href="#activity-heading">Open event log</a>
     </section>
     <section class="health-summary attention-summary" aria-labelledby="attention-heading">
       <h2 id="attention-heading">Needs attention</h2>
