@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Collect public GitHub build summaries for two fixed repositories. No tokens."""
+"""Collect public GitHub build summaries for fixed allowlisted repositories. No tokens."""
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 import time
@@ -10,7 +11,9 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-REPOS = ("shalev-os/oshercc", "shalev-os/mazonhaosher")
+TERMINAL_REPO = "shalev-os/osher-terminal"
+TERMINAL_WORKFLOW = ".github/workflows/package-terminal-design.yml"
+REPOS = ("shalev-os/oshercc", "shalev-os/mazonhaosher", TERMINAL_REPO)
 BUILD_WORKFLOWS = {".github/workflows/deploy.yml", ".github/workflows/deploy-dashboard.yml"}
 WORKFLOWS = BUILD_WORKFLOWS | {".github/workflows/trigger-linux-deploy.yml"}
 ACTIVE = {"queued", "in_progress", "requested", "pending", "waiting"}
@@ -27,6 +30,8 @@ def timestamp(s):
 
 def runs_for(repo, rows):
     result = []
+    paths = {TERMINAL_WORKFLOW} if repo == TERMINAL_REPO else WORKFLOWS
+    events = ("push", "workflow_dispatch") if repo == TERMINAL_REPO else ("push", "workflow_dispatch", "schedule", "workflow_run")
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -35,9 +40,9 @@ def runs_for(repo, rows):
         head = row.get("head_repository")
         event, status = row.get("event"), row.get("status")
         if (type(rid) is not int or not 0 < rid <= 2**53-1 or not isinstance(sha, str)
-            or not re.fullmatch(r"[a-f0-9]{40}", sha) or path not in WORKFLOWS
+            or not re.fullmatch(r"[a-f0-9]{40}", sha) or path not in paths
             or row.get("head_branch") != "main" or not isinstance(head, dict) or head.get("full_name") != repo
-            or event not in ("push", "workflow_dispatch", "schedule", "workflow_run") or status not in STATUSES):
+            or event not in events or status not in STATUSES):
             continue
         conclusion = row.get("conclusion")
         title = row.get("display_title")
@@ -68,7 +73,47 @@ def request(path):
             return None, max(reset, int(time.time()) + max(wait, 300))
         raise
 
-def collect(old, now, get=request):
+TERMINAL_PUBLICATION_DIR = Path("/var/lib/osher-terminal-release")
+TERMINAL_ASSETS = {"index.html", "terminal.css", "terminal.mjs", "connection.mjs"}
+
+def read_terminal_publication(now, registry=TERMINAL_PUBLICATION_DIR):
+    """Consume a root-owned exact served-release observation, never the previous cache."""
+    dir_fd = None
+    file_fd = None
+    try:
+        dir_fd = os.open(registry, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        st = os.fstat(dir_fd)
+        if st.st_uid != 0 or st.st_mode & 0o022:
+            return None
+        file_fd = os.open("evidence.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dir_fd)
+        st = os.fstat(file_fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_nlink != 1 or st.st_mode & 0o022 or not 0 < st.st_size <= 4096:
+            return None
+        raw = os.read(file_fd, 4097)
+        if len(raw) > 4096:
+            return None
+        data = json.loads(raw)
+        if not isinstance(data, dict) or set(data) != {"schema", "source", "release", "observed_at", "assets"}:
+            return None
+        t = data["observed_at"]
+        release = data["release"]
+        assets = data["assets"]
+        if (type(data["schema"]) is not int or data["schema"] != 1 or data["source"] != "verified-origin"
+            or type(t) is not int or not now * 1000 - 300_000 <= t <= now * 1000
+            or not isinstance(release, str) or not re.fullmatch(r"[a-f0-9]{40}", release)
+            or not isinstance(assets, dict) or set(assets) != TERMINAL_ASSETS
+            or any(not isinstance(h, str) or not re.fullmatch(r"[a-f0-9]{64}", h) for h in assets.values())):
+            return None
+        return {"source": "verified-origin", "verified": True, "release": release, "observed_at": t}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    finally:
+        if file_fd is not None:
+            os.close(file_fd)
+        if dir_fd is not None:
+            os.close(dir_fd)
+
+def collect(old, now, get=request, publication=read_terminal_publication):
     entries = {k:v for k,v in old.get("repos", {}).items() if k in REPOS and isinstance(v, dict)}
     block = int(old.get("blocked_until", 0))
     for repo in REPOS:
@@ -78,7 +123,8 @@ def collect(old, now, get=request):
         if now < block or now - entry.get("checked_at", 0) < (30 if active or not recent else 180):
             continue
         try:
-            payload, backoff = get("/repos/" + repo + "/actions/runs?branch=main&per_page=12")
+            suffix = ("/actions/workflows/package-terminal-design.yml/runs" if repo == TERMINAL_REPO else "/actions/runs")
+            payload, backoff = get("/repos/" + repo + suffix + "?branch=main&per_page=12")
             block = max(block, backoff)
             if payload is None:
                 continue
@@ -87,7 +133,7 @@ def collect(old, now, get=request):
                 raise ValueError("schema")
             runs = runs_for(repo, raw[:12])
             jobs = []
-            for workflow in sorted(BUILD_WORKFLOWS):
+            for workflow in ([] if repo == TERMINAL_REPO else sorted(BUILD_WORKFLOWS)):
                 current = next((r for r in runs if r["path"] == workflow and r["status"] == "in_progress"), None)
                 if current and now >= block:
                     try:
@@ -104,7 +150,9 @@ def collect(old, now, get=request):
             entries[repo] = {"runs":runs,"job":jobs[0] if jobs else None,"jobs":jobs,"fetched":now*1000,"checked_at":now}
         except (OSError, ValueError, TypeError, AttributeError):
             entries[repo] = {**entry,"checked_at":now}
-    return {"schema":1,"repos":entries,"blocked_until":block}
+    proof = publication(now)
+    return {"schema":1,"repos":entries,"blocked_until":block,
+            "interfaces":{"osher-terminal":proof} if proof else {}}
 
 def main(path):
     try:
