@@ -45,6 +45,9 @@ jobs:
       - name: Test dashboard behavior
         run: node scripts/check-deployment-console.mjs --live && node scripts/check-deployment-console.mjs
 
+      - name: Test private deployment telemetry fixtures
+        run: python3 -B -m unittest discover -s ops/github-telemetry
+
       - name: Build the standalone deployment console
         run: |
           set -euo pipefail
