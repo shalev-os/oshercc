@@ -92,7 +92,7 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
   const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
   row.className = "deployment-status-row";
   row.id = "terminal-deployment-progress";
-  name.textContent = "Osher Terminal";
+  name.textContent = "ssh.osher.cc";
   publication.className = "deployment-status-label";
   detail.className = "deployment-status-detail";
   actions.target = "_blank";
@@ -113,14 +113,21 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
       : "Fallback timer unverified";
     card.querySelector("[data-terminal-availability]").textContent = privateOnlineSummary([],available).terminal;
     const view = terminalDeploymentStatus(repo,proof,now);
-    publication.textContent = view.publication;
+    const services = proof?.host_health;
+    const hostLive = services?.source === "terminal-host-services" && services.active === true
+      && Number.isSafeInteger(services.observed_at) && services.observed_at <= now
+      && now - services.observed_at <= 90_000;
+    const live = view.matching && (available === "online" || (available !== "offline" && hostLive));
+    const state = live ? "Live" : view.publication;
+    publication.textContent = state;
     publication.dataset.tone = view.matching ? "healthy" : "muted";
-    evidence.textContent = view.packaging + ". " + view.evidence + " A GitHub package is not a server deployment.";
+    evidence.textContent = view.packaging + ". " + view.evidence + " A GitHub package is not a server deployment."
+      + (live && available !== "online" ? " Live reflects the server services, not an authenticated browser check." : "");
     actions.textContent = view.id ? "Packaging run" : "Packaging workflow";
     actions.href = "https://github.com/" + terminalRepo + "/actions/" + (view.id
       ? "runs/" + view.id : "workflows/package-terminal-design.yml");
     card.querySelector("[data-terminal-package]").textContent = view.packaging;
-    card.querySelector("[data-terminal-publication]").textContent = view.publication;
+    card.querySelector("[data-terminal-publication]").textContent = state;
     verification.querySelector("[data-terminal-proof]").textContent = view.publication + ". " + view.evidence;
     verification.hidden = false;
   };

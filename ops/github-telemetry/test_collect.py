@@ -3,11 +3,19 @@ import stat
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, read_terminal_fallback, read_terminal_timer, runs_for
+from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, read_terminal_fallback, read_terminal_timer, read_terminal_service_health, runs_for
 
 from register_terminal_availability import verified_availability
 
 class CollectorTest(unittest.TestCase):
+    def test_terminal_host_health_requires_both_exact_service_states(self):
+        def observe(raw, code=0):
+            return read_terminal_service_health(1000,run=lambda *args, **kwargs: SimpleNamespace(returncode=code,stdout=raw))
+        self.assertEqual(observe("active\nactive\n"),{"active":True,"observed_at":1000000,"source":"terminal-host-services"})
+        self.assertIsNone(observe("active\ninactive\n",3))
+        self.assertIsNone(observe("active\n"))
+        self.assertIsNone(observe("active\nactivating\n"))
+
     def test_terminal_timer_requires_enabled_active_and_future_run(self):
         base = "LoadState=loaded\nActiveState=active\nUnitFileState=enabled\n"
         scheduled = "NextElapseUSecRealtime=Thu 1970-01-01 00:20:00 UTC\n"

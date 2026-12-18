@@ -137,6 +137,7 @@ globalThis.fetch = async (url, options) => {
       [terminalRepo]: { runs: [terminalRun(time)], fetched: Date.now() },
     }, interfaces: { "osher-terminal": {
       fallback:{...installedProof.fallback,checked_at:Date.now()},
+      host_health:{source:"terminal-host-services",active:true,observed_at:Date.now()},
       timer:{active:true,observed_at:Date.now(),next_at:Date.now()+60_000},
     } } }) };
   }
@@ -203,8 +204,8 @@ try {
   assert.equal(githubChecks, live ? 1 : 0);
   if (live) {
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
-    assert.match(byId("terminal-deployment-progress").textContent,/^Osher Terminal.*Origin verified/);
-    assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Origin verified/);
+    assert.match(byId("terminal-deployment-progress").textContent,/^ssh\.osher\.cc.*Live/);
+    assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Live/);
     assert.equal(byId("terminal-release-verification").hidden,false);
     assert.match(byId("terminal-release-verification").textContent,/Installed origin revision/);
     assert.match(byId("private-terminal-release").querySelector("[data-terminal-timer]").textContent,/Fallback timer ·/);

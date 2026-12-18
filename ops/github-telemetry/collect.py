@@ -174,6 +174,18 @@ def read_terminal_timer(now, run=subprocess.run):
     except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
         return None
 
+def read_terminal_service_health(now, run=subprocess.run):
+    units = ("osher-web-terminal.service", "osher-terminal-pty.service")
+    try:
+        response = run(["/usr/bin/systemctl", "is-active", *units], capture_output=True,
+                       text=True, timeout=2, check=False)
+        states = response.stdout.splitlines()
+        if response.returncode != 0 or states != ["active", "active"]:
+            return None
+        return {"source":"terminal-host-services", "observed_at":now*1000, "active":True}
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
 RUN_SPACING = 270  # At most 14 requests/repository in any rolling hour.
 JOB_HOUR_CAP = 6
 JOB_REVISIT = 300
@@ -201,7 +213,7 @@ def remember_job_checks(old, now):
             0 < v[0] <= 2**53-1 and type(v[1]) is int and now-3600 < v[1] <= now][-JOB_HOUR_CAP:]
 
 def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability,
-            fallback=read_terminal_fallback, timer=read_terminal_timer):
+            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health):
     if not isinstance(old, dict):
         old = {}
     raw_entries = old.get("repos")
@@ -278,6 +290,10 @@ def collect(old, now, get=request, publication=read_terminal_publication, availa
     fallback_result, timer_result = fallback(now), timer(now)
     if fallback_result:
         proof["fallback"] = fallback_result
+        if fallback_result["result"] == "matched":
+            service_health = host_health(now)
+            if service_health:
+                proof["host_health"] = service_health
     if timer_result:
         proof["timer"] = timer_result
     return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
