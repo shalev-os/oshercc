@@ -1,3 +1,4 @@
+import { formatTrafficP95, renderTerminalTrafficDetails } from "./terminal-traffic.js";
 import { privateFallbackSummary, privateOnlineSummary } from "./terminal-release-status.js";
 import { deploymentWorkflow, mountGitHubBuildStatus } from "./github-build-status.js";
 import { monitoringCoverage, renderMonitoringCoverage } from "./monitoring-coverage.js";
@@ -1044,23 +1045,33 @@ function renderTraffic(events, now, updated) {
     }
     return row;
   });
-  const terminalNotMeasured = liveMode;
-  if (terminalNotMeasured) {
+  const includeTerminal = liveMode;
+  const terminalTraffic = terminalEvidence?.traffic;
+  if (includeTerminal) {
     const row = document.createElement("tr");
-    row.id = "traffic-terminal-unmeasured";
+    const measured = terminalTraffic?.state === "measured";
+    row.id = measured ? "traffic-terminal-measured" : "traffic-terminal-unmeasured";
     const label = document.createElement("th");
     label.scope = "row";
     label.textContent = "ssh.osher.cc";
     row.append(label);
-    const coverage = row.insertCell();
-    coverage.colSpan = 3;
-    coverage.textContent = "Not collected at this origin";
+    if (measured) {
+      const counts = terminalTraffic.totals;
+      for (const value of [counts.page_loads, counts.http_4xx + " / " + counts.http_5xx, formatTrafficP95(counts.http_latency_p95)]) {
+        row.insertCell().textContent = value;
+      }
+    } else {
+      const coverage = row.insertCell();
+      coverage.colSpan = 3;
+      coverage.textContent = terminalTraffic?.state === "stale" ? "Traffic sample stale" : "Not collected at this origin";
+    }
+    renderTerminalTrafficDetails(byId("terminal-traffic-details"), terminalTraffic);
     rows.push(row);
   }
   byId("traffic-rows").replaceChildren(...rows);
   byId("traffic-table").hidden = !rows.length;
   const empty = byId("traffic-empty");
-  empty.hidden = rows.length > Number(terminalNotMeasured);
+  empty.hidden = rows.length > Number(includeTerminal && terminalTraffic?.state !== "measured");
   const message = updated ? "No retained page loads in the last 24 hours" : "Log snapshot unavailable";
   if (empty.textContent !== message) empty.textContent = message;
 }
@@ -1475,7 +1486,9 @@ export function startLive() {
       onTerminalAvailability: updatePrivateOnlineHeadline,
       onTerminalTimer: updatePrivateFallbackHeadline,
       onTerminalEvidence: view => {
+        const trafficChanged = JSON.stringify(terminalEvidence?.traffic) !== JSON.stringify(view.traffic);
         terminalEvidence = view;
+        if (trafficChanged) renderTraffic(eventEntries, sampledTime, eventsUpdated);
         terminalSiteCard.update(view);
         updateOperationsTerminal(view);
         renderReadiness();
