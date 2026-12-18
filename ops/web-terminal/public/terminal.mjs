@@ -23,7 +23,7 @@ const savedSize = (() => {
   try { const n = Number(localStorage.getItem(fontKey)); return n >= 10 && n <= 25 ? n : null; }
   catch { return null; }
 })();
-const terminal = new Terminal({ cursorBlink: true, fontSize: savedSize ?? (matchMedia("(max-width: 480px)").matches ? 11 : 13), fontFamily: '"SF Mono", Menlo, Consolas, "Liberation Mono", monospace', lineHeight: 1.13, scrollback: 1500, macOptionIsMeta: true, theme: { background: "#ffffff", foreground: "#151820", cursor: "#2449e8", selectionBackground: "#d7e2ff", black: "#151820", red: "#9b293b", green: "#186548", yellow: "#80520c", blue: "#2449e8", magenta: "#764476", cyan: "#126379", white: "#4e5663", brightBlack: "#5d6471", brightRed: "#a72a3b", brightGreen: "#137752", brightYellow: "#82530b", brightBlue: "#1b48aa", brightMagenta: "#804c87", brightCyan: "#0e6b80", brightWhite: "#151820" } });
+const terminal = new Terminal({ cursorBlink: true, fontSize: savedSize ?? (matchMedia("(max-width: 480px)").matches ? 11 : 13), fontFamily: '"SF Mono", Menlo, Consolas, "Liberation Mono", monospace', lineHeight: 1.13, scrollback: 1500, macOptionIsMeta: true, theme: { background: "#f7f7f8", foreground: "#151820", cursor: "#2449e8", selectionBackground: "#d7e2ff", black: "#151820", red: "#9b293b", green: "#186548", yellow: "#80520c", blue: "#2449e8", magenta: "#764476", cyan: "#126379", white: "#4e5663", brightBlack: "#5d6471", brightRed: "#a72a3b", brightGreen: "#137752", brightYellow: "#82530b", brightBlue: "#1b48aa", brightMagenta: "#804c87", brightCyan: "#0e6b80", brightWhite: "#151820" } });
 const fit = new FitAddon(), search = new SearchAddon();
 terminal.loadAddon(fit); terminal.loadAddon(search); terminal.open(id("screen")); fit.fit();
 const enc = new TextEncoder();
