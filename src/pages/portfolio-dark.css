@@ -85,3 +85,13 @@
   .so-appearance summary { min-height: 44px; justify-content: center; }
   .so-appearance-panel { position: static; margin-top: 6px; box-shadow: none; }
 }
+
+/* Match the browser theme color outside the portfolio's own content. */
+:root[data-theme="dark"]:has(.so-site),
+:root[data-theme="dark"]:has(.so-site) body { background-color: #111827; }
+:root[data-theme="dark"] .so-appearance-panel { background-color: #172032; }
+:root[data-theme="dark"] .so-appearance-panel label { color: #b9c5dc; }
+:root[data-theme="dark"] .so-appearance-panel .so-theme-picker {
+  background-color: #1c2638;
+  border-color: #61718f;
+}
