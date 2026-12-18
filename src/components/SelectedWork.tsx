@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, GitBranch, PackageCheck, Server } from "lucide-react";
+import { ArrowUpRight, Check, GitBranch, PackageCheck, Server, Terminal } from "lucide-react";
 import consolePreview from "@/assets/deployment-console-preview";
 import mazonPreview from "@/assets/mazonhaosher-project.jpg";
 import "./selected-work.css";
@@ -36,7 +36,7 @@ export default function SelectedWork() {
       <header className="selected-work__intro">
         <p className="selected-work__label">Selected work</p>
         <h2 id="selected-work-title">From idea to live site.</h2>
-        <p>Two live websites and the deployment console that monitors them.</p>
+        <p>Two live websites, their deployment console, and a browser-based terminal.</p>
       </header>
 
       <div className="selected-work__grid">
@@ -90,6 +90,32 @@ export default function SelectedWork() {
             <div className="selected-work__links">
               <a href="/deployment-console/">Interactive demo</a>
               <a href="https://github.com/shalev-os/oshercc/tree/main/deployment-console" target="_blank" rel="noopener noreferrer">GitHub source <ArrowUpRight size={16} aria-hidden="true" /></a>
+            </div>
+          </div>
+        </article>
+        <article className="selected-work__project selected-work__feature">
+          <div className="selected-work__visual selected-work__terminal-preview" aria-hidden="true">
+            <div className="selected-work__terminal-window">
+              <div className="selected-work__terminal-bar">
+                <span /><span /><span />
+                <Terminal size={16} />
+              </div>
+              <div className="selected-work__terminal-body">
+                <div><b>❯</b> echo "Welcome to Osher"</div>
+                <div>Welcome to Osher</div>
+                <div><b>❯</b> <span className="selected-work__terminal-cursor" /></div>
+              </div>
+            </div>
+          </div>
+          <div className="selected-work__feature-copy">
+            <p className="selected-work__label selected-work__kind">04 <span aria-hidden="true">/</span> Infrastructure · Web terminal</p>
+            <h3>Osher Terminal</h3>
+            <p className="selected-work__description">A browser terminal with a full on-screen keyboard, scrollback search, and reconnect support. The public GitHub repository documents the project; the live terminal is private.</p>
+            <ul className="selected-work__stack" aria-label="Osher Terminal technologies">
+              {["WebSocket", "tmux", "Zsh", "Cloudflare Access"].map((technology) => <li key={technology}>{technology}</li>)}
+            </ul>
+            <div className="selected-work__links">
+              <a href="https://github.com/shalev-os/osher-terminal" target="_blank" rel="noopener noreferrer" aria-label="View Osher Terminal source on GitHub (opens in a new tab)">GitHub source <ArrowUpRight size={16} aria-hidden="true" /></a>
             </div>
           </div>
         </article>
