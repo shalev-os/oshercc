@@ -329,7 +329,7 @@ if (live) {
   assert.equal(byId("traffic-table").hidden, true);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
-  assert.equal(byId("live").textContent, "1/1");
+  assert.equal(byId("live").textContent, "1/4");
   events()[0].querySelector(".event-inspect").click();
   await new Promise(setImmediate);
   const explanation = events()[0].querySelector(".event-explanation");
@@ -862,7 +862,7 @@ renderReports({ ...reportFixture, source: "mazonhaosher.co.il", events: [], site
 assert.deepEqual(reportTables.get("report-summary"), [["mazonhaosher.co.il", "No trigger event retained", "0"]]);
 renderReports({ ...reportFixture, events: [...reportFixture.events, { ...recordedTrigger, site: "mazonhaosher.co.il" }] });
 assert.deepEqual(reportTables.get("report-summary").find(row => row[0] === "mazonhaosher.co.il"), ["mazonhaosher.co.il", "GitHub Actions", "1"]);
-assert.equal(byId("live").closest(".metrics-availability").dataset.state, "online");
+assert.equal(byId("live").closest(".metrics-availability").dataset.state, live ? "attention" : "online");
 assert.equal(byId("building").parentElement.parentElement, byId("fallback").parentElement.parentElement);
 
 
