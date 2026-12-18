@@ -76,7 +76,9 @@ def verify(revision, observed_at, served, now, *, get=immutable_digest, local=re
     return {"schema":1,"source":"verified-origin","release":revision,
             "observed_at":observed_at*1000,"assets":expected}
 
-def write_evidence(data, directory=REGISTRY):
+def write_evidence(data, directory=REGISTRY, name_to_write="evidence.json"):
+    if name_to_write not in ("evidence.json","availability.json"):
+        raise ValueError("Unexpected registry record name")
     directory.mkdir(mode=0o755, exist_ok=True)
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
@@ -90,7 +92,7 @@ def write_evidence(data, directory=REGISTRY):
                 temp.flush()
                 os.fchmod(temp.fileno(),0o644)
                 os.fsync(temp.fileno())
-                os.replace(name,"evidence.json",src_dir_fd=fd,dst_dir_fd=fd)
+                os.replace(name,name_to_write,src_dir_fd=fd,dst_dir_fd=fd)
                 os.fsync(fd)
             finally:
                 try:
