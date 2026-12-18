@@ -23,7 +23,7 @@ def main():
     if gid == 0 or gid not in os.getgrouplist(collector.pw_name, collector.pw_gid):
         raise SystemExit("Collector cannot read the selected non-root group.")
     mirror = MIRROR_DIR.lstat()
-    if not stat.S_ISDIR(mirror.st_mode) or mirror.st_uid != 0 or mirror.st_mode & 0o022:
+    if not stat.S_ISDIR(mirror.st_mode) or mirror.st_uid != 0 or mirror.st_gid != gid or stat.S_IMODE(mirror.st_mode) != 0o750:
         raise SystemExit("Evidence registry has unsafe ownership or permissions.")
     # Invalid/missing source is not copied or refreshed. The previous sample ages out.
     record = validate_record(read_record(GATEWAY_DIR, GATEWAY_NAME, uid, file_mode=0o600, dir_mode=0o700), int(time.time() * 1000))
