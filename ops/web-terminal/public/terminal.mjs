@@ -4,6 +4,20 @@ import { Terminal } from "/vendor/xterm.mjs";
 import { FitAddon } from "/vendor/addon-fit.mjs";
 import { SearchAddon } from "/vendor/addon-search.mjs";
 const id = name => document.getElementById(name);
+const clock = id("local-time");
+if (clock) {
+  const timeFormat = new Intl.DateTimeFormat("en-GB", {timeZone:"Asia/Jerusalem", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+  let clockTimer;
+  function updateClock() {
+    clearTimeout(clockTimer);
+    const now = new Date();
+    clock.textContent = timeFormat.format(now);
+    clock.dateTime = now.toISOString();
+    if (!document.hidden) clockTimer = setTimeout(updateClock, 60000 - now.getTime() % 60000 + 25);
+  }
+  document.addEventListener("visibilitychange", updateClock);
+  updateClock();
+}
 const fontKey = "osher-terminal-font-size-v2";
 const savedSize = (() => {
   try { const n = Number(localStorage.getItem(fontKey)); return n >= 10 && n <= 25 ? n : null; }
@@ -23,7 +37,7 @@ const keyboard = mountKeyboard(id("keys"), data => send("0", data));
 let clearOnFrame = true;
 const connection = resilientConnection({
   visible: () => !document.hidden, online: () => navigator.onLine,
-  status(text, ready) { id("state").textContent = text; id("state").dataset.ready = String(ready); keyboard.setReady(ready); },
+  status(text, ready) { id("state").textContent = ready ? "Live" : text; id("state").dataset.ready = String(ready); id("state").dataset.offline = String(text === "Offline"); keyboard.setReady(ready); },
   restored(socket) {
     clearOnFrame = true;
     fit.fit();
