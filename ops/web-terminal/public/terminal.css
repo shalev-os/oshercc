@@ -113,4 +113,4 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
 .terminal-window-bar .traffic-symbols svg path{display:none}
 .key-row button{font-size:clamp(.803rem,2.255vw,1.056rem);line-height:1}
 .key-row button.symbol-key{font-size:clamp(1.001rem,3.135vw,1.298rem)}
-.key-row button.letter-key{font-size:clamp(.8833rem,2.4805vw,1.1616rem);font-weight:700;line-height:1}
+.key-row button.letter-key{font-size:clamp(.955rem,2.68vw,1.255rem);font-weight:700;line-height:1}
