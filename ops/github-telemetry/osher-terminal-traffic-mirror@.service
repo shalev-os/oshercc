@@ -1,7 +1,7 @@
 [Unit]
 Description=Mirror private aggregate Terminal traffic from %i
 ConditionPathIsDirectory=/var/lib/osher-terminal-traffic
-ConditionPathIsDirectory=/var/lib/osher-terminal-release
+ConditionPathIsDirectory=/var/lib/osher-terminal-release/traffic
 
 [Service]
 Type=oneshot
@@ -21,4 +21,4 @@ ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 CapabilityBoundingSet=CAP_CHOWN CAP_DAC_READ_SEARCH
 ReadOnlyPaths=/var/lib/osher-terminal-traffic
-ReadWritePaths=/var/lib/osher-terminal-release
+ReadWritePaths=/var/lib/osher-terminal-release/traffic
