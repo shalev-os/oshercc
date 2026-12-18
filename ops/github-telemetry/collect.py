@@ -13,6 +13,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from osher_terminal_traffic import read_terminal_traffic
+
 TERMINAL_REPO = "shalev-os/osher-terminal"
 TERMINAL_WORKFLOW = ".github/workflows/package-terminal-design.yml"
 REPOS = ("shalev-os/oshercc", "shalev-os/mazonhaosher", TERMINAL_REPO)
@@ -230,7 +232,7 @@ def remember_job_checks(old, now):
             0 < v[0] <= 2**53-1 and type(v[1]) is int and now-3600 < v[1] <= now][-JOB_HOUR_CAP:]
 
 def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability,
-            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health):
+            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health, traffic=read_terminal_traffic):
     if not isinstance(old, dict):
         old = {}
     raw_entries = old.get("repos")
@@ -312,6 +314,9 @@ def collect(old, now, get=request, publication=read_terminal_publication, availa
         proof["host_health"] = service_health
     if timer_result:
         proof["timer"] = timer_result
+    gateway_traffic = traffic(now)
+    if gateway_traffic:
+        proof["traffic"] = gateway_traffic
     return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
             "interfaces":{"osher-terminal":proof} if proof else {}}
 
