@@ -127,6 +127,15 @@ try {
   globalThis.setInterval = setInterval;
 }
 
+const manualGitHubLinks = [...document.querySelectorAll(".site-card .deploy-workflow:not([hidden])")];
+assert.equal(manualGitHubLinks.length, live ? 1 : 0);
+if (live) {
+  assert.equal(manualGitHubLinks[0].href, "https://github.com/shalev-os/oshercc/actions/workflows/deploy.yml");
+  assert.equal(manualGitHubLinks[0].target, "_blank");
+  assert.equal(document.querySelector(".site-card .manual-deployment").hidden, true);
+  assert.match(document.querySelector(".site-card .deploy-workflow-note").textContent, /Run workflow on main/);
+}
+
 const mobileDetail = () => document.querySelector(".mobile-site-details");
 assert.equal(mobileDetail().getAttribute("aria-expanded"), "false");
 assert.match(mobileDetail().getAttribute("aria-label"), /Deployment details for/);
@@ -480,13 +489,13 @@ if (live) {
   assert.match(consoleCard.querySelector(".build-countdown").textContent, /^\d+m \d{2}s$/);
   assert.ok(consoleCard.querySelector(".next-build").dateTime);
   assert.equal(consoleCard.querySelector(".last-timer").parentElement.hidden, false);
-  consoleCard.querySelector('[aria-label="Deploy console.example now"]').click();
+  consoleCard.querySelector('[aria-label="Simulate deploy for console.example"]').click();
   assert.match(byId("scenario-description").textContent, /Simulated deployment for console\.example/);
   assert.equal(byId("fallback").textContent, "3/3");
   const demoActions = [...document.querySelectorAll(".workflow")];
   assert.equal(demoActions.length, 3);
   assert.equal(demoActions[1].href, "https://github.com/shalev-os/mazonhaosher/actions");
-  document.querySelector('[aria-label="Deploy catalog.example now"]').click();
+  document.querySelector('[aria-label="Simulate deploy for catalog.example"]').click();
   assert.match(byId("scenario-description").textContent, /Simulated deployment for catalog\.example/);
   assert.equal(byId("building").textContent, "1");
   scenario("deploying");

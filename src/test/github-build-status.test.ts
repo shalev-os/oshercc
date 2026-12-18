@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { githubRunStatus, mountGitHubBuildStatus, selectGitHubRuns } from "../../deployment-console/github-build-status.js";
+import { deploymentWorkflow, githubRunStatus, mountGitHubBuildStatus, selectGitHubRuns } from "../../deployment-console/github-build-status.js";
 
 const repo = "shalev-os/oshercc";
 const now = Date.parse("2026-12-17T21:45:45Z");
@@ -62,4 +62,35 @@ it("calls the browser Fetch API with its global receiver by default", async () =
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
+});
+
+it("keeps the portfolio and dashboard publication status separate", async () => {
+  vi.useFakeTimers();
+  try {
+    const section = document.createElement("section");
+    const get = vi.fn(async () => new Response(JSON.stringify({
+      schema: 1,
+      repos: { [repo]: { fetched: now, runs: [build, delivery] } },
+    })));
+    mountGitHubBuildStatus(section, () => [
+      { domain: "osher.cc", release: head_sha },
+      { domain: "deploy.osher.cc", release: "b".repeat(40) },
+    ], { get, now: () => now });
+    await vi.advanceTimersByTimeAsync(0);
+    const rows = [...section.querySelectorAll("p")].map(row => row.textContent);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/^osher.cc: GitHub build succeeded · Serving on server/);
+    expect(rows[1]).toMatch(/^deploy.osher.cc: GitHub build succeeded · Delivery did not succeed/);
+    expect(get).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
+
+it("links only known sites to their exact manual build workflow", () => {
+  expect(deploymentWorkflow("osher.cc")?.href).toBe("https://github.com/shalev-os/oshercc/actions/workflows/deploy.yml");
+  expect(deploymentWorkflow("deploy.osher.cc")?.href).toBe(deploymentWorkflow("osher.cc")?.href);
+  expect(deploymentWorkflow("mazonhaosher.co.il")?.label).toBe("Build in GitHub");
+  expect(deploymentWorkflow("other.example")).toBeNull();
 });

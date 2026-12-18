@@ -95,6 +95,10 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 .site-actions .workflow,.site-actions button{display:grid;place-items:center;width:100%;min-height:2.75rem;padding:.4rem;text-align:center;font-size:.875rem}
 .site-actions .workflow{grid-column:1;border:1px solid var(--line);background:var(--panel);text-decoration:none}
 .site-actions .workflow:hover{border-color:var(--accent);background:var(--selected)}
+.site-actions .deploy-workflow[hidden]{display:none}
+.site-actions .deploy-workflow:not([hidden]){grid-column:2;border-color:var(--accent);background:var(--accent);color:white}
+.site-actions .deploy-workflow:hover{background:#1734b9}
+.site-actions .deploy-workflow-note{grid-column:1/-1;margin:.4rem 0 0;font-size:.8125rem;line-height:1.4}
 .manual-deployment:not([hidden]){display:contents}
 .manual-deployment button{grid-column:2;border-color:var(--accent);background:var(--accent);color:white}
 .manual-deployment button:hover:not(:disabled){background:#1734b9}
