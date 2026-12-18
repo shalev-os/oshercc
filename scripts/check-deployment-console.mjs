@@ -115,6 +115,9 @@ globalThis.setInterval = (_, delay) => {
 };
 try {
   const { ready } = await import(new URL("entry.js", root));
+  assert.equal(byId("private-interfaces").hidden, !live);
+  assert.equal(byId("private-terminal-open").getAttribute("href"), live ? "https://ssh.osher.cc/" : null);
+  assert.equal(byId("private-terminal-git").getAttribute("href"), live ? "https://github.com/shalev-os/osher-terminal" : null);
   await ready;
   await new Promise(setImmediate);
   assert.equal(byId("refresh-rate"), null);
