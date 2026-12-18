@@ -21,7 +21,9 @@ headers, individual sessions, and raw events are not part of these data.
    next to the module. Pass the verified non-root Terminal gateway account and
    existing dedicated collector group. It requires exact raw-directory mode 0700
    and raw-file mode 0600, then atomically mirrors only the approved numeric record
-   into the existing root-owned evidence registry at 0640. The optional sandboxed
+   at 0640 into the dedicated /var/lib/osher-terminal-release/traffic subdirectory.
+   Create only that directory with root ownership, the verified collector group,
+   and mode 0750. The service can write only in that subdirectory. The optional sandboxed
    osher-terminal-traffic-mirror@.service and matching timer use the gateway
    account as instance and osher-ci-telemetry as the default collector group;
    verify both before starting. The mirror has no network or secrets and never
