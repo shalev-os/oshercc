@@ -86,7 +86,14 @@ export function privateOnlineSummary(sites, terminal) {
   };
 }
 
-export function mountPrivateTerminalRelease(container, card, verification, onAvailability, onTimer) {
+export function terminalLiveStatus(matching, available, services, now) {
+  const hostLive = services?.source === "terminal-host-services" && services.active === true
+    && Number.isSafeInteger(services.observed_at) && services.observed_at <= now
+    && now - services.observed_at <= 90_000;
+  return matching && (available === "online" || (available !== "offline" && hostLive));
+}
+
+export function mountPrivateTerminalRelease(container, card, verification, onAvailability, onTimer, onEvidence) {
   const row = document.createElement("details"), summary = document.createElement("summary");
   const name = document.createElement("strong"), publication = document.createElement("span");
   const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
@@ -113,11 +120,7 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
       : "Fallback timer unverified";
     card.querySelector("[data-terminal-availability]").textContent = privateOnlineSummary([],available).terminal;
     const view = terminalDeploymentStatus(repo,proof,now);
-    const services = proof?.host_health;
-    const hostLive = services?.source === "terminal-host-services" && services.active === true
-      && Number.isSafeInteger(services.observed_at) && services.observed_at <= now
-      && now - services.observed_at <= 90_000;
-    const live = view.matching && (available === "online" || (available !== "offline" && hostLive));
+    const live = terminalLiveStatus(view.matching, available, proof?.host_health, now);
     const state = live ? "Live" : view.publication;
     publication.textContent = state;
     publication.dataset.tone = view.matching ? "healthy" : "muted";
@@ -130,5 +133,7 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
     card.querySelector("[data-terminal-publication]").textContent = state;
     verification.querySelector("[data-terminal-proof]").textContent = view.publication + ". " + view.evidence;
     verification.hidden = false;
+    onEvidence?.({ live, availability: available, packaging: view.packaging, publication: view.publication,
+      evidence: view.evidence, timer: card.querySelector("[data-terminal-timer]").textContent, actionsUrl: actions.href });
   };
 }

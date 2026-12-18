@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { terminalDeploymentStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
+import { terminalDeploymentStatus, terminalLiveStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
 
 const terminalRepo = "shalev-os/osher-terminal";
 const terminalSHA = "b".repeat(40);
@@ -9,6 +9,13 @@ const countedSites = ["osher.cc","deploy.osher.cc","mazonhaosher.co.il"].map(dom
 const at = Date.parse("2026-12-18T18:36:00.000Z");
 const checkedTerminal = {source:"authenticated-terminal-roundtrip",state:"online",observed_at:at};
 assert.equal(terminalAvailability(checkedTerminal,at),"online");
+const liveServices = { source: "terminal-host-services", active: true, observed_at: at };
+assert.equal(terminalLiveStatus(true, "unverified", liveServices, at), true);
+assert.equal(terminalLiveStatus(true, "unverified", liveServices, at + 90_001), false);
+assert.equal(terminalLiveStatus(true, "unverified", {...liveServices, active:false}, at), false);
+assert.equal(terminalLiveStatus(false, "unverified", liveServices, at), false);
+assert.equal(terminalLiveStatus(true, "offline", liveServices, at), false);
+assert.equal(terminalLiveStatus(true, "online", null, at), true);
 assert.equal(terminalAvailability({...checkedTerminal,state:"offline"},at),"offline");
 assert.equal(terminalAvailability({...checkedTerminal,source:"verified-origin"},at),"unverified");
 assert.equal(terminalAvailability({...checkedTerminal,observed_at:at+1},at),"unverified");
@@ -203,6 +210,13 @@ try {
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
   assert.equal(githubChecks, live ? 1 : 0);
   if (live) {
+    assert.equal(byId("sites").querySelectorAll(".site-card").length, snapshot.sites.length + 1);
+    assert.match(byId("terminal-production-site").textContent, /ssh\.osher\.cc/);
+    assert.match(byId("terminal-production-site").textContent, /Availability unverified/);
+    assert.match(byId("terminal-production-site").textContent, /Origin verified/);
+    assert.equal(byId("terminal-production-site").querySelector(".badge").textContent, "Live");
+    assert.equal(byId("terminal-production-site").querySelector(".site-url").getAttribute("href"), "https://ssh.osher.cc/");
+    assert.match(byId("release-readiness-heading").closest("section").textContent, /ssh\.osher\.cc.*Live · origin\/server.*Terminal availability unverified/);
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
     assert.match(byId("terminal-deployment-progress").textContent,/^ssh\.osher\.cc.*Live/);
     assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Live/);
@@ -213,6 +227,8 @@ try {
     assert.equal(byId("terminal-deployment-progress").querySelector("a").href,"https://github.com/shalev-os/osher-terminal/actions/runs/52");
   } else {
     assert.equal(byId("terminal-deployment-progress"),null);
+    assert.equal(byId("terminal-production-site"), null);
+    assert.equal(byId("sites").querySelectorAll(".site-card").length, 3);
     assert.equal(byId("terminal-release-verification").hidden,true);
     assert.equal(document.querySelector('a[href*="osher-terminal/actions"]'),null);
   }
