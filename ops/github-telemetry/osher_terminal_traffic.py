@@ -10,7 +10,7 @@ LIMIT = 288
 FRESH = 180_000
 FILE_CAP = 196_608
 GATEWAY_DIR = Path("/var/lib/osher-terminal-traffic")
-MIRROR_DIR = Path("/var/lib/osher-terminal-release")
+MIRROR_DIR = Path("/var/lib/osher-terminal-release/traffic")
 GATEWAY_NAME, MIRROR_NAME = "traffic.json", "traffic-v1.json"
 COUNTERS = (
     "page_loads", "http_2xx", "http_3xx", "http_4xx", "http_5xx", "http_aborted",
