@@ -25,7 +25,10 @@ const signed = (value, formatter) => Number.isFinite(value) && value > 0 ? "+" +
 const code = (event) => event.details?.httpStatus;
 const duration = (event) => event.details?.originResponseMs;
 const page = (event) => event.details?.page || "Unknown page";
-const isVisit = (event) => event.component === "Visits";
+const terminalDomain = "ssh.osher.cc";
+const notCollected = "Not collected";
+const terminalCoverageNote = "Osher Terminal is not part of the dashboard’s HTTP request sample; its availability probe does not provide visitor, status-code, or HTTP latency data.";
+const isVisit = (event) => event.component === "Visits" && event.site !== terminalDomain;
 const isResponse = (event) => isVisit(event) && Number.isInteger(code(event)) && code(event) >= 100 && code(event) < 600;
 const is5xx = (event) => code(event) >= 500 && code(event) < 600;
 const hasDuration = (event) => Number.isFinite(duration(event)) && duration(event) >= 0;
@@ -97,6 +100,8 @@ export function renderReliability({ events, published, incidents, start, end, sn
     const time = Date.parse(event.time);
     return time >= priorStart && time < start && (!source || event.site === source);
   });
+  const terminalVisible = location.hostname === "deploy.osher.cc" && (!source || source === terminalDomain);
+  const terminalOnly = terminalVisible && source === terminalDomain;
   const visits = events.filter(isVisit);
   const responseEvents = visits.filter(isResponse);
   const slowThreshold = Number(threshold.value);
@@ -122,8 +127,12 @@ export function renderReliability({ events, published, incidents, start, end, sn
   let comparisonNote = "Current window versus the immediately preceding window of the same length. Comparison uses retained samples.";
   if (selectedHours === 336) comparisonNote = "The preceding window falls outside the 14-day retention period.";
   else if (!previous.length) comparisonNote = "The preceding window has no retained samples for this source.";
-  show("comparison", ["Metric", "Current", "Previous", "Change"],
-    snapshot.updated && selectedHours < 336 && previous.length ? comparisonRows(events, previous) : [], comparisonNote, comparisonNote);
+  const comparable = snapshot.updated && selectedHours < 336 && previous.length;
+  const comparisons = comparable ? comparisonRows(events, previous) : [];
+  const comparison = terminalOnly ? comparisons.filter(([metric]) => metric === "Warnings and errors") : comparisons;
+  if (terminalVisible) comparison.push([`${terminalDomain} HTTP metrics`, notCollected, notCollected, "—"]);
+  const coverageCaption = caption => terminalVisible ? `${caption} ${terminalCoverageNote}` : caption;
+  show("comparison", ["Metric", "Current", "Previous", "Change"], comparison, comparisonNote, coverageCaption(comparisonNote));
 
   const budgets = groupBy(responseEvents, event => [event.site]).map(({ key: [site], events: samples }) => {
     const errors = samples.filter(is5xx).length;
@@ -131,27 +140,38 @@ export function renderReliability({ events, published, incidents, start, end, sn
     const remaining = allowance - errors;
     return [site, samples.length, errors, allowance, remaining, remaining < 0 ? "Exceeded" : "Within target"];
   });
+  const budgetCaption = budgets.length ? "Sample-based budget. Non-5xx responses count toward the target." : "No retained HTTP responses in this window.";
+  if (terminalVisible) budgets.push([terminalDomain, "—", "—", "—", "—", notCollected]);
   show("budget", ["Site", "Responses", "5xx", "Allowed", "Remaining", "Budget"], budgets,
-    "No retained HTTP responses in this window.", "Sample-based budget. Non-5xx responses count toward the target.");
+    "No retained HTTP responses in this window.", coverageCaption(budgetCaption));
 
   const pages = groupBy(visits, event => [event.site, page(event)])
     .sort((left, right) => right.events.length - left.events.length);
-  show("pages", ["Site", "Page", "Visits", "5xx", "P95", "Event"], pages.slice(0, 20).map(group => [
+  const pageRows = pages.slice(0, 20).map(group => [
     ...group.key, group.events.length, group.events.filter(is5xx).length, fixed(p95(group.events), " ms"), [action(group.events[0])],
-  ]), "No retained page visits in this window.", `Top ${Math.min(pages.length, 20)} of ${pages.length} pages by visit count.`);
+  ]);
+  if (terminalVisible) pageRows.push([terminalDomain, notCollected, "—", "—", "—", []]);
+  show("pages", ["Site", "Page", "Visits", "5xx", "P95", "Event"], pageRows, "No retained page visits in this window.",
+    coverageCaption(pages.length ? `Top ${Math.min(pages.length, 20)} of ${pages.length} pages by visit count.` : "No retained page visits in this window."));
 
   const codes = groupBy(responseEvents, event => [event.site, code(event)])
     .sort((left, right) => right.key[1] - left.key[1] || right.events.length - left.events.length);
-  show("codes", ["Site", "Status", "Count", "Last seen", "Event"], codes.slice(0, 20).map(group => [
+  const codeRows = codes.slice(0, 20).map(group => [
     ...group.key, group.events.length, when(group.events[0].time), [action(group.events[0])],
-  ]), "No HTTP status codes in this window.", `Showing ${Math.min(codes.length, 20)} of ${codes.length} site and status pairs.`);
+  ]);
+  if (terminalVisible) codeRows.push([terminalDomain, notCollected, "—", "—", []]);
+  show("codes", ["Site", "Status", "Count", "Last seen", "Event"], codeRows, "No HTTP status codes in this window.",
+    coverageCaption(codes.length ? `Showing ${Math.min(codes.length, 20)} of ${codes.length} site and status pairs.` : "No HTTP status codes in this window."));
 
   const slow = visits.filter(event => hasDuration(event) && duration(event) >= slowThreshold)
     .sort((left, right) => duration(right) - duration(left));
-  show("slow", ["Time", "Site", "Page", "Status", "Origin latency", "Event"], slow.slice(0, 20).map(event => [
+  const slowRows = slow.slice(0, 20).map(event => [
     when(event.time), event.site, page(event), code(event) ?? "—", fixed(duration(event), " ms"), [action(event)],
-  ]), `No retained responses reached ${slowThreshold} ms.`,
-  `${slow.length} responses reached ${slowThreshold} ms. Showing the slowest ${Math.min(slow.length, 20)}.`);
+  ]);
+  if (terminalVisible) slowRows.push(["—", terminalDomain, "—", "—", notCollected, []]);
+  const noSlow = `No retained responses reached ${slowThreshold} ms.`;
+  show("slow", ["Time", "Site", "Page", "Status", "Origin latency", "Event"], slowRows, noSlow,
+    coverageCaption(slow.length ? `${slow.length} responses reached ${slowThreshold} ms. Showing the slowest ${Math.min(slow.length, 20)}.` : noSlow));
 
   show("cadence", ["Site", "Publishes", "Last publish", "Median interval"], groupBy(published, event => [event.site])
     .map(({ key: [site], events: releases }) => [site, releases.length, when(releases[0].time), medianInterval(releases)]),
