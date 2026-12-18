@@ -111,5 +111,5 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
 .traffic-symbols svg:nth-child(3){color:#13491d;background:#28c840}
 
 .terminal-window-bar .traffic-symbols svg path{display:none}
-.key-row button{font-size:clamp(.73rem,2.05vw,.96rem);line-height:1}
-.key-row button.symbol-key{font-size:clamp(.91rem,2.85vw,1.18rem)}
+.key-row button{font-size:clamp(.803rem,2.255vw,1.056rem);line-height:1}
+.key-row button.symbol-key{font-size:clamp(1.001rem,3.135vw,1.298rem)}
