@@ -17,20 +17,31 @@ headers, individual sessions, and raw events are not part of these data.
    off-host GitHub work and private API continue to function. Until the bridge runs,
    the new traffic view remains unavailable.
 3. The existing collector must not be given access to the gateway's 0700 directory.
-   After authorizing the local bridge, install the pinned root-owned
-   `mirror_terminal_traffic.py` alongside the module. Run it as an existing local
-   administrator with exactly the verified non-root Terminal gateway account as its
-   sole argument. It accepts only the aggregate schema, no arbitrary paths or keys,
-   then atomically copies only the approved numeric record into the existing
-   root-owned evidence registry (`traffic-v1.json`). The exact same script can be
-   scheduled by the server administrator after validating one copy; refresh it in
-   less than three minutes, and do not change ownership or permissions on gateway
-   files. It has no network calls and does not require secrets.
-4. Verify `interfaces["osher-terminal"].traffic` at the existing authenticated
-   `/api/github-build-status` route. Verify the Overview and the private Report
-   explorer show the same counts, and that the public demo neither requests the API
-   nor shows the report. Keep production defenses unchanged. If the collector update
-   is rolled back, remove the optional scheduled bridge; this does not affect SSH.
+   After authorizing the local bridge, install the pinned root-owned mirror script
+   next to the module. Pass the verified non-root Terminal gateway account and
+   existing dedicated collector group. It requires exact raw-directory mode 0700
+   and raw-file mode 0600, then atomically mirrors only the approved numeric record
+   into the existing root-owned evidence registry at 0640. The optional sandboxed
+   osher-terminal-traffic-mirror@.service and matching timer use the gateway
+   account as instance and osher-ci-telemetry as the default collector group;
+   verify both before starting. The mirror has no network or secrets and never
+   changes raw ownership.
+4. The existing private API cache is normally 0644 and must not carry traffic in
+   that mode. Verify a preexisting dedicated private Nginx-reader group (separate
+   from general users) on the running Nginx workers and prove the collector already
+   belongs to that group. Add --traffic-web-group <verified-reader-group> after
+   the existing cache path in the approved collector service override. This only
+   activates numeric traffic after setting/verifying mode 0640 and its reader GID on
+   an atomic temporary file. Missing/invalid options or denied setup preserve
+   existing traffic-free 0644 output. Verify the already-authenticated endpoint and
+   that unrelated local accounts cannot read the data. If there is no suitable
+   existing group, leave traffic disabled rather than adding broad membership or
+   altering Nginx/Cloudflare. Only restart the private telemetry collector for activation.
+5. Verify interfaces["osher-terminal"].traffic at the existing authenticated API
+   and that Overview and the private Report explorer show the same counts. Verify
+   the public demo neither requests the API nor shows the report. Roll back by removing
+   the opt-in collector argument and refreshing its legacy cache, then disabling the
+   local mirror timer. No SSH or Nginx restart is involved.
 
 The interval is five minutes, at most 288 retained buckets. Range labels show the
 actual sampled UTC epoch window, localized for display. Startup and restart periods
