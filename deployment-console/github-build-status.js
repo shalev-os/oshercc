@@ -1,18 +1,20 @@
 const repos = {
-  "shalev-os/oshercc": { sites: ["osher.cc", "deploy.osher.cc"], workflow: "deploy.yml" },
-  "shalev-os/mazonhaosher": { sites: ["mazonhaosher.co.il"], workflow: "deploy.yml" },
+  "shalev-os/oshercc": { sites: ["osher.cc", "deploy.osher.cc"], workflows: {
+    "osher.cc": "deploy.yml", "deploy.osher.cc": "deploy-dashboard.yml",
+  } },
+  "shalev-os/mazonhaosher": { sites: ["mazonhaosher.co.il"], workflows: {
+    "mazonhaosher.co.il": "deploy.yml",
+  } },
 };
-const workflowFor = (repo, domain) => domain === "deploy.osher.cc" ? "deploy-dashboard.yml" : repos[repo].workflow;
+const workflowFor = (repo, domain) => repos[repo].workflows[domain];
 
 export function deploymentWorkflow(domain) {
   for (const [repo, config] of Object.entries(repos)) {
     if (config.sites.includes(domain)) {
       return {
         href: "https://github.com/" + repo + "/actions/workflows/" + workflowFor(repo, domain),
-        label: config.sites.length > 1 ? "Deploy via GitHub" : "Build in GitHub",
-        note: config.sites.length > 1
-          ? "In GitHub, choose Run workflow on main. This builds and deploys only this site."
-          : "In GitHub, choose Run workflow on main to build this site. Check publication separately.",
+        label: "Deploy via GitHub",
+        note: "In GitHub, choose Run workflow on main. Build and delivery run separately; check this dashboard to confirm publication.",
       };
     }
   }
