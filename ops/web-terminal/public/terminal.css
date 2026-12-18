@@ -177,3 +177,14 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
   #keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],#keys .key-row button[data-delete-key],#keys .key-row.utilities button,#keys .key-row:nth-child(7) button,.tools button,.tools input{background:#b7b7bc;border-color:#777780}
   #keys .key-row button:active,#keys .key-row button[aria-pressed="true"],#keys .key-row.utilities button:active,#keys .key-row:nth-child(7) button:active,.tools button:active{background:#8e8e98;color:#111}
 }
+/* MacBook ANSI: broad modifiers, a blank space bar and an inverted-T arrow cluster. */
+#keys .key-row button{border-radius:.32rem}
+#keys .key-row:nth-child(4){padding-inline:0}
+#keys .arrow-cluster{flex:3.05 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:1px var(--key-gap);height:33px;min-width:0}
+#keys .key-row .arrow-cluster button{min-width:0;min-height:0;padding:0;line-height:1}
+#keys .arrow-cluster button:nth-child(1){grid-area:1/1/3/2}
+#keys .arrow-cluster button:nth-child(2){grid-area:1/2/2/3}
+#keys .arrow-cluster button:nth-child(3){grid-area:2/2/3/3}
+#keys .arrow-cluster button:nth-child(4){grid-area:1/3/3/4}
+#keys .arrow-cluster .key-legend{font-size:.68rem}
+@media(max-width:480px){#keys .arrow-cluster{height:25px}#keys .arrow-cluster .key-legend{font-size:.57rem}}
