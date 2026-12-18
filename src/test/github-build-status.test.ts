@@ -106,3 +106,45 @@ it("keeps the live status truthful during a GitHub refresh and shows only a shor
   expect(compactDeploymentStatus(site, snapshot({ delivery: { ...delivery, status: "in_progress" } }), value, now).text).toBe("Live");
   expect(compactDeploymentStatus(site, { ...running, fetched: now - 310000 }, value, now).text).toBe("Live");
 });
+
+const mazon = "shalev-os/mazonhaosher";
+const catalog = "mazonhaosher.co.il";
+const catalogBuild = { ...build, id: 31, head_repository: { full_name: mazon }, created_at: "2026-12-17T21:45:00Z" };
+const earlierCatalogBuild = { ...catalogBuild, id: 30, created_at: "2026-12-17T21:44:00Z" };
+const catalogDelivery = { ...delivery, id: 33, head_repository: { full_name: mazon }, source_run_id: 31, conclusion: "success" };
+const historicalDelivery = { ...catalogDelivery, id: 34, source_run_id: undefined, created_at:"2026-12-17T21:45:25Z" };
+
+it("requires the exact Mazon source ID when a revision is built twice", () => {
+  const orphan = selectGitHubRuns(mazon, [earlierCatalogBuild, catalogBuild,
+    { ...catalogDelivery, id: 32, source_run_id: 30 }, historicalDelivery], catalog);
+  expect(orphan).toEqual({ build: catalogBuild, delivery: undefined, unlinked: historicalDelivery });
+  const view = githubRunStatus({ ...orphan, fetched: now }, [], now);
+  expect(view.headline).toBe("GitHub build succeeded · Publication not confirmed");
+  expect(view.deliveryId).toBeUndefined();
+  const paired = selectGitHubRuns(mazon, [earlierCatalogBuild, catalogBuild, catalogDelivery, historicalDelivery], catalog);
+  expect(paired.delivery).toEqual(catalogDelivery);
+  expect(paired.unlinked).toEqual(historicalDelivery);
+  expect(githubRunStatus({ ...paired, fetched: now }, [], now).headline).toBe("GitHub build succeeded · Delivery workflow passed");
+});
+it("links a historical unbound Mazon delivery separately from current build progress", async () => {
+  vi.useFakeTimers();
+  try {
+    const section = document.createElement("section");
+    const get = async () => new Response(JSON.stringify({ schema: 1, repos: {
+      [mazon]: { fetched: now, runs: [catalogBuild, historicalDelivery] },
+    } }));
+    mountGitHubBuildStatus(section, () => [], { get, now: () => now });
+    await vi.advanceTimersByTimeAsync(0);
+    const row = [...section.querySelectorAll("details")].find(item => item.querySelector("strong")?.textContent === catalog);
+    expect(row?.textContent).toContain("A historical delivery has no verified source build.");
+    expect(row?.textContent).toContain("Publication not confirmed");
+    const visible = [...(row?.querySelectorAll<HTMLAnchorElement>("a:not([hidden])") ?? [])];
+    expect(visible.map(link => [link.textContent, link.href])).toEqual([
+      ["Build run", "https://github.com/shalev-os/mazonhaosher/actions/runs/31"],
+      ["Unverified historical delivery", "https://github.com/shalev-os/mazonhaosher/actions/runs/34"],
+    ]);
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
