@@ -129,48 +129,107 @@ def read_terminal_availability(now, registry=TERMINAL_PUBLICATION_DIR):
         return None
     return {"source":"authenticated-terminal-roundtrip","state":data["state"],"observed_at":t}
 
+RUN_SPACING = 270  # At most 14 requests/repository in any rolling hour.
+JOB_HOUR_CAP = 6
+JOB_REVISIT = 300
+JOB_EVIDENCE_AGE = 120
+
+def checked(entry):
+    value = entry.get("checked_at")
+    return value if type(value) is int and value >= 0 else 0
+
+def active_runs(entry, now):
+    fetched = entry.get("fetched")
+    if type(fetched) is not int or not now*1000-300_000 < fetched <= now*1000:
+        return {}
+    runs = entry.get("runs")
+    if not isinstance(runs, list):
+        return {}
+    return {row["id"]:row for row in runs if isinstance(row, dict) and type(row.get("id")) is int
+            and row.get("status") == "in_progress" and row.get("path") in BUILD_WORKFLOWS}
+
+def remember_job_checks(old, now):
+    values = old.get("job_checks")
+    if not isinstance(values, list):
+        return []
+    return [v for v in values if isinstance(v, list) and len(v)==2 and type(v[0]) is int and
+            0 < v[0] <= 2**53-1 and type(v[1]) is int and now-3600 < v[1] <= now][-JOB_HOUR_CAP:]
+
 def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability):
-    entries = {k:v for k,v in old.get("repos", {}).items() if k in REPOS and isinstance(v, dict)}
-    block = int(old.get("blocked_until", 0))
-    for repo in REPOS:
-        entry = entries.get(repo, {})
-        recent = entry.get("runs", [])
-        active = any(run.get("status") in ACTIVE for run in recent)
-        if now < block or now - entry.get("checked_at", 0) < (30 if active or not recent else 180):
+    if not isinstance(old, dict):
+        old = {}
+    raw_entries = old.get("repos")
+    entries = {k:dict(v) for k,v in raw_entries.items() if k in REPOS and isinstance(v, dict)} if isinstance(raw_entries, dict) else {}
+    block = old.get("blocked_until",0)
+    block = block if type(block) is int and block >= 0 else 0
+    job_checks = remember_job_checks(old, now)
+
+    # Always give the longest-waiting repo first choice. Failed attempts count
+    # against the same cadence; never speed up for empty or active run lists.
+    for repo in sorted(REPOS, key=lambda name: checked(entries.get(name,{}))):
+        entry = entries.get(repo,{})
+        if now < block:
+            break
+        if entry and now - checked(entry) < RUN_SPACING:
             continue
+        entry["checked_at"] = now
+        entries[repo] = entry
         try:
             suffix = ("/actions/workflows/package-terminal-design.yml/runs" if repo == TERMINAL_REPO else "/actions/runs")
             payload, backoff = get("/repos/" + repo + suffix + "?branch=main&per_page=12")
-            block = max(block, backoff)
+            block = max(block,backoff)
             if payload is None:
                 continue
             raw = payload.get("workflow_runs")
             if not isinstance(raw, list):
                 raise ValueError("schema")
-            runs = runs_for(repo, raw[:12])
-            jobs = []
-            for workflow in ([] if repo == TERMINAL_REPO else sorted(BUILD_WORKFLOWS)):
-                current = next((r for r in runs if r["path"] == workflow and r["status"] == "in_progress"), None)
-                if current and now >= block:
-                    try:
-                        detail, backoff = get(f'/repos/{repo}/actions/runs/{current["id"]}/jobs?per_page=12')
-                        block = max(block, backoff)
-                        if detail:
-                            current_job = next((j for j in detail.get("jobs", []) if j.get("status") == "in_progress"), None)
-                            step = next((s for s in (current_job or {}).get("steps", []) if s.get("status") == "in_progress"), None)
-                            if step:
-                                name = step.get("name")
-                                jobs.append({"run_id":current["id"],"steps":[{"status":"in_progress","name":name if name in STEPS else ""}]})
-                    except (OSError, ValueError, TypeError, AttributeError):
-                        pass
-            entries[repo] = {"runs":runs,"job":jobs[0] if jobs else None,"jobs":jobs,"fetched":now*1000,"checked_at":now}
+            entry.update(runs=runs_for(repo, raw[:12]),fetched=now*1000)
         except (OSError, ValueError, TypeError, AttributeError):
-            entries[repo] = {**entry,"checked_at":now}
+            pass
+
+    # Details never consume a repo's run-list budget, and are optional if no
+    # fresh active run exists. A failed detail consumes budget as well.
+    last_job = {run_id:max(at for rid,at in job_checks if rid==run_id) for run_id,_ in job_checks}
+    eligible = []
+    for repo,entry in entries.items():
+        if repo == TERMINAL_REPO:
+            active = {}
+        else:
+            active = active_runs(entry,now)
+        cached = entry.get("jobs")
+        jobs = [j for j in cached if isinstance(j,dict) and type(j.get("run_id")) is int and j["run_id"] in active
+                and type(j.get("observed_at")) is int and now-JOB_EVIDENCE_AGE < j["observed_at"] <= now] if isinstance(cached,list) else []
+        if "fetched" in entry or "job" in entry or "jobs" in entry:
+            entry["jobs"] = jobs
+            entry["job"] = jobs[0] if jobs else None
+        for run_id in active:
+            previous = last_job.get(run_id)
+            if previous is None or now-previous >= JOB_REVISIT:
+                eligible.append((previous or 0,repo,run_id))
+
+    for _,repo,run_id in sorted(eligible):
+        if now < block or len(job_checks) >= JOB_HOUR_CAP:
+            break
+        job_checks.append([run_id,now])
+        try:
+            detail, backoff = get(f'/repos/{repo}/actions/runs/{run_id}/jobs?per_page=12')
+            block = max(block,backoff)
+            if not detail:
+                continue
+            current_job = next((j for j in detail.get("jobs", []) if j.get("status")=="in_progress"),None)
+            step = next((s for s in (current_job or {}).get("steps",[]) if s.get("status")=="in_progress"),None)
+            if step:
+                name = step.get("name")
+                rows = entries[repo]["jobs"]
+                rows.append({"run_id":run_id,"observed_at":now,"steps":[{"status":"in_progress","name":name if name in STEPS else ""}]})
+                entries[repo]["job"] = rows[0]
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
     proof = publication(now) or {}
     health = availability(now)
     if health:
         proof = {**proof,"availability":health}
-    return {"schema":1,"repos":entries,"blocked_until":block,
+    return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
             "interfaces":{"osher-terminal":proof} if proof else {}}
 
 def main(path):
