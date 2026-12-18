@@ -292,6 +292,13 @@ if (live) {
   assert.match(events()[0].textContent, /Kernel/);
 } else {
   assert.equal(requests, 0);
+  const includeLoads = byId("include-routine-page-loads");
+  assert.equal(includeLoads.getAttribute("aria-pressed"), "false");
+  assert.ok(events().every(row => !row.textContent.includes("Page loaded")), "routine loads stay out of the default view");
+  assert.equal(byId("clear-filters").hidden, true, "the default hide is not an active user filter");
+  includeLoads.click();
+  assert.equal(includeLoads.getAttribute("aria-pressed"), "true");
+  assert.ok(events().some(row => row.textContent.includes("Page loaded")));
   const sources = byId("source-breakdown");
   const consoleSource = sources.querySelector('[data-source="console.example"]');
   assert.match(consoleSource.textContent, /console\.example · 1/);
@@ -307,6 +314,8 @@ if (live) {
   assert.equal(byId("reset-empty-results").hidden, false);
   byId("reset-empty-results").click();
   assert.equal(query.value, "");
+  assert.equal(includeLoads.getAttribute("aria-pressed"), "false");
+  includeLoads.click();
   assert.equal(events().length, 5);
   document.body.dispatchEvent(new window.KeyboardEvent("keydown", { key: "/", bubbles: true }));
   assert.equal(document.activeElement, byId("event-query"));
@@ -412,6 +421,7 @@ if (live) {
   byId("event-utc").click();
   byId("clear-related").click();
   assert.equal(byId("related-filter").hidden, true);
+  includeLoads.click();
   events()[0].querySelector(".event-inspect").click();
   const pinnedMessage = events()[0].querySelector(".event-inspect").textContent;
   const firstRow = events()[0];
@@ -463,7 +473,7 @@ if (live) {
   assert.equal(document.querySelectorAll("[data-range]").length, 6);
   document.querySelector('[data-range="48"]').click();
   assert.equal(byId("event-range").value, "48");
-  assert.match(byId("event-count").textContent, /of 15 events/);
+  assert.match(byId("event-count").textContent, /of 12 events/);
   byId("clear-filters").click();
   byId("activity-chart").children[0].click();
   assert.equal(events().length, Math.min(5, Number(byId("activity-chart").children[0].querySelector("strong").textContent)));
@@ -476,6 +486,7 @@ if (live) {
   events()[0].querySelector(".event-inspect").click();
   assert.equal(JSON.parse(events()[0].querySelector(".event-json").textContent).details.httpStatus, 200);
   byId("clear-filters").click();
+  includeLoads.click();
   const range = byId("event-range");
   range.value = "48";
   range.dispatchEvent(new dom.window.Event("input"));
@@ -536,12 +547,15 @@ if (live) {
   assert.equal(document.querySelector('[data-severity="error"]').getAttribute("aria-pressed"), "true");
   assert.ok(events().every(row => row.querySelector(".event-level").dataset.level === "warning"));
   byId("clear-filters").click();
-  byId("hide-page-loads").click();
-  assert.equal(byId("hide-page-loads").getAttribute("aria-pressed"), "true");
-  assert.ok(JSON.parse(byId("event-json").textContent).every(event => event.component !== "Visits"));
+  const visibleEvents = () => JSON.parse(byId("event-json").textContent);
+  assert.equal(includeLoads.getAttribute("aria-pressed"), "false");
+  assert.ok(visibleEvents().some(event => event.component === "Visits" && event.details.httpStatus === 503));
+  assert.ok(!visibleEvents().some(event => event.component === "Visits" && event.message === "Page loaded" && event.details.httpStatus === 200));
+  includeLoads.click();
+  assert.equal(includeLoads.getAttribute("aria-pressed"), "true");
+  assert.ok(visibleEvents().some(event => event.component === "Visits" && event.details.httpStatus === 200));
   byId("clear-filters").click();
-  assert.equal(byId("hide-page-loads").getAttribute("aria-pressed"), "false");
-  assert.ok(JSON.parse(byId("event-json").textContent).some(event => event.component === "Visits"));
+  assert.equal(includeLoads.getAttribute("aria-pressed"), "false");
   assert.match(byId("attention-items").textContent, /File integrity changes detected/);
   assert.match(byId("attention-next").textContent, /review the file integrity event/);
   assert.equal(byId("attention-next").hidden, false);
@@ -723,6 +737,34 @@ assert.equal(choice.disabled, true);
 assert.equal(byId("report-export").disabled, true);
 assert.match(byId("report-scope").textContent, /No reports match/);
 
+// Sites with no retained trigger stay visible, without synthetic timeline events.
+const { renderReports } = await import(new URL("reports.js", root));
+const recordedTrigger = { site: "osher.cc", component: "GitHub Actions", time, level: "info", details: { trigger: "GitHub Actions" } };
+const reportTables = new Map();
+const reportFixture = {
+  events: [recordedTrigger], start: Date.parse(time) - 3600000, end: Date.parse(time), updated: time, source: "",
+  siteDomains: ["osher.cc", "deploy.osher.cc", "mazonhaosher.co.il"],
+  table: (id, headers, rows) => reportTables.set(id, rows), action: () => "Investigate",
+};
+category.value = "";
+search.value = "";
+search.dispatchEvent(new window.Event("input"));
+selectReport("publish-triggers");
+renderReports(reportFixture);
+assert.deepEqual(reportTables.get("report-summary"), [
+  ["osher.cc", "GitHub Actions", "1"],
+  ["deploy.osher.cc", "No trigger event retained", "0"],
+  ["mazonhaosher.co.il", "No trigger event retained", "0"],
+]);
+assert.equal(reportTables.get("report-events").length, 1);
+renderReports({ ...reportFixture, source: "mazonhaosher.co.il", events: [], siteDomains: ["mazonhaosher.co.il"] });
+assert.deepEqual(reportTables.get("report-summary"), [["mazonhaosher.co.il", "No trigger event retained", "0"]]);
+renderReports({ ...reportFixture, events: [...reportFixture.events, { ...recordedTrigger, site: "mazonhaosher.co.il" }] });
+assert.deepEqual(reportTables.get("report-summary").find(row => row[0] === "mazonhaosher.co.il"), ["mazonhaosher.co.il", "GitHub Actions", "1"]);
+assert.equal(byId("live").closest(".metrics-availability").dataset.state, "online");
+assert.equal(byId("building").parentElement.parentElement, byId("fallback").parentElement.parentElement);
+
+
 console.log(`Deployment console ${live ? "production" : "demo"} checks passed.`);
 
 // Local event summaries use bounded time windows and controlled phrases only.
@@ -832,3 +874,28 @@ assert.match(verified.limits, /missing record does not prove a failed check/);
 assert.match(releaseVerificationSuggestion(currentSites, retainedDeploys, verificationTime(-6), verificationNow).evidence, /more than 5 minutes old/);
 assert.match(releaseVerificationSuggestion(currentSites, retainedDeploys, null, verificationNow).evidence, /No release event snapshot timestamp/);
 if (!(live || pilotPreview)) assert.equal(byId("improvement-proposal").querySelector('[data-proposal="evidence"]').textContent, "");
+
+if (live) {
+  const {renderStatus} = await import(new URL("console.js", root));
+  const updated = new Date(Date.now() + 12000).toISOString();
+  const visit = (id, httpStatus, originResponseMs, level = "info") => ({
+    site:"osher.cc", time:updated, component:"Visits", level, message:"Page loaded",
+    details:{page:id, httpStatus, originResponseMs},
+  });
+  document.querySelector('[data-live-view="overview"]').click();
+  renderStatus({...snapshot, sampled:updated, events:{updated, entries:[
+    visit("ordinary", 200, 19), visit("slow", 200, 420), visit("not found", 404, 12),
+    visit("unavailable", 503, 10), visit("logged warning", 200, 40, "warning"),
+  ]}});
+  byId("json-panel").open = true;
+  byId("json-panel").dispatchEvent(new window.Event("toggle"));
+  const pages = () => JSON.parse(byId("event-json").textContent).map(item => item.details.page);
+  assert.deepEqual(pages(), ["slow", "not found", "unavailable", "logged warning"]);
+  assert.equal(byId("traffic-rows").rows[0].cells[1].textContent, "5", "traffic includes the hidden routine record");
+  document.querySelector('[data-live-view="visits"]').click();
+  assert.ok(pages().includes("ordinary"), "explicit Visits shows all retained visits");
+  document.querySelector('[data-live-view="overview"]').click();
+  assert.ok(!pages().includes("ordinary"), "Overview reapplies default filter");
+  byId("include-routine-page-loads").click();
+  assert.equal(pages().length, 5);
+}

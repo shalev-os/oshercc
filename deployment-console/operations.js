@@ -152,11 +152,12 @@ function render() {
     events, published, incidents, start, end, snapshot, status, source: source.value,
     table, action: event => button("Investigate", () => investigate(event), eventKey(event) + ":investigate"),
   });
+  const sites = status.sites.filter(site => !source.value || source.value === site.domain);
   renderReports({
     events, start, end, updated: snapshot.updated, source: source.value, table,
+    siteDomains: sites.map(site => site.domain),
     action: event => button("Investigate", () => investigate(event), eventKey(event) + ":investigate"),
   });
-  const sites = status.sites.filter(site => !source.value || source.value === site.domain);
   const verification = sites.map(site => {
     const evidence = published.find(event => event.site === site.domain && event.details?.commit === site.release);
     return [
