@@ -63,3 +63,71 @@ export function resilientConnection({ connect, visible, online, now = Date.now, 
     get socket() { return current() ? socket : undefined; },
   };
 }
+
+// Hardware-independent US terminal keyboard. Function/navigation bytes follow xterm.
+const key = (label, bytes, weight = 1) => ({label, bytes, weight});
+const pairRow = (plain, shifted) => [...plain].map((value, i) => ({label:value, shifted:shifted[i], weight:1}));
+const modifier = (label, mod, weight=1.3) => ({label, mod, weight});
+const keyboardRows = [
+  [key("Esc","\x1b"), ..."PQRS".split("").map((s,i)=>key("F"+(i+1),"\x1bO"+s)),
+    ...[15,17,18,19,20,21,23,24].map((n,i)=>key("F"+(i+5),"\x1b["+n+"~"))],
+  [...pairRow('`1234567890-=','~!@#$%^&*()_+'), key("⌫","\x7f",1.6)],
+  [key("Tab","\t",1.4), ...pairRow("qwertyuiop[]\\","QWERTYUIOP{}|")],
+  [modifier("Caps","caps"), ...pairRow("asdfghjkl;'","ASDFGHJKL:\""), key("Enter","\r",1.7)],
+  [modifier("⇧ Shift","shift",1.6), ...pairRow("zxcvbnm,./","ZXCVBNM<>?"), key("↑","\x1b[A")],
+  [modifier("Ctrl","ctrl"), modifier("Alt","alt"), key("Space"," ",3.7),
+    key("←","\x1b[D"), key("↓","\x1b[B"), key("→","\x1b[C"), key("Ctrl+C","\x03",1.45)],
+  [key("Ins","\x1b[2~"), key("Del","\x1b[3~"), key("Home","\x1b[H"), key("End","\x1b[F"),
+    key("PgUp","\x1b[5~"), key("PgDn","\x1b[6~")],
+];
+export function terminalKeyBytes(item, mods) {
+  if (item.bytes !== undefined) {
+    const param = 1 + Number(mods.shift) + 2*Number(mods.alt) + 4*Number(mods.ctrl);
+    if (param !== 1 && /^\x1b\[[A-DHF]$/.test(item.bytes)) return "\x1b[1;" + param + item.bytes.at(-1);
+    if (param !== 1 && /^\x1b\[\d+~$/.test(item.bytes)) return item.bytes.slice(0,-1) + ";" + param + "~";
+    if (param !== 1 && /^\x1bO[P-S]$/.test(item.bytes)) return "\x1b[1;" + param + item.bytes.at(-1);
+    if (item.bytes === "\t" && mods.shift) return "\x1b[Z";
+    if (item.bytes === " " && mods.ctrl) return (mods.alt ? "\x1b" : "") + "\x00";
+    return (mods.alt ? "\x1b" : "") + item.bytes;
+  }
+  const alpha = /^[a-z]$/.test(item.label);
+  const ch = (alpha ? mods.shift !== mods.caps : mods.shift) ? item.shifted : item.label;
+  const upper = ch.toUpperCase().charCodeAt(0);
+  const control = mods.ctrl && upper >= 64 && upper <= 95;
+  return (mods.alt ? "\x1b" : "") + (control ? String.fromCharCode(upper & 31) : ch);
+}
+export function mountKeyboard(root, send) {
+  const mods = {shift:false,ctrl:false,alt:false,caps:false};
+  const tracked = [];
+  function paint() {
+    for (const [item,button] of tracked) {
+      if (item.mod) button.setAttribute("aria-pressed",String(mods[item.mod]));
+      else if (item.shifted) button.textContent = (/^[a-z]$/.test(item.label) ? mods.shift !== mods.caps : mods.shift) ? item.shifted : item.label;
+    }
+  }
+  keyboardRows.forEach((items,index) => {
+    const row = document.createElement("div");
+    row.className = "key-row" + (index === 0 ? " utilities" : "");
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button"; button.disabled = true; button.textContent = item.label;
+      button.style.setProperty("--weight",item.weight);
+      if (item.mod) button.dataset.mod = item.mod;
+      else if (item.bytes !== undefined) button.dataset.special = "";
+      if (item.label === "⌫") button.setAttribute("aria-label","Backspace");
+      else if (item.label === "↑") button.setAttribute("aria-label","Up");
+      else if (item.label === "↓") button.setAttribute("aria-label","Down");
+      else if (item.label === "←") button.setAttribute("aria-label","Left");
+      else if (item.label === "→") button.setAttribute("aria-label","Right");
+      button.addEventListener("click",() => {
+        if (item.mod) mods[item.mod] = !mods[item.mod];
+        else { send(terminalKeyBytes(item,mods)); mods.shift=mods.ctrl=mods.alt=false; }
+        paint();
+      });
+      tracked.push([item,button]); row.append(button);
+    }
+    root.append(row);
+  });
+  paint();
+  return {setReady(ready){for (const [,button] of tracked) button.disabled = !ready;}};
+}

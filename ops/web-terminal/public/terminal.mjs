@@ -1,14 +1,15 @@
 import { resilientConnection } from "./connection.mjs";
+import { mountKeyboard } from "./connection.mjs";
 import { Terminal } from "/vendor/xterm.mjs";
 import { FitAddon } from "/vendor/addon-fit.mjs";
 import { SearchAddon } from "/vendor/addon-search.mjs";
 const id = name => document.getElementById(name);
-const fontKey = "osher-terminal-font-size";
+const fontKey = "osher-terminal-font-size-v2";
 const savedSize = (() => {
   try { const n = Number(localStorage.getItem(fontKey)); return n >= 10 && n <= 25 ? n : null; }
   catch { return null; }
 })();
-const terminal = new Terminal({ cursorBlink: true, fontSize: savedSize ?? (matchMedia("(max-width: 480px)").matches ? 12 : 14), scrollback: 1500, macOptionIsMeta: true, theme: { background: "#101426", foreground: "#eef0ff", cursor: "#9bf2d0", selectionBackground: "#413d78" } });
+const terminal = new Terminal({ cursorBlink: true, fontSize: savedSize ?? (matchMedia("(max-width: 480px)").matches ? 11 : 13), fontFamily: '"SF Mono", Menlo, Consolas, "Liberation Mono", monospace', lineHeight: 1.13, scrollback: 1500, macOptionIsMeta: true, theme: { background: "#ffffff", foreground: "#151820", cursor: "#2449e8", selectionBackground: "#d7e2ff", black: "#151820", red: "#9b293b", green: "#186548", yellow: "#80520c", blue: "#2449e8", magenta: "#764476", cyan: "#126379", white: "#4e5663", brightBlack: "#5d6471", brightRed: "#a72a3b", brightGreen: "#137752", brightYellow: "#82530b", brightBlue: "#1b48aa", brightMagenta: "#804c87", brightCyan: "#0e6b80", brightWhite: "#151820" } });
 const fit = new FitAddon(), search = new SearchAddon();
 terminal.loadAddon(fit); terminal.loadAddon(search); terminal.open(id("screen")); fit.fit();
 const enc = new TextEncoder();
@@ -18,11 +19,11 @@ const send = (type, data) => {
   socket.send(enc.encode(type + data));
 };
 const resize = () => { fit.fit(); send("1", JSON.stringify({columns:terminal.cols, rows:terminal.rows})); };
-const keyValues = { esc:"\x1b", tab:"\x09", up:"\x1b[A", down:"\x1b[B", left:"\x1b[D", right:"\x1b[C", interrupt:"\x03" };
+const keyboard = mountKeyboard(id("keys"), data => send("0", data));
 let clearOnFrame = true;
 const connection = resilientConnection({
   visible: () => !document.hidden, online: () => navigator.onLine,
-  status(text, ready) { id("state").textContent = text; id("state").dataset.ready = String(ready); for(const button of document.querySelectorAll("[data-key]")) button.disabled = !ready; },
+  status(text, ready) { id("state").textContent = text; id("state").dataset.ready = String(ready); keyboard.setReady(ready); },
   restored(socket) {
     clearOnFrame = true;
     fit.fit();
@@ -48,11 +49,6 @@ const connection = resilientConnection({
 });
 terminal.onData(data => send("0", data));
 new ResizeObserver(resize).observe(id("screen"));
-for (const button of document.querySelectorAll("[data-key]")) button.addEventListener("click", () => send("0", keyValues[button.dataset.key]));
-id("toggle-keys").addEventListener("click", () => {
-  id("buttons").hidden = !id("buttons").hidden;
-  id("toggle-keys").setAttribute("aria-expanded", String(!id("buttons").hidden));
-});
 function changeFont(amount) {
   terminal.options.fontSize = Math.min(25, Math.max(10, terminal.options.fontSize + amount));
   try { localStorage.setItem(fontKey, String(terminal.options.fontSize)); } catch { /* Size still works. */ }
