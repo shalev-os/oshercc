@@ -9,7 +9,7 @@ const countedSites = ["osher.cc","deploy.osher.cc","mazonhaosher.co.il"].map(dom
 const at = Date.parse("2026-12-18T18:36:00.000Z");
 const checkedTerminal = {source:"authenticated-terminal-roundtrip",state:"online",observed_at:at};
 assert.equal(terminalAvailability(checkedTerminal,at),"online");
-const liveServices = { source: "terminal-host-services", active: true, observed_at: at };
+const liveServices = { source: "terminal-origin-listener", active: true, observed_at: at };
 assert.equal(terminalLiveStatus(true, "unverified", liveServices, at), true);
 assert.equal(terminalLiveStatus(true, "unverified", liveServices, at + 90_001), false);
 assert.equal(terminalLiveStatus(true, "unverified", {...liveServices, active:false}, at), false);
@@ -21,6 +21,8 @@ assert.equal(terminalAvailability({...checkedTerminal,source:"verified-origin"},
 assert.equal(terminalAvailability({...checkedTerminal,observed_at:at+1},at),"unverified");
 assert.equal(terminalAvailability(checkedTerminal,at+120001),"unverified");
 assert.equal(privateOnlineSummary(countedSites,"online").count,"4/4");
+assert.equal(privateOnlineSummary(countedSites,"origin-online").count,"4/4");
+assert.equal(privateOnlineSummary([], "origin-online").terminal,"Terminal origin online");
 assert.equal(privateOnlineSummary(countedSites,"unverified").count,"3/4");
 assert.equal(privateOnlineSummary(countedSites,"offline").terminal,"Terminal offline");
 assert.equal(privateOnlineSummary([...countedSites,countedSites[0]],"online").count,"3/4");
@@ -144,7 +146,7 @@ globalThis.fetch = async (url, options) => {
       [terminalRepo]: { runs: [terminalRun(time)], fetched: Date.now() },
     }, interfaces: { "osher-terminal": {
       fallback:{...installedProof.fallback,checked_at:Date.now()},
-      host_health:{source:"terminal-host-services",active:true,observed_at:Date.now()},
+      host_health:{source:"terminal-origin-listener",active:true,observed_at:Date.now()},
       timer:{active:true,observed_at:Date.now(),next_at:Date.now()+60_000},
     } } }) };
   }
@@ -388,7 +390,7 @@ if (live) {
   assert.equal(byId("traffic-table").hidden, true);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
-  assert.equal(byId("live").textContent, "1/4");
+  assert.equal(byId("live").textContent, "2/4");
   events()[0].querySelector(".event-inspect").click();
   await new Promise(setImmediate);
   const explanation = events()[0].querySelector(".event-explanation");

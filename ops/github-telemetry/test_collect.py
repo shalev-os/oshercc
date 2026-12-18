@@ -1,20 +1,33 @@
 import json
 import stat
 from types import SimpleNamespace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
-from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, read_terminal_fallback, read_terminal_timer, read_terminal_service_health, runs_for
+from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, read_terminal_fallback, read_terminal_timer, read_terminal_service_health, terminal_gateway_listening, runs_for
 
 from register_terminal_availability import verified_availability
 
 class CollectorTest(unittest.TestCase):
     def test_terminal_host_health_requires_both_exact_service_states(self):
         def observe(raw, code=0):
-            return read_terminal_service_health(1000,run=lambda *args, **kwargs: SimpleNamespace(returncode=code,stdout=raw))
-        self.assertEqual(observe("active\nactive\n"),{"active":True,"observed_at":1000000,"source":"terminal-host-services"})
+            return read_terminal_service_health(1000,run=lambda *args, **kwargs: SimpleNamespace(returncode=code,stdout=raw),listener=lambda:True)
+        self.assertEqual(observe("active\nactive\n"),{"active":True,"observed_at":1000000,"source":"terminal-origin-listener"})
         self.assertIsNone(observe("active\ninactive\n",3))
         self.assertIsNone(observe("active\n"))
         self.assertIsNone(observe("active\nactivating\n"))
+
+    def test_only_active_listening_gateway_route_is_counted(self):
+        with TemporaryDirectory() as dirname:
+            path = Path(dirname) / "unix"
+            valid = "0000: 00000002 00000000 00010000 0001 01 55 /run/osher-web-terminal/gateway.sock"
+            path.write_text(valid)
+            self.assertTrue(terminal_gateway_listening(path))
+            for bad in (valid.replace("00010000","00000000"), valid + ".bak", valid.replace("0001 01","0001 03")):
+                path.write_text(bad)
+                self.assertFalse(terminal_gateway_listening(path))
+        self.assertIsNone(read_terminal_service_health(1000,run=lambda *a, **kw: SimpleNamespace(returncode=0,stdout="active\nactive\n"),listener=lambda:False))
 
     def test_terminal_timer_requires_enabled_active_and_future_run(self):
         base = "LoadState=loaded\nActiveState=active\nUnitFileState=enabled\n"
