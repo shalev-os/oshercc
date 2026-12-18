@@ -1,4 +1,4 @@
-import { privateOnlineSummary } from "./terminal-release-status.js";
+import { privateFallbackSummary, privateOnlineSummary } from "./terminal-release-status.js";
 import { deploymentWorkflow, mountGitHubBuildStatus } from "./github-build-status.js";
 import { monitoringCoverage, renderMonitoringCoverage } from "./monitoring-coverage.js";
 import { deploymentEvidenceForSite, reconcileDeploymentObservations } from "./deploy-run-evidence.js";
@@ -42,6 +42,13 @@ function updatePrivateOnlineHeadline(terminal = terminalHealth) {
   byId("live").textContent = online.count;
   byId("metrics-availability").dataset.state = online.state;
   byId("terminal-availability-headline").textContent = online.terminal;
+}
+
+let terminalTimerNext = null;
+function updatePrivateFallbackHeadline(next = terminalTimerNext) {
+  terminalTimerNext = next;
+  const sites = byId("connection").dataset.stale === "false" ? improvementSites : [];
+  byId("fallback").textContent = privateFallbackSummary(sites,next);
 }
 
 let commandSnapshot = null;
@@ -1001,7 +1008,8 @@ export function renderStatus(data) {
   }
   byId("building").textContent = sites.filter((site) => site.deploying).length;
   const independentSites = sites.filter(site => !site.sharedTimer && !site.manualDeploy);
-  byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
+  if (liveMode) updatePrivateFallbackHeadline();
+  else byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
   byId("sites").replaceChildren(...sites.map(renderSite));
   byId("sample").textContent = "Updated " + timestamp(data.sampled);
   const audit = byId("audit-status");
@@ -1383,6 +1391,7 @@ export function startLive() {
       terminalCard: byId("private-terminal-release"),
       terminalVerification: byId("terminal-release-verification"),
       onTerminalAvailability: updatePrivateOnlineHeadline,
+      onTerminalTimer: updatePrivateFallbackHeadline,
     });
   updateDeploymentProgress();
   primeEventAiAvailability();
