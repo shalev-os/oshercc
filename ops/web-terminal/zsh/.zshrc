@@ -40,10 +40,3 @@ if [[ -x "$_osher_starship_bin" && -r "$ZDOTDIR/starship.toml" ]]; then
 else
   add-zsh-hook precmd _osher_prompt
 fi
-# One text wordmark, mirroring the portfolio header.
-if [[ -z ${_osher_wordmark_v2-} ]]; then
-  typeset -g _osher_wordmark_v2=1
-  print -r -- ""
-  print -r -- $'  \033[1;38;2;21;24;32mSO\033[38;2;36;73;232m.\033[0m  \033[38;2;78;86;99m│  OSHER.CC\033[0m'
-  print -r -- ""
-fi
