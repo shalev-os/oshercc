@@ -502,3 +502,22 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .coverage-card h4{font-size:.92rem;line-height:1.4}
 .coverage-card p,.coverage-note{margin:.45rem 0 0;color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
 .coverage-card button{min-height:44px;margin-top:.35rem;padding:.25rem .65rem}
+
+
+/* Keep operational detail available without crowding the overview. */
+.deployment-status-row{border-bottom:1px solid var(--line)}
+.deployment-status-row>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.65rem;align-items:center;cursor:pointer;min-height:44px;padding:.55rem .25rem;list-style:none}
+.deployment-status-row>summary::-webkit-details-marker{display:none}
+.deployment-status-row>summary>strong{overflow-wrap:anywhere}
+.deployment-status-label{font-size:.84rem;text-align:right;line-height:1.25}
+.deployment-status-label::after{content:"›";display:inline-block;margin-inline-start:.45rem}
+.deployment-status-row[open] .deployment-status-label::after{transform:rotate(90deg)}
+.deployment-status-label[data-tone="healthy"]{color:var(--success,#20644a)}
+.deployment-status-label[data-tone="problem"]{font-weight:700}
+.deployment-status-label[data-tone="active"]{color:var(--accent);font-weight:700}
+.deployment-status-detail{font-size:.87rem;padding:.1rem .25rem .65rem}
+.deployment-status-detail p{margin:.15rem 0 .4rem;overflow-wrap:anywhere}
+.deployment-status-detail a+a{margin-inline-start:.75rem}
+#server-deploy-details{margin-top:.65rem}
+#server-deploy-details>summary{cursor:pointer;min-height:44px;display:list-item;padding-top:.55rem}
+#github-build-heading.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

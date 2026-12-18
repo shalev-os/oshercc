@@ -165,7 +165,8 @@ mobileMedia.matches = false;
 assert.equal(byId("deploy-run-overview").hidden, !live);
 assert.equal(byId("deploy-run-overview").parentElement.id, "overview");
 assert(byId("deploy-run-overview").previousElementSibling.classList.contains("metrics"));
-assert.equal(byId("deploy-run-empty").hidden, false);
+assert.equal(byId("deploy-run-empty").hidden, true);
+assert.equal(byId("server-deploy-details").open, false);
 
 assert.equal(byId("demo-controls").hidden, live);
 const command = byId("command-center");

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { deploymentWorkflow, githubRunStatus, mountGitHubBuildStatus, selectGitHubRuns } from "../../deployment-console/github-build-status.js";
+import { compactDeploymentStatus, deploymentWorkflow, githubRunStatus, mountGitHubBuildStatus, selectGitHubRuns } from "../../deployment-console/github-build-status.js";
 
 const repo = "shalev-os/oshercc";
 const now = Date.parse("2026-12-17T21:45:45Z");
@@ -77,10 +77,10 @@ it("keeps the portfolio and dashboard publication status separate", async () => 
       { domain: "deploy.osher.cc", release: "b".repeat(40) },
     ], { get, now: () => now });
     await vi.advanceTimersByTimeAsync(0);
-    const rows = [...section.querySelectorAll("p")].map(row => row.textContent);
+    const rows = [...section.querySelectorAll("details")].map(row => row.textContent);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatch(/^osher.cc: GitHub build succeeded · Serving on server/);
-    expect(rows[1]).toMatch(/^deploy.osher.cc: GitHub build succeeded · Delivery did not succeed/);
+    expect(rows[0]).toMatch(/^osher.cc.*GitHub build succeeded · Serving on server/);
+    expect(rows[1]).toMatch(/^deploy.osher.cc.*GitHub build succeeded · Delivery did not succeed/);
     expect(get).toHaveBeenCalledTimes(1);
   } finally {
     vi.clearAllTimers();
@@ -93,4 +93,16 @@ it("links only known sites to their exact manual build workflow", () => {
   expect(deploymentWorkflow("deploy.osher.cc")?.href).toBe("https://github.com/shalev-os/oshercc/actions/workflows/deploy-dashboard.yml");
   expect(deploymentWorkflow("mazonhaosher.co.il")?.label).toBe("Build in GitHub");
   expect(deploymentWorkflow("other.example")).toBeNull();
+});
+
+it("keeps the live status truthful during a GitHub refresh and shows only a short warning", () => {
+  const site = { domain: "osher.cc", online: true, release: head_sha };
+  const value = { headline: "No main-branch build found" };
+  expect(compactDeploymentStatus(site, null, value, now).text).toBe("Live");
+  expect(compactDeploymentStatus({ ...site, failed: true }, null, value, now).text).toBe("Live · last deploy failed");
+  expect(compactDeploymentStatus({ ...site, online: false }, null, value, now).text).toBe("Offline");
+  const running = snapshot({ build: { ...build, status: "in_progress" }, delivery: null });
+  expect(compactDeploymentStatus(site, running, value, now).text).toBe("Building");
+  expect(compactDeploymentStatus(site, snapshot({ delivery: { ...delivery, status: "in_progress" } }), value, now).text).toBe("Live");
+  expect(compactDeploymentStatus(site, { ...running, fetched: now - 310000 }, value, now).text).toBe("Live");
 });

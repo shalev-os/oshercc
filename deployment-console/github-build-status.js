@@ -93,17 +93,42 @@ export function githubRunStatus(record, sites = [], now = Date.now()) {
   return { headline, detail, id: build.id, deliveryId: delivery?.id };
 }
 
+export function compactDeploymentStatus(site, record, value, now = Date.now()) {
+  const live = site?.online === true && validSha(site.release);
+  if (site?.online === false) return { text: "Offline", tone: "problem" };
+  if (site?.failed) return { text: live ? "Live · last deploy failed" : "Deploy failed", tone: "problem" };
+  if (site?.deploying || site?.building) return { text: "Deploying", tone: "active" };
+  const fresh = record && !record.error && now - record.fetched <= freshnessLimit;
+  if (fresh && active(record.build)) {
+    return { text: record.build.status === "in_progress" ? "Building" : "Build queued", tone: "active" };
+  }
+  if (fresh && active(record.delivery) && !(live && site.release === record.build?.head_sha)) return { text: "Deploying", tone: "active" };
+  if (live) return { text: "Live", tone: "healthy" };
+  if (value.id) return { text: "Checking live status", tone: "muted" };
+  return { text: "Status unavailable", tone: "muted" };
+}
+
 export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now } = {}) {
   const records = new Map();
   let pollAt = 0;
   let busy = false;
   const elements = Object.entries(repos).flatMap(([repo, config]) => config.sites.map(domain => {
-    const row = document.createElement("p"), label = document.createElement("strong");
-    const state = document.createElement("span"), detail = document.createElement("small");
+    const row = document.createElement("details"), summary = document.createElement("summary");
+    const label = document.createElement("strong"), state = document.createElement("span");
+    const info = document.createElement("div"), detail = document.createElement("p");
     const actions = document.createElement("a"), delivery = document.createElement("a");
-    label.textContent = domain + ": ";
+    row.className = "deployment-status-row";
+    state.className = "deployment-status-label";
+    info.className = "deployment-status-detail";
+    label.textContent = domain;
     delivery.textContent = "Delivery run";
-    row.append(label, state, document.createTextNode(" "), actions, document.createTextNode(" "), delivery, document.createElement("br"), detail);
+    for (const link of [actions, delivery]) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    summary.append(label, state);
+    info.append(detail, actions, delivery);
+    row.append(summary, info);
     container.append(row);
     return { repo, domain, state, detail, actions, delivery };
   }));
@@ -117,10 +142,19 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
       const pair = record && selectGitHubRuns(repo, record.runs, domain);
       const job = record?.jobs?.find(item => item.run_id === pair?.build?.id)
         ?? (record?.job?.run_id === pair?.build?.id ? record?.job : null);
-      const value = githubRunStatus(record && { ...record, ...pair, job }, trustedSites, now());
-      if (state.textContent !== value.headline) state.textContent = value.headline;
-      if (detail.textContent !== value.detail) detail.textContent = value.detail;
-      actions.textContent = value.id ? "Build run" : "GitHub Actions";
+      const verified = record && { ...record, ...pair, job };
+      const value = githubRunStatus(verified, trustedSites, now());
+      const site = trustedSites[0];
+      const compact = compactDeploymentStatus(site, verified, value, now());
+      if (state.textContent !== compact.text) state.textContent = compact.text;
+      state.dataset.tone = compact.tone;
+      const release = site?.online && validSha(site.release) ? "Live release " + site.release.slice(0, 7) + "." : "";
+      const current = !pair?.build || (Number.isFinite(Date.parse(site?.published)) && Date.parse(site.published) > Date.parse(pair.build.run_started_at) && site.release !== pair.build.head_sha);
+      const ci = release && current ? "GitHub details for this release are not in the latest snapshot yet."
+        : [value.headline, value.detail].filter(Boolean).join(". ");
+      const next = [release, ci].filter(Boolean).join(" ");
+      if (detail.textContent !== next) detail.textContent = next;
+      actions.textContent = value.id ? (release && current ? "Previous build" : "Build run") : "GitHub Actions";
       actions.href = "https://github.com/" + repo + "/actions" + (value.id ? "/runs/" + value.id : "");
       delivery.hidden = !value.deliveryId;
       if (value.deliveryId) delivery.href = "https://github.com/" + repo + "/actions/runs/" + value.deliveryId;
