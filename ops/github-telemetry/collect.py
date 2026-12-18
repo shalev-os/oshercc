@@ -76,8 +76,8 @@ def request(path):
 TERMINAL_PUBLICATION_DIR = Path("/var/lib/osher-terminal-release")
 TERMINAL_ASSETS = {"index.html", "terminal.css", "terminal.mjs", "connection.mjs"}
 
-def read_terminal_publication(now, registry=TERMINAL_PUBLICATION_DIR):
-    """Consume a root-owned exact served-release observation, never the previous cache."""
+def read_terminal_record(registry, name):
+    """Read only a bounded root-owned record from the pinned registry."""
     dir_fd = None
     file_fd = None
     try:
@@ -85,7 +85,7 @@ def read_terminal_publication(now, registry=TERMINAL_PUBLICATION_DIR):
         st = os.fstat(dir_fd)
         if st.st_uid != 0 or st.st_mode & 0o022:
             return None
-        file_fd = os.open("evidence.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dir_fd)
+        file_fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dir_fd)
         st = os.fstat(file_fd)
         if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_nlink != 1 or st.st_mode & 0o022 or not 0 < st.st_size <= 4096:
             return None
@@ -93,18 +93,7 @@ def read_terminal_publication(now, registry=TERMINAL_PUBLICATION_DIR):
         if len(raw) > 4096:
             return None
         data = json.loads(raw)
-        if not isinstance(data, dict) or set(data) != {"schema", "source", "release", "observed_at", "assets"}:
-            return None
-        t = data["observed_at"]
-        release = data["release"]
-        assets = data["assets"]
-        if (type(data["schema"]) is not int or data["schema"] != 1 or data["source"] != "verified-origin"
-            or type(t) is not int or not now * 1000 - 300_000 <= t <= now * 1000
-            or not isinstance(release, str) or not re.fullmatch(r"[a-f0-9]{40}", release)
-            or not isinstance(assets, dict) or set(assets) != TERMINAL_ASSETS
-            or any(not isinstance(h, str) or not re.fullmatch(r"[a-f0-9]{64}", h) for h in assets.values())):
-            return None
-        return {"source": "verified-origin", "verified": True, "release": release, "observed_at": t}
+        return data
     except (OSError, ValueError, TypeError, AttributeError):
         return None
     finally:
@@ -113,7 +102,34 @@ def read_terminal_publication(now, registry=TERMINAL_PUBLICATION_DIR):
         if dir_fd is not None:
             os.close(dir_fd)
 
-def collect(old, now, get=request, publication=read_terminal_publication):
+def read_terminal_publication(now, registry=TERMINAL_PUBLICATION_DIR):
+    data = read_terminal_record(registry,"evidence.json")
+    if not isinstance(data, dict) or set(data) != {"schema", "source", "release", "observed_at", "assets"}:
+        return None
+    t = data["observed_at"]
+    release = data["release"]
+    assets = data["assets"]
+    if (type(data["schema"]) is not int or data["schema"] != 1 or data["source"] != "verified-origin"
+        or type(t) is not int or not now * 1000 - 300_000 <= t <= now * 1000
+        or not isinstance(release, str) or not re.fullmatch(r"[a-f0-9]{40}", release)
+        or not isinstance(assets, dict) or set(assets) != TERMINAL_ASSETS
+        or any(not isinstance(h, str) or not re.fullmatch(r"[a-f0-9]{64}", h) for h in assets.values())):
+        return None
+    return {"source": "verified-origin", "verified": True, "release": release, "observed_at": t}
+
+
+def read_terminal_availability(now, registry=TERMINAL_PUBLICATION_DIR):
+    data = read_terminal_record(registry,"availability.json")
+    if not isinstance(data, dict) or set(data) != {"schema","source","state","observed_at"}:
+        return None
+    t = data["observed_at"]
+    if (type(data["schema"]) is not int or data["schema"] != 1
+        or data["source"] != "authenticated-terminal-roundtrip" or data["state"] not in ("online","offline")
+        or type(t) is not int or not now*1000-120_000 <= t <= now*1000):
+        return None
+    return {"source":"authenticated-terminal-roundtrip","state":data["state"],"observed_at":t}
+
+def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability):
     entries = {k:v for k,v in old.get("repos", {}).items() if k in REPOS and isinstance(v, dict)}
     block = int(old.get("blocked_until", 0))
     for repo in REPOS:
@@ -150,7 +166,10 @@ def collect(old, now, get=request, publication=read_terminal_publication):
             entries[repo] = {"runs":runs,"job":jobs[0] if jobs else None,"jobs":jobs,"fetched":now*1000,"checked_at":now}
         except (OSError, ValueError, TypeError, AttributeError):
             entries[repo] = {**entry,"checked_at":now}
-    proof = publication(now)
+    proof = publication(now) or {}
+    health = availability(now)
+    if health:
+        proof = {**proof,"availability":health}
     return {"schema":1,"repos":entries,"blocked_until":block,
             "interfaces":{"osher-terminal":proof} if proof else {}}
 

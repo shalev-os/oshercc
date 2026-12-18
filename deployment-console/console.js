@@ -1,3 +1,4 @@
+import { privateOnlineSummary } from "./terminal-release-status.js";
 import { deploymentWorkflow, mountGitHubBuildStatus } from "./github-build-status.js";
 import { monitoringCoverage, renderMonitoringCoverage } from "./monitoring-coverage.js";
 import { deploymentEvidenceForSite, reconcileDeploymentObservations } from "./deploy-run-evidence.js";
@@ -34,6 +35,15 @@ let visibleCount = pageSize();
 let eventEntries = [];
 let eventsUpdated = null;
 let improvementSites = [];
+let terminalHealth = "unverified";
+function updatePrivateOnlineHeadline(terminal = terminalHealth) {
+  terminalHealth = terminal;
+  const online = privateOnlineSummary(byId("connection").dataset.stale === "false" ? improvementSites : [], terminalHealth);
+  byId("live").textContent = online.count;
+  byId("metrics-availability").dataset.state = online.state;
+  byId("terminal-availability-headline").textContent = online.terminal;
+}
+
 let commandSnapshot = null;
 let paintGitHubBuilds;
 function updateCommandCenter() {
@@ -982,10 +992,13 @@ export function renderStatus(data) {
     trackDeployObservations(sites, data.sampled);
     commandSnapshot = { sites, security, host: data.host, sampled: data.sampled };
   }
-  const onlineCount = sites.filter(site => site.online).length;
-  byId("live").textContent = sites.length ? onlineCount + "/" + sites.length : "–";
-  byId("metrics-availability").dataset.state = !sites.length ? "unknown"
-    : onlineCount === sites.length ? "online" : "attention";
+  if (liveMode) updatePrivateOnlineHeadline();
+  else {
+    const onlineCount = sites.filter(site => site.online).length;
+    byId("live").textContent = sites.length ? onlineCount + "/" + sites.length : "–";
+    byId("metrics-availability").dataset.state = !sites.length ? "unknown"
+      : onlineCount === sites.length ? "online" : "attention";
+  }
   byId("building").textContent = sites.filter((site) => site.deploying).length;
   const independentSites = sites.filter(site => !site.sharedTimer && !site.manualDeploy);
   byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
@@ -1355,6 +1368,8 @@ export function startLive() {
     if (target?.tagName === "DETAILS") target.open = true;
   });
   liveMode = true;
+  byId("metrics-availability-label").textContent = "Services verified online";
+  byId("terminal-availability-headline").hidden = false;
   const gitSection = document.createElement("section");
   gitSection.setAttribute("aria-labelledby", "github-build-heading");
   const gitHeading = document.createElement("h3");
@@ -1367,6 +1382,7 @@ export function startLive() {
     () => byId("connection").dataset.stale === "false" ? improvementSites : [], {
       terminalCard: byId("private-terminal-release"),
       terminalVerification: byId("terminal-release-verification"),
+      onTerminalAvailability: updatePrivateOnlineHeadline,
     });
   updateDeploymentProgress();
   primeEventAiAvailability();

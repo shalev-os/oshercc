@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { terminalDeploymentStatus } from "../deployment-console/terminal-release-status.js";
+import { terminalDeploymentStatus, terminalAvailability, privateOnlineSummary } from "../deployment-console/terminal-release-status.js";
 
 const terminalRepo = "shalev-os/osher-terminal";
 const terminalSHA = "b".repeat(40);
+const countedSites = ["osher.cc","deploy.osher.cc","mazonhaosher.co.il"].map(domain=>({domain, online:true}));
+const at = Date.parse("2026-12-18T18:36:00.000Z");
+const checkedTerminal = {source:"authenticated-terminal-roundtrip",state:"online",observed_at:at};
+assert.equal(terminalAvailability(checkedTerminal,at),"online");
+assert.equal(terminalAvailability({...checkedTerminal,state:"offline"},at),"offline");
+assert.equal(terminalAvailability({...checkedTerminal,source:"verified-origin"},at),"unverified");
+assert.equal(terminalAvailability({...checkedTerminal,observed_at:at+1},at),"unverified");
+assert.equal(terminalAvailability(checkedTerminal,at+120001),"unverified");
+assert.equal(privateOnlineSummary(countedSites,"online").count,"4/4");
+assert.equal(privateOnlineSummary(countedSites,"unverified").count,"3/4");
+assert.equal(privateOnlineSummary(countedSites,"offline").terminal,"Terminal offline");
+assert.equal(privateOnlineSummary([...countedSites,countedSites[0]],"online").count,"3/4");
+assert.equal(privateOnlineSummary([...countedSites,{domain:"other.test",online:true}],"unverified").count,"3/4");
+assert.equal(privateOnlineSummary([],"unverified").count,"–/4");
 const fixedTime = Date.parse("2026-12-18T18:00:00.000Z");
 const terminalRun = (created_at) => ({id:52, path:".github/workflows/package-terminal-design.yml",
   head_branch:"main", head_sha:terminalSHA, head_repository:{full_name:terminalRepo}, event:"push",
@@ -137,6 +151,8 @@ globalThis.setInterval = (_, delay) => {
 try {
   const { ready } = await import(new URL("entry.js", root));
   assert.equal(byId("private-interfaces").hidden, !live);
+  assert.equal(byId("terminal-availability-headline").hidden, !live);
+  assert.equal(byId("metrics-availability-label").textContent, live ? "Services verified online" : "Sites online");
   assert.equal(byId("private-terminal-open").getAttribute("href"), live ? "https://ssh.osher.cc/" : null);
   assert.equal(byId("private-terminal-git").getAttribute("href"), live ? "https://github.com/shalev-os/osher-terminal" : null);
   await ready;
@@ -147,7 +163,7 @@ try {
   assert.equal(githubChecks, live ? 1 : 0);
   if (live) {
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
-    assert.match(byId("terminal-deployment-progress").textContent,/04 · Osher Terminal.*Publication unverified/);
+    assert.match(byId("terminal-deployment-progress").textContent,/4 · Osher Terminal.*Publication unverified/);
     assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Publication unverified/);
     assert.equal(byId("terminal-release-verification").hidden,false);
     assert.match(byId("terminal-release-verification").textContent,/No current verified serving revision/);
@@ -313,7 +329,7 @@ if (live) {
   assert.equal(byId("traffic-table").hidden, true);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
-  assert.equal(byId("live").textContent, "1/1");
+  assert.equal(byId("live").textContent, "1/4");
   events()[0].querySelector(".event-inspect").click();
   await new Promise(setImmediate);
   const explanation = events()[0].querySelector(".event-explanation");
@@ -846,7 +862,7 @@ renderReports({ ...reportFixture, source: "mazonhaosher.co.il", events: [], site
 assert.deepEqual(reportTables.get("report-summary"), [["mazonhaosher.co.il", "No trigger event retained", "0"]]);
 renderReports({ ...reportFixture, events: [...reportFixture.events, { ...recordedTrigger, site: "mazonhaosher.co.il" }] });
 assert.deepEqual(reportTables.get("report-summary").find(row => row[0] === "mazonhaosher.co.il"), ["mazonhaosher.co.il", "GitHub Actions", "1"]);
-assert.equal(byId("live").closest(".metrics-availability").dataset.state, "online");
+assert.equal(byId("live").closest(".metrics-availability").dataset.state, live ? "attention" : "online");
 assert.equal(byId("building").parentElement.parentElement, byId("fallback").parentElement.parentElement);
 
 

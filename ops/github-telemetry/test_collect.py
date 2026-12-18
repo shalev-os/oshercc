@@ -3,7 +3,9 @@ import stat
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, runs_for
+from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, runs_for
+
+from register_terminal_availability import verified_availability
 
 class CollectorTest(unittest.TestCase):
     def test_filters_sources_and_steps_then_reuses_cache(self):
@@ -84,3 +86,25 @@ class CollectorTest(unittest.TestCase):
                          {"osher-terminal":expected})
         self.assertEqual(collect({"blocked_until":1200,"interfaces":{"osher-terminal":expected}},1000,
                                  publication=lambda now:None)["interfaces"],{})
+
+    def test_only_fresh_independent_terminal_health_counts(self):
+        good = verified_availability("online",999,1000)
+        self.assertEqual(good["source"],"authenticated-terminal-roundtrip")
+        with self.assertRaises(ValueError):
+            verified_availability("online",879,1000)
+        with self.assertRaises(ValueError):
+            verified_availability("online",1001,1000)
+        def read(data,now):
+            with patch("collect.read_terminal_record",return_value=data) as get:
+                result = read_terminal_availability(now)
+                self.assertEqual(get.call_args.args[1],"availability.json")
+                return result
+        expected = {k:v for k,v in good.items() if k != "schema"}
+        self.assertEqual(read(good,1000),expected)
+        self.assertEqual(read({**good,"state":"offline"},1000)["state"],"offline")
+        self.assertIsNone(read(good,1120))
+        self.assertIsNone(read({**good,"source":"verified-origin"},1000))
+        vals = collect({"blocked_until":1300},1000,publication=lambda _:None,availability=lambda _:expected)
+        self.assertEqual(vals["interfaces"],{"osher-terminal":{"availability":expected}})
+        stale = collect(vals,1100,publication=lambda _:None,availability=lambda _:None)
+        self.assertEqual(stale["interfaces"],{})
