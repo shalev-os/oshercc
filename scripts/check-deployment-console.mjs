@@ -793,8 +793,20 @@ assert.match(operations("freshness").textContent, /Status API/);
 assert.equal(byId("reliability-export").disabled, false);
 if (live) {
   assert.match(operations("budget").textContent, /No retained HTTP responses/);
+  const rows = name => [...operations(name).querySelectorAll("tbody tr")].map(row =>
+    [...row.cells].map(cell => cell.textContent));
+  assert.deepEqual(rows("budget").find(row => row[0] === "ssh.osher.cc"),
+    ["ssh.osher.cc", "—", "—", "—", "—", "Not collected"]);
+  assert.deepEqual(rows("comparison").find(row => row[0] === "ssh.osher.cc HTTP metrics"),
+    ["ssh.osher.cc HTTP metrics", "Not collected", "Not collected", "—"]);
+  for (const section of ["pages", "codes", "slow"]) {
+    assert.ok(rows(section).some(row => row.includes("ssh.osher.cc") && row.includes("Not collected")));
+  }
 } else {
   scenario("reliability");
+  for (const section of ["budget", "comparison", "pages", "codes", "slow"]) {
+    assert.doesNotMatch(operations(section).textContent, /ssh\.osher\.cc/);
+  }
   changeOperations("range", "1");
   const row = (name, label) => [...operations(name).querySelectorAll("tbody tr")]
     .find(item => item.cells[0].textContent === label);
