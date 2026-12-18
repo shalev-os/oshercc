@@ -1,0 +1,70 @@
+import { resilientConnection } from "./connection.mjs";
+import { Terminal } from "/vendor/xterm.mjs";
+import { FitAddon } from "/vendor/addon-fit.mjs";
+import { SearchAddon } from "/vendor/addon-search.mjs";
+const id = name => document.getElementById(name);
+const fontKey = "osher-terminal-font-size";
+const savedSize = (() => {
+  try { const n = Number(localStorage.getItem(fontKey)); return n >= 10 && n <= 25 ? n : null; }
+  catch { return null; }
+})();
+const terminal = new Terminal({ cursorBlink: true, fontSize: savedSize ?? (matchMedia("(max-width: 480px)").matches ? 12 : 14), scrollback: 1500, macOptionIsMeta: true, theme: { background: "#101426", foreground: "#eef0ff", cursor: "#9bf2d0", selectionBackground: "#413d78" } });
+const fit = new FitAddon(), search = new SearchAddon();
+terminal.loadAddon(fit); terminal.loadAddon(search); terminal.open(id("screen")); fit.fit();
+const enc = new TextEncoder();
+const send = (type, data) => {
+  const socket = connection.socket;
+  if (!socket || socket.bufferedAmount > 65536 || document.hidden) return;
+  socket.send(enc.encode(type + data));
+};
+const resize = () => { fit.fit(); send("1", JSON.stringify({columns:terminal.cols, rows:terminal.rows})); };
+const keyValues = { esc:"\x1b", tab:"\x09", up:"\x1b[A", down:"\x1b[B", left:"\x1b[D", right:"\x1b[C", interrupt:"\x03" };
+let clearOnFrame = true;
+const connection = resilientConnection({
+  visible: () => !document.hidden, online: () => navigator.onLine,
+  status(text, ready) { id("state").textContent = text; id("state").dataset.ready = String(ready); for(const button of document.querySelectorAll("[data-key]")) button.disabled = !ready; },
+  restored(socket) {
+    clearOnFrame = true;
+    fit.fit();
+    socket.send(enc.encode(JSON.stringify({AuthToken:"",columns:terminal.cols,rows:terminal.rows})));
+  },
+  stopped() {},
+  connect(callbacks) {
+    const uri = new URL("/ws", location.href);
+    uri.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(uri, ["tty"]);
+    socket.binaryType = "arraybuffer";
+    socket.addEventListener("open", callbacks.opened);
+    socket.addEventListener("close", event => callbacks.closed(event.code));
+    socket.addEventListener("message", event => {
+      if (connection.socket !== socket || !(event.data instanceof ArrayBuffer)) return;
+      const frame = new Uint8Array(event.data);
+      if (frame[0] !== 48) return; // Only ttyd output; never render server HTML.
+      if (clearOnFrame) { terminal.reset(); clearOnFrame = false; }
+      terminal.write(frame.subarray(1));
+    });
+    return socket;
+  },
+});
+terminal.onData(data => send("0", data));
+new ResizeObserver(resize).observe(id("screen"));
+for (const button of document.querySelectorAll("[data-key]")) button.addEventListener("click", () => send("0", keyValues[button.dataset.key]));
+id("toggle-keys").addEventListener("click", () => {
+  id("buttons").hidden = !id("buttons").hidden;
+  id("toggle-keys").setAttribute("aria-expanded", String(!id("buttons").hidden));
+});
+function changeFont(amount) {
+  terminal.options.fontSize = Math.min(25, Math.max(10, terminal.options.fontSize + amount));
+  try { localStorage.setItem(fontKey, String(terminal.options.fontSize)); } catch { /* Size still works. */ }
+  resize();
+}
+id("up").addEventListener("click", () => changeFont(1));
+id("down").addEventListener("click", () => changeFont(-1));
+id("find").addEventListener("submit", event => { event.preventDefault(); if(id("query").value) search.findNext(id("query").value,{regex:false}); });
+id("reconnect").addEventListener("click", () => connection.manual());
+document.addEventListener("visibilitychange", () => document.hidden ? connection.background() : connection.foreground());
+window.addEventListener("pagehide", () => connection.background());
+window.addEventListener("pageshow", () => connection.foreground());
+window.addEventListener("online", () => connection.online());
+window.addEventListener("offline", () => connection.offline());
+connection.start();

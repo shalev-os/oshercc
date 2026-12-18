@@ -1,0 +1,21 @@
+{
+  "name": "osher-web-terminal-pilot",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs && node access.test.mjs",
+    "preview": "node demo.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-search": "0.16.0",
+    "@xterm/xterm": "6.0.0",
+    "jose": "6.3.1",
+    "ws": "8.23.3"
+  }
+}
