@@ -34,3 +34,14 @@ footer button,footer input{min-height:28px;padding-block:.1rem}@media(max-width:
 @media(max-width:760px) and (prefers-reduced-transparency:reduce), (max-width:760px) and (prefers-contrast:more){
   #keys,footer button{background:var(--surface)}
 }
+@media(max-width:760px){
+  #keys{background:linear-gradient(155deg,#ffffffb0,#e8f0ff8c);-webkit-backdrop-filter:blur(7px) saturate(1.15);backdrop-filter:blur(7px) saturate(1.15)}
+  #keys .key-row button,footer button{background:linear-gradient(155deg,#ffffff8a,#e8f0ff25);border-color:#aab8cf}
+  #keys .key-row button[data-special],#keys .key-row button[data-mod]{background:linear-gradient(155deg,#ffffff5e,#dce7ff35)}
+  #keys .key-row button[aria-pressed="true"],#keys .key-row button:active{background:var(--accent);color:white}
+}
+@media(max-width:760px) and (prefers-reduced-transparency:reduce), (max-width:760px) and (prefers-contrast:more){
+  #keys{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+  #keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],footer button{background:var(--panel);border-color:var(--control)}
+  #keys .key-row button[aria-pressed="true"],#keys .key-row button:active{background:var(--accent);color:white}
+}
