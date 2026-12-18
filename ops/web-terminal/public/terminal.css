@@ -12,4 +12,4 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
 @media(max-width:480px){main{padding-inline:.34rem;gap:.25rem}#keys{gap:2px;padding:3px}.key-row button{min-height:25px}footer{gap:.2rem}footer button{padding-inline:.36rem}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#keys{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}.key-row button{background:var(--panel);border-color:var(--control)}}
 @media(min-width:761px){#keys{width:min(100%,760px);justify-self:center}}
-footer button,footer input{min-height:34px;padding-block:.15rem}@media(max-width:480px){footer button,footer input{min-height:32px}}
+footer button,footer input{min-height:28px;padding-block:.1rem}@media(max-width:480px){footer button,footer input{min-height:26px}}
