@@ -1,7 +1,10 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
-from collect import prepare_private_traffic_cache
+from collect import main as save_dashboard_cache, prepare_private_traffic_cache
 from unittest.mock import patch
 
 from osher_terminal_traffic import (
@@ -70,3 +73,16 @@ class TerminalTraffic(unittest.TestCase):
             chown.side_effect = None
             chmod.side_effect = OSError("denied")
             self.assertFalse(prepare_private_traffic_cache(17, "dashboard-reader"))
+
+    def test_denied_cache_permission_setup_never_reads_or_emits_traffic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "status.json"
+            def fake_collect(old, now, *, traffic):
+                self.assertIsNone(traffic(now))
+                return {"schema": 1, "repos": {}, "interfaces": {}}
+            with patch("collect.collect", side_effect=fake_collect), patch("collect.read_terminal_traffic") as reader, \
+                 patch("collect.prepare_private_traffic_cache", return_value=False):
+                save_dashboard_cache(path, "denied-group")
+                reader.assert_not_called()
+            self.assertEqual(json.loads(path.read_text())["interfaces"], {})
+            self.assertEqual(path.stat().st_mode & 0o777, 0o644)
