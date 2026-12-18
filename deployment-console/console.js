@@ -217,7 +217,7 @@ window.addEventListener("pointerup", event => {
   const swipe = drawerSwipe;
   drawerSwipe = undefined;
   if (!mobileLayout?.matches || mobileNavigation.open === swipe.opening) return;
-  const dx = (event.clientX - swipe.x) * (swipe.opening ? 1 : -1);
+  const dx = (event.clientX - swipe.x) * (swipe.opening ? -1 : 1);
   const dy = Math.abs(event.clientY - swipe.y);
   if (dx < 52 || dx < 1.5 * dy) return;
   if (swipe.opening) openMobileNavigation(mobileNavigationTriggers[0]);
