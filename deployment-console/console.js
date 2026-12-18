@@ -96,6 +96,7 @@ function buildTerminalSiteCard() {
     node("dt", name, group);
     return node("dd", initial, group);
   };
+  const availability = field("Browser availability", "Availability unverified");
   const publication = field("Publication", "Publication unverified");
   const packaging = field("Packaging", "Packaging status unavailable");
   const timer = field("Fallback", "Fallback timer unverified");
@@ -107,8 +108,9 @@ function buildTerminalSiteCard() {
   packagingLink.target = "_blank";
   packagingLink.rel = "noopener noreferrer";
   const update = view => {
-    badge.textContent = view.availability === "online" ? "Online" : view.availability === "offline" ? "Offline" : "Availability unverified";
-    badge.dataset.tone = view.availability === "online" ? "ok" : view.availability === "offline" ? "error" : "warn";
+    badge.textContent = view.live ? "Live" : view.availability === "online" ? "Online" : view.availability === "offline" ? "Offline" : "Availability unverified";
+    badge.dataset.tone = view.live ? "ok" : view.availability === "online" ? "ok" : view.availability === "offline" ? "error" : "warn";
+    availability.textContent = view.availability === "online" ? "Authenticated round trip verified" : view.availability === "offline" ? "Authenticated check reported offline" : "Availability unverified";
     publication.textContent = view.publication;
     packaging.textContent = view.packaging;
     timer.textContent = view.timer;
