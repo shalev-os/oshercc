@@ -77,20 +77,25 @@ export function privateOnlineSummary(sites, terminal) {
     const rows = input.filter(row => row?.domain === domain);
     return rows.length === 1 && typeof rows[0].online === "boolean" ? rows[0].online : null;
   });
-  const confirmed = observed.filter(value=>value === true).length + (terminal === "online" ? 1 : 0);
-  const hasEvidence = observed.some(value=>value !== null) || ["online", "offline"].includes(terminal);
+  const terminalOnline = ["online","origin-online"].includes(terminal);
+  const confirmed = observed.filter(value=>value === true).length + Number(terminalOnline);
+  const hasEvidence = observed.some(value=>value !== null) || terminalOnline || terminal === "offline";
   return {
     count:(hasEvidence ? String(confirmed) : "–") + "/4",
     state:confirmed === 4 ? "online" : (hasEvidence ? "attention" : "unknown"),
-    terminal:"Terminal " + (["online","offline"].includes(terminal) ? terminal : "availability unverified"),
+    terminal: terminal === "origin-online" ? "Terminal origin online" :
+      "Terminal " + (["online","offline"].includes(terminal) ? terminal : "availability unverified"),
   };
 }
 
-export function terminalLiveStatus(matching, available, services, now) {
-  const hostLive = services?.source === "terminal-host-services" && services.active === true
+export function terminalOriginAvailable(services, now) {
+  return services?.source === "terminal-origin-listener" && services.active === true
     && Number.isSafeInteger(services.observed_at) && services.observed_at <= now
     && now - services.observed_at <= 90_000;
-  return matching && (available === "online" || (available !== "offline" && hostLive));
+}
+
+export function terminalLiveStatus(matching, available, services, now) {
+  return !!matching && (available === "online" || (available !== "offline" && terminalOriginAvailable(services,now)));
 }
 
 export function mountPrivateTerminalRelease(container, card, verification, onAvailability, onTimer, onEvidence) {
@@ -112,20 +117,21 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
     const repo = snapshot?.repos && Object.hasOwn(snapshot.repos,terminalRepo) ? snapshot.repos[terminalRepo] : null;
     const proof = snapshot?.interfaces && Object.hasOwn(snapshot.interfaces,terminalKey) ? snapshot.interfaces[terminalKey] : null;
     const available = terminalAvailability(proof?.availability,now);
-    onAvailability?.(available);
+    const online = available === "unverified" && terminalOriginAvailable(proof?.host_health,now) ? "origin-online" : available;
+    onAvailability?.(online);
     const next = terminalFallbackTimer(proof?.timer,now);
     onTimer?.(next);
     card.querySelector("[data-terminal-timer]").textContent = next
       ? "Fallback timer · " + new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Jerusalem"}).format(next) + " (Israel)"
       : "Fallback timer unverified";
-    card.querySelector("[data-terminal-availability]").textContent = privateOnlineSummary([],available).terminal;
+    card.querySelector("[data-terminal-availability]").textContent = privateOnlineSummary([],online).terminal;
     const view = terminalDeploymentStatus(repo,proof,now);
     const live = terminalLiveStatus(view.matching, available, proof?.host_health, now);
     const state = live ? "Live" : view.publication;
     publication.textContent = state;
     publication.dataset.tone = view.matching ? "healthy" : "muted";
     evidence.textContent = view.packaging + ". " + view.evidence + " A GitHub package is not a server deployment."
-      + (live && available !== "online" ? " Live reflects the server services, not an authenticated browser check." : "");
+      + (live && available !== "online" ? " Live reflects the server listener and services, not an authenticated browser check." : "");
     actions.textContent = view.id ? "Packaging run" : "Packaging workflow";
     actions.href = "https://github.com/" + terminalRepo + "/actions/" + (view.id
       ? "runs/" + view.id : "workflows/package-terminal-design.yml");

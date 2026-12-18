@@ -174,15 +174,32 @@ def read_terminal_timer(now, run=subprocess.run):
     except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
         return None
 
-def read_terminal_service_health(now, run=subprocess.run):
+def terminal_gateway_listening(table=Path("/proc/net/unix")):
+    endpoint = b"/run/osher-web-terminal/gateway.sock"
+    try:
+        with table.open("rb") as stream:
+            bounded = stream.read(512_001)
+        if len(bounded) > 512_000:
+            return False
+        for line in bounded.splitlines():
+            fields = line.split(maxsplit=7)
+            if (len(fields) == 8 and fields[7] == endpoint and fields[4:6] == [b"0001", b"01"]
+                and re.fullmatch(rb"[0-9a-fA-F]{8}", fields[3])
+                and int(fields[3], 16) & 0x10000):
+                return True
+    except OSError:
+        pass
+    return False
+
+def read_terminal_service_health(now, run=subprocess.run, listener=terminal_gateway_listening):
     units = ("osher-web-terminal.service", "osher-terminal-pty.service")
     try:
         response = run(["/usr/bin/systemctl", "is-active", *units], capture_output=True,
                        text=True, timeout=2, check=False)
         states = response.stdout.splitlines()
-        if response.returncode != 0 or states != ["active", "active"]:
+        if response.returncode != 0 or states != ["active", "active"] or not listener():
             return None
-        return {"source":"terminal-host-services", "observed_at":now*1000, "active":True}
+        return {"source":"terminal-origin-listener", "observed_at":now*1000, "active":True}
     except (OSError, subprocess.TimeoutExpired):
         return None
 
@@ -290,10 +307,9 @@ def collect(old, now, get=request, publication=read_terminal_publication, availa
     fallback_result, timer_result = fallback(now), timer(now)
     if fallback_result:
         proof["fallback"] = fallback_result
-        if fallback_result["result"] == "matched":
-            service_health = host_health(now)
-            if service_health:
-                proof["host_health"] = service_health
+    service_health = host_health(now)
+    if service_health:
+        proof["host_health"] = service_health
     if timer_result:
         proof["timer"] = timer_result
     return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
