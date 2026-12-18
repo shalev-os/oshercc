@@ -19,6 +19,7 @@
   --display:"Inter",system-ui,sans-serif;
   --mono:ui-monospace,monospace;
   --control-radius:999px;
+  --button-radius:.45rem;
   --panel-radius:1rem;
   font:400 16px/1.55 var(--display);
   background:var(--base);
@@ -43,9 +44,9 @@ h2[id],#overview{scroll-margin-top:8rem}
 #connection[data-stale="true"]{color:var(--warning)}
 #connection[data-state="offline"]{color:var(--error)}
 #connection-sample{font-size:.72rem;font-variant-numeric:tabular-nums}
-button,.workflow,select,input[type="search"]{border-radius:var(--control-radius)}
+button,.workflow,select,summary{border-radius:var(--button-radius)}
+input[type="search"]{border-radius:var(--control-radius)}
 button,.workflow{border:1px solid var(--control-line);color:inherit;background:var(--surface);padding:.6rem .95rem;font:inherit;cursor:pointer}
-.activity-chart button,.host-activity-grid button,summary{border-radius:var(--panel-radius)}
 button:disabled{opacity:.55}
 button:hover,.workflow:hover{border-color:var(--accent)}
 main{width:min(1160px,calc(100% - 2rem));padding:0 0 4rem;margin:auto}
@@ -338,10 +339,10 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
     display:grid;place-items:center;width:44px;height:48px;padding:0;border:0;background:transparent;color:var(--ink)
   }
   .mobile-nav-swipe-handle svg{
-    box-sizing:content-box;width:16px;height:16px;padding:7px 3px;border-radius:999px;border:1px solid var(--line);
+    box-sizing:content-box;width:16px;height:16px;padding:7px 3px;border-radius:var(--button-radius);border:1px solid var(--line);
     background:var(--panel);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round
   }
-  .mobile-nav-swipe-handle:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-radius:12px}
+  .mobile-nav-swipe-handle:focus-visible{outline:2px solid var(--accent);outline-offset:0}
   body:has(.mobile-navigation[open]) .mobile-nav-swipe-edge{display:none}
   @media (hover:none) and (pointer:coarse) and (prefers-reduced-motion:no-preference){
     .mobile-navigation[open]{animation:mobile-nav-arrive 160ms ease-out}
@@ -364,7 +365,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .mobile-navigation-header h2{grid-column:2;font-size:1.12rem;margin:0;text-align:center}
   .mobile-navigation-header button{grid-column:3;grid-row:1}
   .mobile-navigation nav{display:grid;gap:.15rem}
-  .mobile-navigation nav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:.55rem .7rem;border-radius:.65rem;color:var(--ink);font-weight:650;text-decoration:none}
+  .mobile-navigation nav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:.55rem .7rem;border-radius:var(--button-radius);color:var(--ink);font-weight:650;text-decoration:none}
   .mobile-navigation nav a:is(:focus-visible,:hover){background:var(--selected);color:var(--accent)}
   .bar-actions .connection-summary{text-align:end;margin-inline-end:.2rem}
   .bar-actions #connection{justify-content:flex-end;white-space:normal}
@@ -429,7 +430,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   @media (prefers-reduced-transparency:reduce){
     .mobile-dock{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
   }
-  .mobile-dock>a,.mobile-dock-more{display:grid;place-items:center;align-content:center;gap:.15rem;min-inline-size:0;min-height:max(44px,2.9rem);padding:.2rem;text-align:center;white-space:nowrap;color:#151820;text-decoration:none;font-size:clamp(.65rem,2.9vw,.75rem);line-height:1.15;font-weight:650;cursor:pointer;border-radius:.82rem}
+  .mobile-dock>a,.mobile-dock-more{display:grid;place-items:center;align-content:center;gap:.15rem;min-inline-size:0;min-height:max(44px,2.9rem);padding:.2rem;text-align:center;white-space:nowrap;color:#151820;text-decoration:none;font-size:clamp(.65rem,2.9vw,.75rem);line-height:1.15;font-weight:650;cursor:pointer;border-radius:var(--button-radius)}
   .mobile-dock>a:focus-visible,.mobile-dock>a:hover,.mobile-dock-more:is(:hover,:focus-visible){background:#e8eeff;color:#2449e8}
   .mobile-dock svg{width:1.06rem;height:1.06rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .mobile-dock-more{width:100%;border:0;background:transparent;font-family:inherit;line-height:inherit}
@@ -474,7 +475,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 
 /* Urgent review lives inside the existing Incident triage panel. */
 .urgent-review-banner{display:flex;justify-content:flex-start}
-.urgent-review-banner a{display:inline-flex;align-items:center;min-height:44px;padding:.38rem .75rem;border:1px solid var(--line);border-radius:.65rem;color:var(--accent);font-weight:700;overflow-wrap:anywhere}
+.urgent-review-banner a{display:inline-flex;align-items:center;min-height:44px;padding:.38rem .75rem;border:1px solid var(--line);border-radius:var(--button-radius);color:var(--accent);font-weight:700;overflow-wrap:anywhere}
 .urgent-review-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #urgent-review{border:1px solid var(--line);border-radius:var(--panel-radius);padding:.7rem .8rem;margin-block:.25rem .75rem;min-width:0}
 #urgent-review-heading{margin:0 0 .35rem;font-size:1rem;scroll-margin-top:6rem}
@@ -553,7 +554,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .private-interface-info h3,.private-interface-info p{margin:0}
 .private-interface-info p{font-size:.8rem;color:var(--muted)}
 .private-interface-actions{display:flex;flex-wrap:wrap;gap:.4rem}
-.private-interface-actions a{font-size:.82rem;text-decoration:none;border:1px solid var(--control-line);border-radius:999px;padding:.4rem .72rem;background:var(--surface);color:var(--ink)}
+.private-interface-actions a{font-size:.82rem;text-decoration:none;border:1px solid var(--control-line);border-radius:var(--button-radius);padding:.4rem .72rem;background:var(--surface);color:var(--ink)}
 .private-interface-actions .private-interface-open{color:var(--accent);background:var(--selected);border-color:#b5c3fa;font-weight:650}
 @media(max-width:650px){.private-interface-actions{flex-basis:100%}.private-interface-actions a{flex:1 0 auto;text-align:center}}
 
