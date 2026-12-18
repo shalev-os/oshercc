@@ -140,6 +140,7 @@ function render() {
   if (!status || !snapshot) return;
   renderUrgentReview(status, snapshot, { investigate, live: location.hostname === "deploy.osher.cc" });
   const domains = new Set([...status.sites.map(site => site.domain), ...snapshot.entries.map(event => event.site)]);
+  if (privateOperations) domains.add("ssh.osher.cc");
   const selected = source.value;
   const known = [...source.options].slice(1).map(option => option.value);
   const sorted = [...domains].sort();
@@ -163,7 +164,7 @@ function render() {
   const rollbacks = events.filter(event => event.component === "Deploy" && event.details?.rollback);
   const deferrals = events.filter(event => event.component === "Build" && event.details?.outcome === "deferred");
   const incidents = events.filter(event => event.level === "error" || event.level === "warning");
-  const onlyTerminal = privateOperations && incidentSource.value === "terminal";
+  const onlyTerminal = privateOperations && (incidentSource.value === "terminal" || source.value === "ssh.osher.cc");
   const terminalIncidents = privateOperations && (onlyTerminal || !source.value)
     ? (terminalEvidence?.incidents?.entries ?? []).filter(event => {
       const timestamp = Date.parse(event.time);
@@ -193,7 +194,7 @@ function render() {
       evidence ? `Health check passed · ${time(evidence.time)}` : "No matching publish event in this window",
     ];
   });
-  if (privateOperations && !source.value) {
+  if (privateOperations && (!source.value || source.value === "ssh.osher.cc")) {
     const origin = terminalEvidence?.serving;
     verification.push(["ssh.osher.cc", origin?.revision.slice(0, 12) ?? "—",
       terminalEvidence?.listener ? "Listener verified" : "Listener unverified",
