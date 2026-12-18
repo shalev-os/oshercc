@@ -526,3 +526,12 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 #server-deploy-details{margin-top:.65rem}
 #server-deploy-details>summary{cursor:pointer;min-height:44px;display:list-item;padding-top:.55rem}
 #github-build-heading.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.private-interface{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;padding:.85rem 1rem}
+.private-interface-info{min-width:0;flex:1 0 12rem}
+.private-interface-info h3,.private-interface-info p{margin:0}
+.private-interface-info p{font-size:.8rem;color:var(--muted)}
+.private-interface-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.private-interface-actions a{font-size:.82rem;text-decoration:none;border:1px solid var(--control-line);border-radius:999px;padding:.4rem .72rem;background:var(--surface);color:var(--ink)}
+.private-interface-actions .private-interface-open{color:var(--accent);background:var(--selected);border-color:#b5c3fa;font-weight:650}
+@media(max-width:650px){.private-interface-actions{flex-basis:100%}.private-interface-actions a{flex:1 0 auto;text-align:center}}

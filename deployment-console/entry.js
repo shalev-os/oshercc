@@ -17,6 +17,9 @@ if (showImprovementProposal(location, byId("improvement-proposal"))) {
 if (live) {
   byId("connection-summary").hidden = false;
   byId("command-center").hidden = false;
+  byId("private-terminal-open").href = "https://ssh.osher.cc/";
+  byId("private-terminal-git").href = "https://github.com/shalev-os/osher-terminal";
+  byId("private-interfaces").hidden = false;
   document.querySelectorAll("[data-private-command-link]").forEach(link => { link.hidden = false; });
   startLive();
 } else {
