@@ -71,12 +71,13 @@ const modifier = (label, mod, weight=1.3) => ({label, mod, weight});
 const keyboardRows = [
   [key("Esc","\x1b"), ..."PQRS".split("").map((s,i)=>key("F"+(i+1),"\x1bO"+s)),
     ...[15,17,18,19,20,21,23,24].map((n,i)=>key("F"+(i+5),"\x1b["+n+"~"))],
-  [...pairRow('`1234567890-=','~!@#$%^&*()_+'), key("⌫","\x7f",1.6)],
+  [...pairRow('`1234567890-=','~!@#$%^&*()_+')],
   [key("Tab","\t",1.4), ...pairRow("qwertyuiop[]\\","QWERTYUIOP{}|")],
-  [modifier("Caps","caps"), ...pairRow("asdfghjkl;'","ASDFGHJKL:\""), key("Enter","\r",1.7)],
-  [modifier("⇧ Shift","shift",1.6), ...pairRow("zxcvbnm,./","ZXCVBNM<>?")],
-  [modifier("Ctrl","ctrl"), modifier("Alt","alt"), key("Space"," ",3.7),
-    key("←","\x1b[D"), key("↑","\x1b[A"), key("↓","\x1b[B"), key("→","\x1b[C"), key("Ctrl+C","\x03",1.45)],
+  [modifier("Caps","caps",1.3), ...pairRow("asdfghjkl;'","ASDFGHJKL:\"")],
+  [modifier("⇧ Shift","shift",1.55), ...pairRow("zxcvbnm,./","ZXCVBNM<>?"), key("⌫","\x7f",1.55)],
+  [modifier("Ctrl","ctrl",1.1), modifier("Alt","alt",1.1), key("Space"," ",3.2),
+    key("←","\x1b[D"), key("↑","\x1b[A"), key("↓","\x1b[B"), key("→","\x1b[C"),
+    key("Enter","\r",1.45), key("Ctrl+C","\x03",1.2)],
   [key("Ins","\x1b[2~"), key("Del","\x1b[3~"), key("Home","\x1b[H"), key("End","\x1b[F"),
     key("PgUp","\x1b[5~"), key("PgDn","\x1b[6~")],
 ];
@@ -97,7 +98,7 @@ export function terminalKeyBytes(item, mods) {
   return (mods.alt ? "\x1b" : "") + (control ? String.fromCharCode(upper & 31) : ch);
 }
 const keyFaces = {
-  Esc:["⎋","Escape"], Ins:["⊕","Insert"], Ctrl:["⌃","Ctrl"], Alt:["⌥","Alt"], "Ctrl+C":["⨯","Ctrl+C"],
+  Esc:["Esc","Escape"], Ins:["⊕","Insert"], Ctrl:["⌃","Ctrl"], Alt:["⌥","Alt"], "Ctrl+C":["⌃C","Ctrl+C"],
   Tab:["⇥","Tab"], Caps:["⇪","Caps Lock"], Enter:["↵","Enter"], "⇧ Shift":["⇧","Shift"],
   Space:["␣","Space"], Del:["⌦","Delete"], Home:["↖","Home"], End:["↘","End"],
   PgUp:["⇞","Page Up"], PgDn:["⇟","Page Down"],
