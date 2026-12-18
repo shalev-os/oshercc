@@ -164,7 +164,9 @@ const swipeEdge = byId("mobile-nav-swipe-edge");
 const swipePanel = drawer.querySelector(".mobile-navigation-inner");
 const pointer = (target, type, x, y, extra = {}) => {
   const event = new window.Event(type, {bubbles:true});
-  Object.assign(event, {pointerId:1,pointerType:"touch",isPrimary:true,clientX:x,clientY:y}, extra);
+  const {timeStamp,...props} = extra;
+  Object.assign(event, {pointerId:1,pointerType:"touch",isPrimary:true,clientX:x,clientY:y}, props);
+  if (timeStamp !== undefined) Object.defineProperty(event,"timeStamp",{value:timeStamp});
   target.dispatchEvent(event);
 };
 function swipe(target, x, y, endX, endY, extra) {
@@ -194,6 +196,15 @@ assert.equal(drawer.open,true,"a swipe beginning inside an input does not close"
 swipe(swipePanel,265,240,352,243);
 assert.equal(drawer.open,false,"a right swipe on the drawer closes it");
 assert.equal(document.activeElement,triggers[0],"swipe close restores the menu button focus");
+pointer(swipeEdge,"pointerdown",368,240,{timeStamp:100});
+pointer(window,"pointerup",334,248,{timeStamp:650});
+assert.equal(drawer.open,false,"a short slow drag stays closed");
+pointer(swipeEdge,"pointerdown",368,240,{timeStamp:700});
+pointer(window,"pointerup",334,248,{timeStamp:810});
+assert.equal(drawer.open,true,"a short horizontal flick opens");
+pointer(swipePanel,"pointerdown",292,240,{timeStamp:900});
+pointer(window,"pointerup",327,247,{timeStamp:1010});
+assert.equal(drawer.open,false,"a short horizontal flick closes");
 mobileMedia.matches = false;
 swipe(swipeEdge,368,240,272,247);
 assert.equal(drawer.open,false,"desktop ignores drawer gestures");
