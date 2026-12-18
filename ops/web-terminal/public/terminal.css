@@ -98,3 +98,11 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
   #keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],.tools button,.tools input{background:#fafafa;border-color:#777983}
   #keys .key-row button[aria-pressed="true"],#keys .key-row button:active,.tools button:active{background:#55565e;color:#fff}
 }
+.terminal-window{grid-template-rows:19px minmax(0,1fr)}
+.terminal-window-bar{display:flex;align-items:center}
+.terminal-window-bar .traffic-symbols{display:flex;gap:7px;color:#62646e}
+.traffic-symbols svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:900px){
+  .terminal-window{grid-template-rows:23px minmax(0,1fr)}
+  .traffic-symbols svg{width:12px;height:12px}
+}
