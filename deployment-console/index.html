@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="deploy-run-view.css">
   <link rel="stylesheet" href="command-center.css">
   <link rel="stylesheet" href="incident-casebook.css">
+  <link rel="stylesheet" href="theme.css">
   <script type="module" src="entry.js"></script>
 </head>
 <body>
@@ -26,6 +27,7 @@
       <a href="#reports-heading">Reports</a>
     </nav>
     <div class="bar-actions">
+      <select class="dashboard-theme-picker dashboard-theme-desktop" data-theme-choice aria-label="Color theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select>
       <a id="portfolio-link" href="/#projects" hidden>Portfolio</a>
       <div class="connection-summary" id="connection-summary" hidden>
         <span id="connection" role="status" data-state="connecting" data-stale="true">Connecting</span>
@@ -69,6 +71,7 @@
         <a href="#reliability-heading">Reliability</a>
         <a href="#reports-heading">Reports</a>
       </nav>
+      <label class="dashboard-theme-row">Color theme <select class="dashboard-theme-picker dashboard-theme-mobile" data-theme-choice aria-label="Color theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
     </div>
   </dialog>
   <main>
