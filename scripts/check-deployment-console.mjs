@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
+import { terminalDeploymentStatus } from "../deployment-console/terminal-release-status.js";
+
+const terminalRepo = "shalev-os/osher-terminal";
+const terminalSHA = "b".repeat(40);
+const fixedTime = Date.parse("2026-12-18T18:00:00.000Z");
+const terminalRun = (created_at) => ({id:52, path:".github/workflows/package-terminal-design.yml",
+  head_branch:"main", head_sha:terminalSHA, head_repository:{full_name:terminalRepo}, event:"push",
+  created_at, status:"completed", conclusion:"success" });
+const terminalPackage = { runs:[terminalRun(new Date(fixedTime).toISOString())], fetched:fixedTime };
+const terminalProof = { source:"verified-origin", verified:true, release:terminalSHA, observed_at:fixedTime };
+assert.equal(terminalDeploymentStatus(undefined,undefined,fixedTime).publication,"Publication unverified");
+assert.equal(terminalDeploymentStatus(terminalPackage,undefined,fixedTime).packaging,"Package ready in GitHub");
+assert.equal(terminalDeploymentStatus(terminalPackage,undefined,fixedTime).publication,"Publication unverified");
+assert.equal(terminalDeploymentStatus(terminalPackage,terminalProof,fixedTime).publication,"Publication verified");
+assert.equal(terminalDeploymentStatus(terminalPackage,{...terminalProof,release:"a".repeat(40)},fixedTime).publication,"Publication unverified");
+assert.equal(terminalDeploymentStatus(terminalPackage,{...terminalProof,observed_at:fixedTime-300001},fixedTime).publication,"Publication unverified");
+assert.equal(terminalDeploymentStatus(terminalPackage,{...terminalProof,source:"github"},fixedTime).publication,"Publication unverified");
+assert.equal(terminalDeploymentStatus({ ...terminalPackage,runs:[{...terminalPackage.runs[0],event:"pull_request"}]},null,fixedTime).id,undefined);
 
 const live = process.argv.includes("--live");
 const pilotPreview = process.argv.includes("--pilot-preview");
@@ -84,7 +102,10 @@ globalThis.fetch = async (url, options) => {
       event: "push", run_started_at: time, created_at: time, status: "completed", conclusion: "success" };
     const send = { ...built, id: 42, path: ".github/workflows/trigger-linux-deploy.yml",
       event: "workflow_run", source_run_id: 41, conclusion: "failure" };
-    return { ok: true, json: async () => ({ schema: 1, repos: { [repo]: { runs: [built, send], fetched: Date.now() } } }) };
+    return { ok: true, json: async () => ({ schema: 1, repos: {
+      [repo]: { runs: [built, send], fetched: Date.now() },
+      [terminalRepo]: { runs: [terminalRun(time)], fetched: Date.now() },
+    } }) };
   }
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
@@ -124,7 +145,18 @@ try {
   assert.equal(byId("refresh"), null);
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
   assert.equal(githubChecks, live ? 1 : 0);
-  if (live) assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
+  if (live) {
+    assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
+    assert.match(byId("terminal-deployment-progress").textContent,/04 · Osher Terminal.*Publication unverified/);
+    assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Publication unverified/);
+    assert.equal(byId("terminal-release-verification").hidden,false);
+    assert.match(byId("terminal-release-verification").textContent,/No current verified serving revision/);
+    assert.equal(byId("terminal-deployment-progress").querySelector("a").href,"https://github.com/shalev-os/osher-terminal/actions/runs/52");
+  } else {
+    assert.equal(byId("terminal-deployment-progress"),null);
+    assert.equal(byId("terminal-release-verification").hidden,true);
+    assert.equal(document.querySelector('a[href*="osher-terminal/actions"]'),null);
+  }
   assert.equal(requests, live ? 1 : 0);
 } finally {
   globalThis.setInterval = setInterval;
