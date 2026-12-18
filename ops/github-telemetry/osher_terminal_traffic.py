@@ -23,17 +23,18 @@ HISTOGRAMS = {
 }
 
 
-def read_record(directory, name, uid):
+def read_record(directory, name, uid, *, file_mode, dir_mode=None):
     """Never traverse a symlink or follow a record outside its pinned directory."""
     dirfd, fd = None, None
     try:
         dirfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
         root = os.fstat(dirfd)
-        if root.st_uid != uid or root.st_mode & 0o022:
+        if (root.st_uid != uid or root.st_mode & 0o022
+            or dir_mode is not None and stat.S_IMODE(root.st_mode) != dir_mode):
             return None
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dirfd)
         record = os.fstat(fd)
-        if (record.st_uid != uid or record.st_nlink != 1 or record.st_mode & 0o022
+        if (record.st_uid != uid or record.st_nlink != 1 or stat.S_IMODE(record.st_mode) != file_mode
             or not stat.S_ISREG(record.st_mode) or not 0 < record.st_size <= FILE_CAP):
             return None
         with os.fdopen(fd, "rb", closefd=False) as stream:
@@ -120,4 +121,4 @@ def summarize(record, now_ms):
 
 
 def read_terminal_traffic(now, registry=MIRROR_DIR):
-    return summarize(read_record(registry, MIRROR_NAME, 0), now * 1000 + 999)
+    return summarize(read_record(registry, MIRROR_NAME, 0, file_mode=0o640), now * 1000 + 999)
