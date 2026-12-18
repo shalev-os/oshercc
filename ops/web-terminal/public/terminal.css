@@ -60,17 +60,6 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
   .traffic-lights i{width:7px;height:7px;border-radius:50%;background:#ff5f57;border:1px solid #0001}
   .traffic-lights i:nth-child(2){background:#ffbd2e}.traffic-lights i:nth-child(3){background:#28c840}
 }
-/* Window controls belong to the frame, not to the Osher wordmark. */
-@media(min-width:900px){
-  main{position:relative}
-  .bar{margin-top:13px}
-  .traffic-lights{position:absolute;top:12px;left:14px}
-}
-@media(max-width:760px){
-  main{position:relative}
-  .bar{margin-top:11px}
-  .traffic-lights{position:absolute;top:calc(max(.6rem,env(safe-area-inset-top)) + 2px);left:max(.65rem,env(safe-area-inset-left))}
-}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tools .icon-action{display:inline-grid;place-items:center;min-width:29px;padding-inline:.35rem;color:var(--accent)}
 .key-row button.symbol-key{font-size:clamp(.85rem,2.7vw,1.12rem);line-height:1}
@@ -80,4 +69,16 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
   #keys .key-row button[data-special],#keys .key-row button[data-mod]{background:linear-gradient(165deg,#ffffff58,#cfddff27)}
   #keys .key-row button[aria-pressed="true"],#keys .key-row button:active,.tools button:active{background:var(--accent);color:white}
   .tools input{background:#ffffff70;border-color:#a8b6cf}
+}
+
+/* The colored window dots sit inside the terminal and not in the site header. */
+.terminal-window{display:grid;grid-template-rows:20px minmax(0,1fr);min-width:0;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:.9rem;background:var(--panel)}
+.terminal-window-bar{display:flex;align-items:center;padding-inline:.55rem;border-bottom:1px solid var(--line);background:linear-gradient(#fff,#f0f3fa)}
+.terminal-window-bar .traffic-lights{position:static;display:flex;gap:5px}
+.terminal-window-bar .traffic-lights i{width:8px;height:8px;border-radius:50%;background:#ff5f57;border:1px solid #0002}
+.terminal-window-bar .traffic-lights i:nth-child(2){background:#ffbd2e}.terminal-window-bar .traffic-lights i:nth-child(3){background:#28c840}
+.terminal-window #screen{border:0;border-radius:0}
+@media(min-width:900px){
+  .terminal-window{grid-template-rows:25px minmax(0,1fr)}
+  .terminal-window-bar .traffic-lights i{width:11px;height:11px}
 }
