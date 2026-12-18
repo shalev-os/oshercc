@@ -9,7 +9,7 @@ import { updateImprovementProposal } from "./improvement-proposal.js";
 import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
 import { integrityAlertEvidence } from "./integrity-alert.js";
 import { downloadFile } from "./download.js";
-import { updateOperationsEvents, updateOperationsStatus } from "./operations.js";
+import { updateOperationsEvents, updateOperationsStatus, updateOperationsTerminal } from "./operations.js";
 
 const byId = (id) => document.getElementById(id);
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -1465,6 +1465,7 @@ export function startLive() {
       onTerminalEvidence: view => {
         terminalEvidence = view;
         terminalSiteCard.update(view);
+        updateOperationsTerminal(view);
         renderReadiness();
       },
     });
