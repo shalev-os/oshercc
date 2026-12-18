@@ -415,11 +415,11 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .site-card>.build-window,.site-card>dl,.site-card>.site-actions{grid-column:1/-1}
   .site-card:has(.mobile-site-details[aria-expanded="false"])>:is(.build-window,dl,.site-actions){display:none}
   .mobile-dock{
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.15rem;position:fixed;z-index:5;
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr) minmax(0,1fr);gap:.15rem;position:fixed;z-index:5;
     /* Center the pill inside the physical safe area, including landscape and RTL. */
     --dock-left:max(.5rem,env(safe-area-inset-left,0px));--dock-right:max(.5rem,env(safe-area-inset-right,0px));
     inset:auto var(--dock-right) max(.5rem,env(safe-area-inset-bottom,0px)) var(--dock-left);
-    inline-size:min(17rem,calc(100% - var(--dock-left) - var(--dock-right)));margin-inline:auto;
+    inline-size:min(20rem,calc(100% - var(--dock-left) - var(--dock-right)));margin-inline:auto;
     padding:.28rem;border:1px solid #dfddd5;border-radius:1.15rem;background:#fff;
     box-shadow:0 9px 30px #16254929
   }
@@ -429,7 +429,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   @media (prefers-reduced-transparency:reduce){
     .mobile-dock{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
   }
-  .mobile-dock>a,.mobile-dock-more{display:grid;place-items:center;align-content:center;gap:.15rem;min-inline-size:0;min-height:max(44px,2.9rem);padding:.2rem;text-align:center;overflow-wrap:anywhere;color:#151820;text-decoration:none;font-size:.67rem;font-weight:650;cursor:pointer;border-radius:.82rem}
+  .mobile-dock>a,.mobile-dock-more{display:grid;place-items:center;align-content:center;gap:.15rem;min-inline-size:0;min-height:max(44px,2.9rem);padding:.2rem;text-align:center;white-space:nowrap;color:#151820;text-decoration:none;font-size:clamp(.65rem,2.9vw,.75rem);line-height:1.15;font-weight:650;cursor:pointer;border-radius:.82rem}
   .mobile-dock>a:focus-visible,.mobile-dock>a:hover,.mobile-dock-more:is(:hover,:focus-visible){background:#e8eeff;color:#2449e8}
   .mobile-dock svg{width:1.06rem;height:1.06rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .mobile-dock-more{width:100%;border:0;background:transparent;font-family:inherit;line-height:inherit}
