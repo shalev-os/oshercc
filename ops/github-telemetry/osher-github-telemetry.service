@@ -4,11 +4,11 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-DynamicUser=yes
-RuntimeDirectory=osher-github-telemetry
+User=osher-ci-telemetry
+RuntimeDirectory=osher-ci-telemetry
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
-ExecStart=/usr/bin/python3 /usr/local/libexec/osher-github-telemetry /run/osher-github-telemetry/status.json
+ExecStart=/usr/bin/python3 /usr/local/libexec/osher-github-telemetry /run/osher-ci-telemetry/status.json
 TimeoutStartSec=30
 NoNewPrivileges=yes
 PrivateTmp=yes
