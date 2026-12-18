@@ -74,9 +74,9 @@ const keyboardRows = [
   [...pairRow('`1234567890-=','~!@#$%^&*()_+'), key("⌫","\x7f",1.6)],
   [key("Tab","\t",1.4), ...pairRow("qwertyuiop[]\\","QWERTYUIOP{}|")],
   [modifier("Caps","caps"), ...pairRow("asdfghjkl;'","ASDFGHJKL:\""), key("Enter","\r",1.7)],
-  [modifier("⇧ Shift","shift",1.6), ...pairRow("zxcvbnm,./","ZXCVBNM<>?"), key("↑","\x1b[A")],
+  [modifier("⇧ Shift","shift",1.6), ...pairRow("zxcvbnm,./","ZXCVBNM<>?")],
   [modifier("Ctrl","ctrl"), modifier("Alt","alt"), key("Space"," ",3.7),
-    key("←","\x1b[D"), key("↓","\x1b[B"), key("→","\x1b[C"), key("Ctrl+C","\x03",1.45)],
+    key("←","\x1b[D"), key("↑","\x1b[A"), key("↓","\x1b[B"), key("→","\x1b[C"), key("Ctrl+C","\x03",1.45)],
   [key("Ins","\x1b[2~"), key("Del","\x1b[3~"), key("Home","\x1b[H"), key("End","\x1b[F"),
     key("PgUp","\x1b[5~"), key("PgDn","\x1b[6~")],
 ];
