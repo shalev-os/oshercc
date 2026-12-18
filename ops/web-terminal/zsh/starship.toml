@@ -4,7 +4,7 @@ format = "$directory$git_branch$git_status$nodejs$python$cmd_duration$line_break
 command_timeout = 350
 
 [directory]
-format = "[◆ osher](bold fg:#2449e8) [▣ $path]($style)[$read_only]($read_only_style) "
+format = "[◆](bold fg:#2449e8) [▣ $path]($style)[$read_only]($read_only_style) "
 style = "bold fg:#2449e8"
 truncation_length = 2
 read_only = " ◇"
