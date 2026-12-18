@@ -225,6 +225,7 @@ try {
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
   assert.equal(githubChecks, live ? 1 : 0);
   assert.equal(byId("terminal-incident-source").hidden, !live);
+  assert.equal([...byId("operations-source").options].some(o => o.value === "ssh.osher.cc"), live);
   assert.equal(byId("operations-incident-source").options[1].textContent, live ? "ssh.osher.cc" : "Private terminal");
   if (live) {
     assert.equal(byId("sites").querySelectorAll(".site-card").length, snapshot.sites.length + 1);
@@ -244,6 +245,12 @@ try {
     assert.equal(terminalVerification.cells[1].textContent, terminalSHA.slice(0,12));
     assert.equal(terminalVerification.cells[2].textContent, "Listener verified");
     assert.match(terminalVerification.cells[3].textContent, /^Installed revision matched approved release/);
+    const operationsSource = byId("operations-source");
+    operationsSource.value = "ssh.osher.cc";
+    operationsSource.dispatchEvent(new window.Event("change"));
+    assert.equal(byId("operations-verification").querySelectorAll("tbody tr").length, 1);
+    operationsSource.value = "";
+    operationsSource.dispatchEvent(new window.Event("change"));
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
     assert.match(byId("terminal-deployment-progress").textContent,/^ssh\.osher\.cc.*Live/);
     assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Live/);
