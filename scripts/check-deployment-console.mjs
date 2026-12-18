@@ -155,13 +155,14 @@ try {
     select.value = value;
     select.dispatchEvent(new window.Event("change"));
   };
-  assert.equal(themeChoices.length, 2);
+  assert.equal(themeChoices.length, 1, "One shared theme selector");
+  assert.equal(document.querySelector(".bar [data-theme-choice]"), null, "Theme options are not visible in the header");
+  assert.ok(document.querySelector("#mobile-navigation [data-theme-choice]"), "Theme options live in the dashboard menu");
   assert.equal(document.documentElement.dataset.theme, "light", "Light remains the default");
   setThemeChoice(themeChoices[0], "dark");
   assert.equal(document.documentElement.dataset.theme, "dark");
-  assert.equal(themeChoices[1].value, "dark");
   assert.equal(window.localStorage.getItem("osher.theme.v1"), "dark");
-  setThemeChoice(themeChoices[1], "system");
+  setThemeChoice(themeChoices[0], "system");
   assert.equal(themeChoices[0].value, "system");
   mobileMedia.matches = true;
   mobileMedia.dispatchEvent(new window.Event("change"));
