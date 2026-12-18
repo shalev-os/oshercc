@@ -86,7 +86,7 @@ export function privateOnlineSummary(sites, terminal) {
   };
 }
 
-export function mountPrivateTerminalRelease(container, card, verification, onAvailability, onTimer) {
+export function mountPrivateTerminalRelease(container, card, verification, onAvailability, onTimer, onEvidence) {
   const row = document.createElement("details"), summary = document.createElement("summary");
   const name = document.createElement("strong"), publication = document.createElement("span");
   const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
@@ -130,5 +130,7 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
     card.querySelector("[data-terminal-publication]").textContent = state;
     verification.querySelector("[data-terminal-proof]").textContent = view.publication + ". " + view.evidence;
     verification.hidden = false;
+    onEvidence?.({ availability: available, packaging: view.packaging, publication: view.publication,
+      evidence: view.evidence, timer: card.querySelector("[data-terminal-timer]").textContent, actionsUrl: actions.href });
   };
 }
