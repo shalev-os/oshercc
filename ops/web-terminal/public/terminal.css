@@ -114,3 +114,18 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
 .key-row button{font-size:clamp(.803rem,2.255vw,1.056rem);line-height:1}
 .key-row button.symbol-key{font-size:clamp(1.001rem,3.135vw,1.298rem)}
 .key-row button.letter-key{font-size:clamp(.955rem,2.68vw,1.255rem);font-weight:700;line-height:1}
+/* Size each legend to the key's usable width, not to the page width. */
+.key-row button{container-type:inline-size}
+.key-row .key-legend{display:inline-block;vertical-align:middle;line-height:1;max-width:100%}
+.key-row [data-legend="1"] .key-legend{font-size:min(21px,94cqw)}
+.key-row [data-legend="2"] .key-legend{font-size:min(18px,71cqw)}
+.key-row [data-legend="3"] .key-legend{font-size:min(16px,49cqw)}
+.key-row [data-legend="4"] .key-legend{font-size:min(16px,32cqw)}
+.key-row [data-delete-key] .key-legend{font-size:min(24px,91cqw)}
+@media(max-width:480px){
+  .key-row [data-legend="1"] .key-legend{font-size:min(18px,94cqw)}
+  .key-row [data-legend="2"] .key-legend{font-size:min(15px,71cqw)}
+  .key-row [data-legend="3"] .key-legend{font-size:min(14px,49cqw)}
+  .key-row [data-legend="4"] .key-legend{font-size:min(14px,32cqw)}
+  .key-row [data-delete-key] .key-legend{font-size:min(20px,91cqw)}
+}
