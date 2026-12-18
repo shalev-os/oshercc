@@ -164,3 +164,16 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
   #keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],#keys .key-row.utilities button,#keys .key-row:nth-child(7) button,.tools button,.tools input{background:#4b4e57;border-color:#30333b}
 }
+/* Match one Safari-neutral gray across the keyboard and tools, at rest. */
+#keys,.tools{--safari-glass:linear-gradient(172deg,rgba(132,132,138,.49),rgba(116,116,122,.50));--safari-base:#f3f3f5;background-color:var(--safari-base);background-image:none}
+.tools{border-radius:.5rem}
+#keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],#keys .key-row button[data-delete-key],#keys .key-row.utilities button,#keys .key-row:nth-child(7) button,.tools button,.tools input{
+  background:var(--safari-glass);color:#17171a;border-color:#a0a0a7;
+  box-shadow:inset 0 1px 0 #ffffff66,0 1px 1px #20212615
+}
+.tools input{caret-color:#17171a}.tools input::placeholder{color:#35353d}
+#keys .key-row button:active,#keys .key-row button[aria-pressed="true"],#keys .key-row.utilities button:active,#keys .key-row:nth-child(7) button:active,.tools button:active{background:#8e8e98;color:#111}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  #keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],#keys .key-row button[data-delete-key],#keys .key-row.utilities button,#keys .key-row:nth-child(7) button,.tools button,.tools input{background:#b7b7bc;border-color:#777780}
+  #keys .key-row button:active,#keys .key-row button[aria-pressed="true"],#keys .key-row.utilities button:active,#keys .key-row:nth-child(7) button:active,.tools button:active{background:#8e8e98;color:#111}
+}
