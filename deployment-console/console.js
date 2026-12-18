@@ -9,7 +9,7 @@ import { updateImprovementProposal } from "./improvement-proposal.js";
 import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
 import { integrityAlertEvidence } from "./integrity-alert.js";
 import { downloadFile } from "./download.js";
-import { updateOperationsEvents, updateOperationsStatus } from "./operations.js";
+import { updateOperationsEvents, updateOperationsStatus, updateOperationsTerminal } from "./operations.js";
 
 const byId = (id) => document.getElementById(id);
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -1020,7 +1020,7 @@ function renderTraffic(events, now, updated) {
   const bySite = new Map();
   for (const event of events) {
     const time = Date.parse(event.time);
-    if (event.component !== "Visits" || !(time >= now - 24 * hour && time <= now)) continue;
+    if (event.site === "ssh.osher.cc" || event.component !== "Visits" || !(time >= now - 24 * hour && time <= now)) continue;
 
     if (!bySite.has(event.site)) bySite.set(event.site, { loads: 0, clientErrors: 0, serverErrors: 0, times: [] });
     const counts = bySite.get(event.site);
@@ -1044,10 +1044,23 @@ function renderTraffic(events, now, updated) {
     }
     return row;
   });
+  const terminalNotMeasured = liveMode;
+  if (terminalNotMeasured) {
+    const row = document.createElement("tr");
+    row.id = "traffic-terminal-unmeasured";
+    const label = document.createElement("th");
+    label.scope = "row";
+    label.textContent = "ssh.osher.cc";
+    row.append(label);
+    const coverage = row.insertCell();
+    coverage.colSpan = 3;
+    coverage.textContent = "Not collected at this origin";
+    rows.push(row);
+  }
   byId("traffic-rows").replaceChildren(...rows);
   byId("traffic-table").hidden = !rows.length;
   const empty = byId("traffic-empty");
-  empty.hidden = !!rows.length;
+  empty.hidden = rows.length > Number(terminalNotMeasured);
   const message = updated ? "No retained page loads in the last 24 hours" : "Log snapshot unavailable";
   if (empty.textContent !== message) empty.textContent = message;
 }
@@ -1465,6 +1478,7 @@ export function startLive() {
       onTerminalEvidence: view => {
         terminalEvidence = view;
         terminalSiteCard.update(view);
+        updateOperationsTerminal(view);
         renderReadiness();
       },
     });

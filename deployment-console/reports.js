@@ -10,6 +10,7 @@ const time = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle:
 const count = new Intl.NumberFormat();
 const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const rowLimit = 20;
+const terminalDomain = "ssh.osher.cc";
 let context;
 let summary;
 
@@ -96,14 +97,27 @@ function draw() {
     return;
   }
 
-  const { events, source, updated, start, end, table, action } = context;
+  const { events, updated, start, end, table, action } = context;
+  const terminal = location.hostname === "deploy.osher.cc" ? terminalDomain : null;
+  const source = context.source === terminalDomain && !terminal ? "" : context.source;
+  const terminalScope = terminal && (!source || source === terminal);
+  const siteDomains = context.siteDomains.filter(domain =>
+    (!source || source === domain) && (terminal || domain !== terminalDomain));
+  if (terminalScope && !siteDomains.includes(terminal)) siteDomains.push(terminal);
   const components = [report.component].flat();
   const matches = events.filter(event =>
+    (!source || source === event.site) && (terminal || event.site !== terminalDomain) &&
+    // Terminal Actions only packages the UI; require collector-recorded deployment for its trigger report.
+    (report.id !== "publish-triggers" || event.site !== terminalDomain || event.component === "Deploy") &&
     (!report.component || components.includes(event.component)) && report.match(event));
-  const rows = summarize(matches, report, context.siteDomains);
+  const rows = summarize(matches, report, siteDomains);
   const format = value => value === null ? "—" : `${decimal.format(value)} ${report.unit}`;
 
-  scope.textContent = `${source || "All sources"} · last ${(end - start) / 3600000} hours · ${count.format(matches.length)} matching retained events`;
+  const noTerminalTrigger = report.id === "publish-triggers" && terminalScope && !matches.some(event => event.site === terminal);
+  const terminalCoverage = noTerminalTrigger
+    ? " · No terminal deploy trigger retained. GitHub packaging is not a deploy."
+    : "";
+  scope.textContent = `${source || "All sources"} · last ${(end - start) / 3600000} hours · ${count.format(matches.length)} matching retained events${terminalCoverage}`;
   table("report-summary", [
     "Source", ...(report.dimension ? [dimensions[report.dimension]] : []), "Events",
     ...(report.measure ? ["Samples", "Average", "P95", "Maximum"] : []),

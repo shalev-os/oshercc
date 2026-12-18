@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { terminalDeploymentStatus, terminalLiveStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
+import { terminalDeploymentStatus, terminalPackagingIncidents, terminalServingEvidence, terminalLiveStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
 
 const terminalRepo = "shalev-os/osher-terminal";
 const terminalSHA = "b".repeat(40);
@@ -58,6 +58,19 @@ assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedPro
 assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedProof.fallback,result:"drift"}},fixedTime).publication,"Publication unverified");
 assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedProof.fallback,checked_at:fixedTime-26*3600_000-1}},fixedTime).publication,"Publication unverified");
 assert.equal(terminalAvailability(installedProof.fallback,fixedTime),"unverified");
+assert.equal(terminalServingEvidence(installedProof, fixedTime).revision, terminalSHA);
+assert.equal(terminalServingEvidence({fallback:{...installedProof.fallback, result:"drift"}}, fixedTime), null);
+assert.equal(terminalServingEvidence(installedProof, fixedTime+26*3600_000+1), null);
+assert.equal(terminalServingEvidence({...terminalProof, observed_at:fixedTime+1}, fixedTime), null);
+const failedTerminalPackage = {...terminalPackage, runs:[{...terminalPackage.runs[0], conclusion:"failure"}]};
+assert.equal(terminalPackagingIncidents(failedTerminalPackage, fixedTime).entries[0].site, "ssh.osher.cc");
+assert.equal(terminalPackagingIncidents(terminalPackage, fixedTime).entries.length, 0);
+assert.equal(terminalPackagingIncidents(failedTerminalPackage, fixedTime + 300_001).available, false);
+for (const patch of [{event:"pull_request"}, {head_branch:"dev"}, {path:"another.yml"},
+  {head_repository:{full_name:"fork/staged"}}, {conclusion:"cancelled"}, {status:"in_progress"}]) {
+  const runs = [{...failedTerminalPackage.runs[0], ...patch}];
+  assert.equal(terminalPackagingIncidents({...failedTerminalPackage,runs}, fixedTime).entries.length, 0);
+}
 
 const live = process.argv.includes("--live");
 const pilotPreview = process.argv.includes("--pilot-preview");
@@ -211,6 +224,9 @@ try {
   assert.equal(byId("refresh"), null);
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
   assert.equal(githubChecks, live ? 1 : 0);
+  assert.equal(byId("terminal-incident-source").hidden, !live);
+  assert.equal([...byId("operations-source").options].some(o => o.value === "ssh.osher.cc"), live);
+  assert.equal(byId("operations-incident-source").options[1].textContent, live ? "ssh.osher.cc" : "Private terminal");
   if (live) {
     assert.equal(byId("sites").querySelectorAll(".site-card").length, snapshot.sites.length + 1);
     assert.match(byId("terminal-production-site").textContent, /ssh\.osher\.cc/);
@@ -219,6 +235,22 @@ try {
     assert.equal(byId("terminal-production-site").querySelector(".badge").textContent, "Live");
     assert.equal(byId("terminal-production-site").querySelector(".site-url").getAttribute("href"), "https://ssh.osher.cc/");
     assert.match(byId("release-readiness-heading").closest("section").textContent, /ssh\.osher\.cc.*Live · origin\/server.*Terminal availability unverified/);
+    const incidentSource = byId("operations-incident-source");
+    incidentSource.value = "terminal";
+    incidentSource.dispatchEvent(new window.Event("change"));
+    assert.match(byId("operations-incidents").textContent, /No Terminal packaging failures reported/);
+    incidentSource.value = "";
+    incidentSource.dispatchEvent(new window.Event("change"));
+    const terminalVerification = [...byId("operations-verification").querySelectorAll("tbody tr")].find(row => row.cells[0].textContent === "ssh.osher.cc");
+    assert.equal(terminalVerification.cells[1].textContent, terminalSHA.slice(0,12));
+    assert.equal(terminalVerification.cells[2].textContent, "Listener verified");
+    assert.match(terminalVerification.cells[3].textContent, /^Installed revision matched approved release/);
+    const operationsSource = byId("operations-source");
+    operationsSource.value = "ssh.osher.cc";
+    operationsSource.dispatchEvent(new window.Event("change"));
+    assert.equal(byId("operations-verification").querySelectorAll("tbody tr").length, 1);
+    operationsSource.value = "";
+    operationsSource.dispatchEvent(new window.Event("change"));
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
     assert.match(byId("terminal-deployment-progress").textContent,/^ssh\.osher\.cc.*Live/);
     assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Live/);
@@ -387,7 +419,10 @@ if (live) {
   await new Promise(setImmediate);
   assert.equal(byId("connection").textContent, "Live");
   assert.equal(aiCapabilityChecks, 1, "The optional AI capability is checked once at startup");
-  assert.equal(byId("traffic-table").hidden, true);
+  assert.equal(byId("traffic-table").hidden, false);
+  assert.equal(byId("traffic-terminal-unmeasured").cells[0].textContent,"ssh.osher.cc");
+  assert.equal(byId("traffic-terminal-unmeasured").cells[1].textContent,"Not collected at this origin");
+  assert.equal(byId("traffic-terminal-unmeasured").cells[1].colSpan,3);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
   assert.equal(byId("live").textContent, "2/4");
@@ -551,6 +586,7 @@ if (live) {
   assert.equal(byId("attention-next").hidden, true);
   assert.equal(byId("traffic-table").hidden, false);
   assert.equal(byId("traffic-rows").rows.length, 3);
+  assert.equal(byId("traffic-terminal-unmeasured"),null, "Public demo cannot expose the private endpoint.");
   const consoleTraffic = [...byId("traffic-rows").rows].find(row => row.cells[0].textContent === "console.example");
   assert.deepEqual([...consoleTraffic.cells].map(cell => cell.textContent), ["console.example", "1", "0 / 0", "9 ms"]);
   assert.equal(byId("sites").firstElementChild.querySelector(".build-window-note").textContent, "The fallback timer checks for a validated release.");
@@ -793,8 +829,20 @@ assert.match(operations("freshness").textContent, /Status API/);
 assert.equal(byId("reliability-export").disabled, false);
 if (live) {
   assert.match(operations("budget").textContent, /No retained HTTP responses/);
+  const rows = name => [...operations(name).querySelectorAll("tbody tr")].map(row =>
+    [...row.cells].map(cell => cell.textContent));
+  assert.deepEqual(rows("budget").find(row => row[0] === "ssh.osher.cc"),
+    ["ssh.osher.cc", "—", "—", "—", "—", "Not collected"]);
+  assert.deepEqual(rows("comparison").find(row => row[0] === "ssh.osher.cc HTTP metrics"),
+    ["ssh.osher.cc HTTP metrics", "Not collected", "Not collected", "—"]);
+  for (const section of ["pages", "codes", "slow"]) {
+    assert.ok(rows(section).some(row => row.includes("ssh.osher.cc") && row.includes("Not collected")));
+  }
 } else {
   scenario("reliability");
+  for (const section of ["budget", "comparison", "pages", "codes", "slow"]) {
+    assert.doesNotMatch(operations(section).textContent, /ssh\.osher\.cc/);
+  }
   changeOperations("range", "1");
   const row = (name, label) => [...operations(name).querySelectorAll("tbody tr")]
     .find(item => item.cells[0].textContent === label);
@@ -917,12 +965,32 @@ assert.deepEqual(reportTables.get("report-summary"), [
   ["osher.cc", "GitHub Actions", "1"],
   ["deploy.osher.cc", "No trigger event retained", "0"],
   ["mazonhaosher.co.il", "No trigger event retained", "0"],
+  ...(live ? [["ssh.osher.cc", "No trigger event retained", "0"]] : []),
 ]);
 assert.equal(reportTables.get("report-events").length, 1);
+assert.equal(byId("report-scope").textContent.includes("GitHub packaging is not a deploy"), live);
 renderReports({ ...reportFixture, source: "mazonhaosher.co.il", events: [], siteDomains: ["mazonhaosher.co.il"] });
 assert.deepEqual(reportTables.get("report-summary"), [["mazonhaosher.co.il", "No trigger event retained", "0"]]);
 renderReports({ ...reportFixture, events: [...reportFixture.events, { ...recordedTrigger, site: "mazonhaosher.co.il" }] });
 assert.deepEqual(reportTables.get("report-summary").find(row => row[0] === "mazonhaosher.co.il"), ["mazonhaosher.co.il", "GitHub Actions", "1"]);
+const terminalReportTrigger = { ...recordedTrigger, site: "ssh.osher.cc", component: "Deploy", details: { trigger: "Manual deployment" } };
+const terminalReportPackage = { ...recordedTrigger, site: "ssh.osher.cc" };
+const terminalReportVisit = { ...terminalReportPackage, component: "Visits" };
+if (live) {
+  renderReports({ ...reportFixture, source: "ssh.osher.cc", events: [recordedTrigger, terminalReportPackage, terminalReportVisit] });
+  assert.deepEqual(reportTables.get("report-summary"), [["ssh.osher.cc", "No trigger event retained", "0"]]);
+  assert.deepEqual(reportTables.get("report-events"), []);
+  assert.match(byId("report-scope").textContent, /ssh\.osher\.cc.*0 matching retained events/);
+  renderReports({ ...reportFixture, source: "ssh.osher.cc", events: [terminalReportPackage, terminalReportVisit, terminalReportTrigger] });
+  assert.deepEqual(reportTables.get("report-summary"), [["ssh.osher.cc", "Manual deployment", "1"]]);
+  assert.deepEqual(reportTables.get("report-events").map(row => row.slice(1,3)), [["ssh.osher.cc","Deploy"]]);
+  assert.doesNotMatch(byId("report-scope").textContent, /No terminal deploy trigger/);
+} else {
+  renderReports({ ...reportFixture, source: "ssh.osher.cc", siteDomains: ["ssh.osher.cc"], events: [terminalReportTrigger] });
+  assert.deepEqual(reportTables.get("report-summary"), []);
+  assert.deepEqual(reportTables.get("report-events"), []);
+  assert.doesNotMatch(byId("report-scope").textContent, /ssh\.osher\.cc/);
+}
 assert.equal(byId("live").closest(".metrics-availability").dataset.state, live ? "attention" : "online");
 assert.equal(byId("building").parentElement.parentElement, byId("fallback").parentElement.parentElement);
 
