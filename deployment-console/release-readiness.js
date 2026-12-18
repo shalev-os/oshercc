@@ -113,21 +113,26 @@ export function renderReleaseReadiness({ hostname }, anchor, data) {
     field.title = "Historical passed publication check for this release, not current site health.";
   }
   if (view.status.textContent !== result.snapshot) view.status.textContent = result.snapshot;
-  const next = JSON.stringify(result.cards);
+  const terminal = data.terminal ?? {};
+  const availability = terminal.availability === "online" ? "Authenticated terminal online"
+    : terminal.availability === "offline" ? "Authenticated terminal offline" : "Terminal availability unverified";
+  const terminalCard = { domain: "ssh.osher.cc", name: "ssh.osher.cc", online: availability,
+    build: terminal.packaging ?? "Packaging status unavailable", attention: terminal.availability === "offline",
+    details: [["Publication", terminal.publication ?? "Publication unverified"],
+      ["Evidence", terminal.evidence ?? "No current verified serving revision for the terminal."],
+      ["Fallback", terminal.timer ?? "Fallback timer unverified"]] };
+  const rows = [...result.cards, terminalCard].sort((a, b) => Number(b.attention) - Number(a.attention));
+  const next = JSON.stringify(rows);
   if (view.last === next) return;
   view.last = next;
-  if (!result.cards.length) {
-    view.cards.replaceChildren(node(doc, "li", "No service status has been collected yet."));
-    return;
-  }
-  view.cards.replaceChildren(...result.cards.map(row => {
+  view.cards.replaceChildren(...rows.map(row => {
     const card = node(doc, "li");
     card.dataset.attention = String(row.attention);
     const heading = node(doc, "h3", row.name);
     const marker = node(doc, "p", row.online + " · " + row.build);
     marker.className = "release-readiness-state";
     const details = node(doc, "dl");
-    for (const [term, value] of [["Reported release", row.release], ["Last deploy check", row.check], ["Publication evidence", row.proof]]) {
+    for (const [term, value] of row.details ?? [["Reported release", row.release], ["Last deploy check", row.check], ["Publication evidence", row.proof]]) {
       details.append(node(doc, "dt", term), node(doc, "dd", value));
     }
     card.append(heading, marker, details);
