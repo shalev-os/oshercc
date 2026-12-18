@@ -85,6 +85,30 @@ class KeylessDeliveryTests(unittest.TestCase):
             self.assertIsNone(stager.read_delivery("deploy.osher.cc", root / "artifacts", now=157))
             self.assertEqual(stat.S_IMODE((root / "artifacts/osher.cc.json").stat().st_mode), 0o640)
 
+    def test_each_single_delivery_writes_only_its_own_manifest(self):
+        for keep, remove, target in (
+            ("Site", "Console", "osher.cc"),
+            ("Console", "Site", "deploy.osher.cc"),
+        ):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                headers = self.headers()
+                del headers["X-Osher-" + remove + "-Id"]
+                del headers["X-Osher-" + remove + "-Url"]
+                self.assertEqual(receiver.record_delivery(headers, "osher.cc", root, now=100), (target,))
+                self.assertEqual({p.name for p in (root / "artifacts").iterdir()}, {target + ".json"})
+                if keep == "Console":
+                    with self.assertRaises(ValueError):
+                        receiver.record_delivery(headers, "mazonhaosher.co.il", root, now=100)
+
+    def test_incomplete_pair_writes_neither_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            headers = self.headers()
+            del headers["X-Osher-Site-Url"]
+            with self.assertRaises(stager.ReleaseError):
+                receiver.record_delivery(headers, "osher.cc", Path(d), now=100)
+            self.assertFalse((Path(d) / "artifacts").exists())
+
     def test_rejects_cross_site_duplicates_and_untrusted_storage_origins(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

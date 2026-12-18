@@ -83,7 +83,7 @@ globalThis.fetch = async (url, options) => {
       head_sha: "a".repeat(40), head_repository: { full_name: repo },
       event: "push", run_started_at: time, created_at: time, status: "completed", conclusion: "success" };
     const send = { ...built, id: 42, path: ".github/workflows/trigger-linux-deploy.yml",
-      event: "workflow_run", conclusion: "failure" };
+      event: "workflow_run", source_run_id: 41, conclusion: "failure" };
     return { ok: true, json: async () => ({ schema: 1, repos: { [repo]: { runs: [built, send], fetched: Date.now() } } }) };
   }
   if (url === "/api/event-explain") {

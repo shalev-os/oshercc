@@ -29,6 +29,10 @@ def record_delivery(headers, site, runtime_dir, now=None, *, group_id=None):
         selected.append(("deploy.osher.cc", "Console"))
     elif values["Console-Id"] or values["Console-Url"]:
         raise ValueError("Unexpected console artifact")
+    # Both complete pairs remain valid for in-flight releases using the old workflow.
+    selected = [(target, key) for target, key in selected if values[key + "-Id"] or values[key + "-Url"]]
+    if not selected:
+        raise ValueError("No artifact was supplied")
     deliveries = []
     stamp = int(time.time() if now is None else now)
     for target, key in selected:
@@ -54,4 +58,4 @@ def record_delivery(headers, site, runtime_dir, now=None, *, group_id=None):
             file.chmod(0o640)
         for target, _ in deliveries:
             os.replace(Path(tmp) / (target + ".json"), inbox / (target + ".json"))
-    return True
+    return tuple(target for target, _ in deliveries)

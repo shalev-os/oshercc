@@ -2,14 +2,16 @@ const repos = {
   "shalev-os/oshercc": { sites: ["osher.cc", "deploy.osher.cc"], workflow: "deploy.yml" },
   "shalev-os/mazonhaosher": { sites: ["mazonhaosher.co.il"], workflow: "deploy.yml" },
 };
+const workflowFor = (repo, domain) => domain === "deploy.osher.cc" ? "deploy-dashboard.yml" : repos[repo].workflow;
+
 export function deploymentWorkflow(domain) {
   for (const [repo, config] of Object.entries(repos)) {
     if (config.sites.includes(domain)) {
       return {
-        href: "https://github.com/" + repo + "/actions/workflows/" + config.workflow,
+        href: "https://github.com/" + repo + "/actions/workflows/" + workflowFor(repo, domain),
         label: config.sites.length > 1 ? "Deploy via GitHub" : "Build in GitHub",
         note: config.sites.length > 1
-          ? "In GitHub, choose Run workflow on main. This starts the shared build for the portfolio and dashboard."
+          ? "In GitHub, choose Run workflow on main. This builds and deploys only this site."
           : "In GitHub, choose Run workflow on main to build this site. Check publication separately.",
       };
     }
@@ -40,16 +42,18 @@ const steps = new Map([
   ["Deliver expiring GitHub artifact links", "Sending build to server"],
 ]);
 
-export function selectGitHubRuns(repo, rows) {
+export function selectGitHubRuns(repo, rows, domain) {
   if (!Object.hasOwn(repos, repo)) return {};
   const list = (Array.isArray(rows) ? rows : []).filter(run => run && run.head_branch === "main"
     && validId(run.id) && validSha(run.head_sha) && run.head_repository?.full_name === repo);
   const order = (a, b) => (Date.parse(b.created_at) - Date.parse(a.created_at)) || b.id - a.id;
-  const build = list.filter(run => workflowName(run) === ".github/workflows/" + repos[repo].workflow
+  const build = list.filter(run => workflowName(run) === ".github/workflows/" + workflowFor(repo, domain)
     && ["push", "workflow_dispatch", "schedule"].includes(run.event)).sort(order)[0];
   const delivery = build && list.filter(run => run.head_sha === build.head_sha
     && workflowName(run) === ".github/workflows/trigger-linux-deploy.yml"
-    && run.event === "workflow_run" && Date.parse(run.created_at) >= Date.parse(build.run_started_at)).sort(order)[0];
+    && run.event === "workflow_run"
+    && (run.source_run_id === build.id || (repo !== "shalev-os/oshercc" && run.source_run_id == null))
+    && Date.parse(run.created_at) >= Date.parse(build.run_started_at)).sort(order)[0];
   return { build, delivery };
 }
 
@@ -109,7 +113,11 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
     for (const { repo, domain, state, detail, actions, delivery } of elements) {
       const sites = Array.isArray(siteState) ? siteState.filter(s => s.domain === domain) : [];
       const trustedSites = sites.length === 1 ? sites : [];
-      const value = githubRunStatus(records.get(repo), trustedSites, now());
+      const record = records.get(repo);
+      const pair = record && selectGitHubRuns(repo, record.runs, domain);
+      const job = record?.jobs?.find(item => item.run_id === pair?.build?.id)
+        ?? (record?.job?.run_id === pair?.build?.id ? record?.job : null);
+      const value = githubRunStatus(record && { ...record, ...pair, job }, trustedSites, now());
       if (state.textContent !== value.headline) state.textContent = value.headline;
       if (detail.textContent !== value.detail) detail.textContent = value.detail;
       actions.textContent = value.id ? "Build run" : "GitHub Actions";
@@ -138,9 +146,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
           records.set(repo, { error: true, fetched: now() });
           continue;
         }
-        const pair = selectGitHubRuns(repo, snapshot.runs);
-        const job = snapshot.job?.run_id === pair.build?.id ? snapshot.job : null;
-        records.set(repo, { ...pair, job, fetched: snapshot.fetched });
+        records.set(repo, { runs: snapshot.runs, job: snapshot.job, jobs: Array.isArray(snapshot.jobs) ? snapshot.jobs : [], fetched: snapshot.fetched });
       }
     } catch {
       for (const repo of Object.keys(repos)) {

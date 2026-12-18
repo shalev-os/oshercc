@@ -1,8 +1,9 @@
 name: Trigger Linux deployment
+run-name: Deliver build ${{ github.event.workflow_run.id }}
 
 on:
   workflow_run:
-    workflows: [Validate static site]
+    workflows: [Build Osher Portfolio, Build Deployment Console]
     types: [completed]
     branches: [main]
 
@@ -27,5 +28,6 @@ jobs:
       - name: Deliver expiring GitHub artifact links
         env:
           GH_ARTIFACT_READ_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_WORKFLOW: ${{ github.event.workflow_run.name }}
           BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
         run: python3 ops/artifact-deployment/send_artifact_delivery.py

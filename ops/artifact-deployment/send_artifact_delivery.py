@@ -15,6 +15,12 @@ DEST = {
     "shalev-os/mazonhaosher": "https://mazonhaosher.co.il/_ops/deploy",
 }
 
+BUILDS = {
+    ("shalev-os/oshercc", "Build Osher Portfolio"): ("deploy.yml", "site", "Site"),
+    ("shalev-os/oshercc", "Build Deployment Console"): ("deploy-dashboard.yml", "console", "Console"),
+    ("shalev-os/mazonhaosher", "Validate static site"): ("deploy.yml", "site", "Site"),
+}
+
 @contextmanager
 def http_phase(label):
     try:
@@ -47,16 +53,16 @@ def main():
     dest = DEST[repo]
     credential = os.environ["GH_ARTIFACT_READ_TOKEN"]
     requested = int(os.environ["BUILD_RUN_ID"])
+    workflow, prefix, field = BUILDS[(repo, os.environ["BUILD_WORKFLOW"])]
     with http_phase("GitHub build lookup"):
         sha = main_sha(repo, credential)
-        run = pick_run(object_at(f"/repos/{repo}/actions/workflows/deploy.yml/runs?branch=main&head_sha={sha}&per_page=20",
+        run = pick_run(object_at(f"/repos/{repo}/actions/workflows/{workflow}/runs?branch=main&head_sha={sha}&per_page=20",
                                  credential), sha, repo)
     if not run or run["id"] != requested:
         print("The triggering build is no longer the successful build for main. Nothing sent.")
         return
     with http_phase("GitHub artifact listing"):
         packed = object_at(f"/repos/{repo}/actions/runs/{requested}/artifacts?per_page=100", credential)
-    targets = [("site", "Site")] + ([("console", "Console")] if repo.endswith("/oshercc") else [])
     headers = {"X-Osher-Run": str(requested), "X-Osher-Commit": sha}
     # Mint OIDC first so artifact links are only minted once the request is ready to send.
     oidc_uri = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&" + urllib.parse.urlencode({"audience": dest})
@@ -66,11 +72,10 @@ def main():
     with http_phase("GitHub OIDC"), urllib.request.urlopen(oidc_req, timeout=8) as f:
         import json
         oidc = json.load(f)["value"]
-    for prefix, field in targets:
-        aid, _, _ = pick_artifact(packed, f"{prefix}-{sha}-{run['run_attempt']}")
-        headers["X-Osher-" + field + "-Id"] = str(aid)
-        with http_phase("GitHub signed URL"):
-            headers["X-Osher-" + field + "-Url"] = signed_url(repo, aid, credential)
+    aid, _, _ = pick_artifact(packed, f"{prefix}-{sha}-{run['run_attempt']}")
+    headers["X-Osher-" + field + "-Id"] = str(aid)
+    with http_phase("GitHub signed URL"):
+        headers["X-Osher-" + field + "-Url"] = signed_url(repo, aid, credential)
     # Block redirects; do not send signed URLs or OIDC to any other origin.
     from stage_actions_release import OPENER
     req = urllib.request.Request(dest, headers=headers, data=b"", method="POST")

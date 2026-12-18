@@ -9,7 +9,7 @@ const build = { id: 3, path: ".github/workflows/deploy.yml", head_branch: "main"
   head_repository: { full_name: repo }, event: "push", created_at: "2026-12-17T21:44:01Z",
   run_started_at: "2026-12-17T21:44:45Z", status: "completed", conclusion: "success" };
 const delivery = { ...build, id: 4, path: ".github/workflows/trigger-linux-deploy.yml",
-  event: "workflow_run", created_at: "2026-12-17T21:45:15Z", conclusion: "failure" };
+  event: "workflow_run", source_run_id: 3, created_at: "2026-12-17T21:45:15Z", conclusion: "failure" };
 const snapshot = (extra = {}) => ({ build, delivery, fetched: now, ...extra });
 
 describe("GitHub build status", () => {
@@ -70,7 +70,7 @@ it("keeps the portfolio and dashboard publication status separate", async () => 
     const section = document.createElement("section");
     const get = vi.fn(async () => new Response(JSON.stringify({
       schema: 1,
-      repos: { [repo]: { fetched: now, runs: [build, delivery] } },
+      repos: { [repo]: { fetched: now, runs: [build, delivery, { ...build, id: 7, path: ".github/workflows/deploy-dashboard.yml" }, { ...delivery, id: 8, source_run_id: 7 }] } },
     })));
     mountGitHubBuildStatus(section, () => [
       { domain: "osher.cc", release: head_sha },
@@ -90,7 +90,7 @@ it("keeps the portfolio and dashboard publication status separate", async () => 
 
 it("links only known sites to their exact manual build workflow", () => {
   expect(deploymentWorkflow("osher.cc")?.href).toBe("https://github.com/shalev-os/oshercc/actions/workflows/deploy.yml");
-  expect(deploymentWorkflow("deploy.osher.cc")?.href).toBe(deploymentWorkflow("osher.cc")?.href);
+  expect(deploymentWorkflow("deploy.osher.cc")?.href).toBe("https://github.com/shalev-os/oshercc/actions/workflows/deploy-dashboard.yml");
   expect(deploymentWorkflow("mazonhaosher.co.il")?.label).toBe("Build in GitHub");
   expect(deploymentWorkflow("other.example")).toBeNull();
 });
