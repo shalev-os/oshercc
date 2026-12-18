@@ -177,13 +177,53 @@ const expandedMobileSites = new Set();
 const mobileNavigation = byId("mobile-navigation");
 let mobileNavigationTrigger;
 let mobileNavigationTarget;
-for (const trigger of document.querySelectorAll("[data-open-mobile-nav]")) {
-  trigger.addEventListener("click", () => {
-    if (mobileNavigation.open) return;
-    mobileNavigationTrigger = trigger;
-    mobileNavigation.showModal();
-  });
+const mobileNavigationTriggers = [...document.querySelectorAll("[data-open-mobile-nav]")];
+function openMobileNavigation(trigger) {
+  if (mobileNavigation.open) return;
+  mobileNavigationTrigger = trigger;
+  mobileNavigation.showModal();
 }
+for (const trigger of mobileNavigationTriggers) {
+  trigger.addEventListener("click", () => openMobileNavigation(trigger));
+}
+
+const drawerSwipeEdge = byId("mobile-nav-swipe-edge");
+const drawerSwipePanel = mobileNavigation.querySelector(".mobile-navigation-inner");
+let drawerSwipe;
+
+function startDrawerSwipe(event, opening) {
+  if (!mobileLayout?.matches || event.pointerType !== "touch" || !event.isPrimary ||
+      mobileNavigation.open === opening ||
+      event.target.closest?.("input, textarea, select, label, [contenteditable]")) return;
+  drawerSwipe = {id:event.pointerId, x:event.clientX, y:event.clientY, opening};
+}
+
+drawerSwipeEdge.addEventListener("pointerdown", event => startDrawerSwipe(event, true));
+drawerSwipePanel.addEventListener("pointerdown", event => startDrawerSwipe(event, false));
+window.addEventListener("pointerdown", event => {
+  if (drawerSwipe && event.pointerType === "touch" && event.pointerId !== drawerSwipe.id) drawerSwipe = undefined;
+}, {capture:true, passive:true});
+window.addEventListener("pointermove", event => {
+  if (!drawerSwipe || drawerSwipe.id !== event.pointerId) return;
+  const dx = Math.abs(event.clientX - drawerSwipe.x);
+  const dy = Math.abs(event.clientY - drawerSwipe.y);
+  if (dy > 16 && dy >= dx) drawerSwipe = undefined;
+}, {passive:true});
+window.addEventListener("pointercancel", event => {
+  if (drawerSwipe?.id === event.pointerId) drawerSwipe = undefined;
+});
+window.addEventListener("pointerup", event => {
+  if (!drawerSwipe || drawerSwipe.id !== event.pointerId) return;
+  const swipe = drawerSwipe;
+  drawerSwipe = undefined;
+  if (!mobileLayout?.matches || mobileNavigation.open === swipe.opening) return;
+  const dx = (event.clientX - swipe.x) * (swipe.opening ? 1 : -1);
+  const dy = Math.abs(event.clientY - swipe.y);
+  if (dx < 52 || dx < 1.5 * dy) return;
+  if (swipe.opening) openMobileNavigation(mobileNavigationTriggers[0]);
+  else mobileNavigation.close();
+}, {passive:true});
+
 mobileNavigation.querySelector("[data-close-mobile-nav]").addEventListener("click", () => mobileNavigation.close());
 mobileNavigation.addEventListener("click", event => {
   if (event.target === mobileNavigation) mobileNavigation.close();
