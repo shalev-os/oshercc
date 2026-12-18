@@ -195,7 +195,7 @@ function startDrawerSwipe(event, opening) {
   if (!mobileLayout?.matches || event.pointerType !== "touch" || !event.isPrimary ||
       mobileNavigation.open === opening ||
       event.target.closest?.("input, textarea, select, label, [contenteditable]")) return;
-  drawerSwipe = {id:event.pointerId, x:event.clientX, y:event.clientY, opening};
+  drawerSwipe = {id:event.pointerId, x:event.clientX, y:event.clientY, started:event.timeStamp, opening};
 }
 
 drawerSwipeEdge.addEventListener("pointerdown", event => startDrawerSwipe(event, true));
@@ -219,7 +219,9 @@ window.addEventListener("pointerup", event => {
   if (!mobileLayout?.matches || mobileNavigation.open === swipe.opening) return;
   const dx = (event.clientX - swipe.x) * (swipe.opening ? -1 : 1);
   const dy = Math.abs(event.clientY - swipe.y);
-  if (dx < 52 || dx < 1.5 * dy) return;
+  const duration = event.timeStamp - swipe.started;
+  const quick = duration >= 0 && duration <= 240;
+  if (dx < (quick ? 30 : 42) || dx < 1.35 * dy) return;
   if (swipe.opening) openMobileNavigation(mobileNavigationTriggers[0]);
   else mobileNavigation.close();
 }, {passive:true});
