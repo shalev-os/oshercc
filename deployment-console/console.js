@@ -1441,6 +1441,7 @@ export function startLive() {
   });
   liveMode = true;
   terminalSiteCard = buildTerminalSiteCard();
+  byId("sites").classList.add("has-private-terminal");
   byId("sites").append(terminalSiteCard.card);
   renderReadiness();
   byId("metrics-availability-label").textContent = "Services verified online";
