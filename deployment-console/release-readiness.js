@@ -40,6 +40,8 @@ export function releaseReadiness(sites, events, statusAt, logAt, unavailable = f
         : proofTime !== undefined ? "Passed at publication · " + utc(proofTime)
         : "No matching publication proof retained";
       return {
+        domain: site.domain,
+        proofTime,
         name: site.name || site.domain || "Unnamed service",
         release: serving?.slice(0, 12) || "Unknown",
         build, online, attention: site.failed === true || site.online === false,
@@ -86,6 +88,30 @@ export function renderReleaseReadiness({ hostname }, anchor, data) {
     panels.set(anchor, view);
   }
   const result = releaseReadiness(data.sites, data.events, data.statusAt, data.logAt, data.unavailable);
+  // Update the existing site cards when status or the independent event stream refreshes.
+  // Do this before the readiness panel's render shortcut: site cards may have been rebuilt.
+  const byDomain = new Map(result.cards.map(card => [card.domain, card]));
+  for (const row of anchor.querySelectorAll(".site-verification")) {
+    const card = byDomain.get(row.dataset.domain);
+    row.hidden = !card;
+    if (!card) continue;
+    const field = row.querySelector("dd");
+    if (card.proofTime === undefined) {
+      const message = card.proof.startsWith("Unknown") ? card.proof : "No matching verification retained";
+      if (field.textContent !== message) {
+        field.textContent = message;
+      }
+      field.title = card.proof;
+      continue;
+    }
+    const dateTime = new Date(card.proofTime).toISOString();
+    if (field.firstElementChild?.dateTime !== dateTime) {
+      const time = node(doc, "time", utc(card.proofTime));
+      time.dateTime = dateTime;
+      field.replaceChildren(time);
+    }
+    field.title = "Historical passed publication check for this release, not current site health.";
+  }
   if (view.status.textContent !== result.snapshot) view.status.textContent = result.snapshot;
   const next = JSON.stringify(result.cards);
   if (view.last === next) return;

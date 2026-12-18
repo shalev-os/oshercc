@@ -243,6 +243,7 @@ function renderSite(site) {
   } else {
     release.textContent = site.release?.slice(0, 7) || "—";
   }
+  select(".site-verification").dataset.domain = site.domain;
   select(".published").textContent = timestamp(site.published);
   select(".signal").textContent = timestamp(site.signal);
   select(".last-check").textContent = timestamp(site.lastCheck);
