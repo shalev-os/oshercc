@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily verification of the installed Osher Terminal release
+
+[Timer]
+OnCalendar=*-*-* 04:40:00 Asia/Jerusalem
+Persistent=yes
+AccuracySec=1min
+Unit=osher-terminal-fallback.service
+
+[Install]
+WantedBy=timers.target

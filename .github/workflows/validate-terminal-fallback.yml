@@ -1,0 +1,19 @@
+name: Validate Terminal fallback
+on:
+  pull_request:
+    paths:
+      - 'ops/terminal-fallback/**'
+      - '.github/workflows/validate-terminal-fallback.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline verification fixtures
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ops/terminal-fallback -v
+      - name: Validate systemd units and local schedule
+        run: |
+          systemd-analyze verify ops/terminal-fallback/osher-terminal-fallback.{service,timer,path}
+          systemd-analyze calendar '*-*-* 04:40:00 Asia/Jerusalem'
