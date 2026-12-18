@@ -81,10 +81,15 @@
           <button type="button" data-scenario="reliability" aria-pressed="false">Reliability investigation</button>
         </div>
       </div>
-      <div class="metrics" aria-label="Production summary">
-        <div><strong id="live">–</strong><span>Sites online</span></div>
-        <div><strong id="building">–</strong><span>Deploying</span></div>
-        <div><strong id="fallback">–</strong><span>Fallback timers</span></div>
+      <div class="metrics" role="group" aria-label="Production summary">
+        <div class="metrics-availability" id="metrics-availability">
+          <span class="metrics-dot" aria-hidden="true"></span>
+          <strong id="live">–</strong><span>Sites online</span>
+        </div>
+        <div class="metrics-secondary">
+          <span><strong id="building">–</strong> Deploying</span>
+          <span><strong id="fallback">–</strong> Fallback timers</span>
+        </div>
       </div>
       <section class="deploy-run-overview" id="deploy-run-overview" aria-labelledby="deploy-run-heading" hidden>
         <h2 id="deploy-run-heading" tabindex="-1">Deployment progress</h2>
@@ -142,7 +147,7 @@
       <div class="section-heading"><h2 id="activity-heading" tabindex="-1">Event log</h2><div class="event-heading-actions"><p id="event-stream" role="status" hidden></p><p id="event-update"></p></div></div>
       <div class="log-panel">
         <div id="live-controls" class="quick-controls" role="group" aria-label="Production log views" hidden>
-          <button type="button" data-live-view="overview">All events</button>
+          <button type="button" data-live-view="overview">Overview</button>
           <button type="button" data-live-view="builds">Builds</button>
           <button type="button" data-live-view="rollbacks">Rollbacks</button>
           <button type="button" data-live-view="integrity">Integrity alerts</button>
@@ -155,6 +160,7 @@
         </div>
         <div class="log-toolbar">
           <p class="log-count" id="event-count" role="status"></p>
+          <button type="button" id="include-routine-page-loads" aria-pressed="false">Include routine page loads</button>
           <button type="button" id="reset-empty-results" hidden>Reset filters</button>
           <button type="button" id="clear-filters" hidden>Clear filters</button>
         </div>
@@ -183,7 +189,6 @@
           </nav>
           <div class="log-shortcuts" id="source-breakdown" role="group" aria-label="Event counts by source" hidden></div>
           <div class="log-display-controls">
-            <button type="button" id="hide-page-loads" aria-pressed="false">Hide page loads</button>
             <button type="button" id="pinned-events" aria-pressed="false">Pinned only <span id="pinned-count">0</span></button>
             <button type="button" id="event-utc" aria-pressed="false">UTC timestamps</button>
             <button type="button" id="export-events" disabled>Export JSON</button>

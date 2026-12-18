@@ -38,7 +38,7 @@ function bucket(event, dimension) {
   }
 }
 
-function summarize(matches, report) {
+function summarize(matches, report, siteDomains) {
   const groups = new Map();
   for (const event of matches) {
     const group = bucket(event, report.dimension);
@@ -48,6 +48,14 @@ function summarize(matches, report) {
     row.count++;
     const value = event.details?.[report.measure];
     if (Number.isFinite(value) && value >= 0) row.values.push(value);
+  }
+  if (report.id === "publish-triggers") {
+    const observedSites = new Set(matches.map(event => event.site));
+    for (const source of siteDomains) {
+      if (!observedSites.has(source)) {
+        groups.set(JSON.stringify([source, null]), { source, group: null, count: 0, values: [] });
+      }
+    }
   }
   return [...groups.values()].map(({ values, ...group }) => {
     if (!report.measure) return group;
@@ -92,7 +100,7 @@ function draw() {
   const components = [report.component].flat();
   const matches = events.filter(event =>
     (!report.component || components.includes(event.component)) && report.match(event));
-  const rows = summarize(matches, report);
+  const rows = summarize(matches, report, context.siteDomains);
   const format = value => value === null ? "—" : `${decimal.format(value)} ${report.unit}`;
 
   scope.textContent = `${source || "All sources"} · last ${(end - start) / 3600000} hours · ${count.format(matches.length)} matching retained events`;
@@ -100,7 +108,7 @@ function draw() {
     "Source", ...(report.dimension ? [dimensions[report.dimension]] : []), "Events",
     ...(report.measure ? ["Samples", "Average", "P95", "Maximum"] : []),
   ], rows.slice(0, rowLimit).map(row => [
-    row.source, ...(report.dimension ? [row.group] : []), count.format(row.count),
+    row.source, ...(report.dimension ? [row.group ?? "No trigger event retained"] : []), count.format(row.count),
     ...(report.measure ? [count.format(row.samples), format(row.average), format(row.p95), format(row.max)] : []),
   ]), "No retained events match this report.", `Showing ${Math.min(rows.length, rowLimit)} of ${rows.length} groups by event count.`);
   table("report-events", ["Time", "Source", "Component", "Severity", "Event"],

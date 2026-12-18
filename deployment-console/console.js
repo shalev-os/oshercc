@@ -58,7 +58,7 @@ let matchingEvents = [];
 let sampledTime = Date.now();
 let clockOffset = 0;
 const severities = new Set();
-let hidePageLoads = false;
+let includeRoutinePageLoads = false;
 let relatedFilter = null;
 let investigation = null;
 let pinnedOnly = false;
@@ -599,6 +599,14 @@ function evidenceBrief(bounds) {
   ].join("\n");
 }
 
+// Keep all retained events for operations, reports and analytics. This only trims the default log view.
+function isRoutinePageLoad(event) {
+  const {httpStatus, originResponseMs} = event.details || {};
+  return event.component === "Visits" && event.level === "info" && event.message === "Page loaded"
+    && Number.isInteger(httpStatus) && httpStatus >= 200 && httpStatus < 300
+    && Number.isFinite(originResponseMs) && originResponseMs >= 0 && originResponseMs < 250;
+}
+
 function renderEvents() {
   const phrase = byId("event-query").value.trim().toLowerCase();
   const site = byId("event-site").value;
@@ -615,7 +623,12 @@ function renderEvents() {
     ? `${timeFormat.format(investigation.time)} · ${investigation.event.message}` : "";
   byId("related-filter").hidden = !relatedFilter;
   byId("related-value").textContent = relatedFilter ? `${relatedFilter.label} ${relatedFilter.value}` : "";
-  byId("hide-page-loads").setAttribute("aria-pressed", String(hidePageLoads));
+  const includeVisitsByScope = category === "Visits" || phrase.includes("page loaded")
+    || Boolean(relatedFilter || investigation || pinnedOnly);
+  const includeVisits = includeRoutinePageLoads || includeVisitsByScope;
+  const includeButton = byId("include-routine-page-loads");
+  includeButton.hidden = includeVisitsByScope;
+  includeButton.setAttribute("aria-pressed", String(includeRoutinePageLoads));
   byId("pinned-events").setAttribute("aria-pressed", String(pinnedOnly));
   byId("pinned-count").textContent = pinnedEvents.size;
   let entries = pinnedOnly ? [...pinnedEvents.values()] : eventEntries;
@@ -629,7 +642,7 @@ function renderEvents() {
     const matchesRelated = !relatedFilter || relatedFilter.fields.some(field =>
       event.details?.[field] === relatedFilter.value);
     const inInvestigation = !investigationBounds || (time >= investigationBounds[0] && time <= investigationBounds[1]);
-    return inInvestigation && (!hidePageLoads || event.component !== "Visits") && matchesRelated && inWindow && (!range || time >= sampledTime - range * hour) &&
+    return inInvestigation && (includeVisits || !isRoutinePageLoad(event)) && matchesRelated && inWindow && (!range || time >= sampledTime - range * hour) &&
       (!category || (category === hostErrors ? hostCategories.has(event.component) && event.level === "error" : event.component === category)) &&
       (!phrase || [event.message, event.site, event.component, JSON.stringify(event.details || {})]
         .some((value) => value.toLowerCase().includes(phrase)));
@@ -661,9 +674,11 @@ function renderEvents() {
   const rows = matchingEvents.slice(0, visibleCount);
   byId("event-count").textContent = matchingEvents.length
     ? `Showing ${rows.length} of ${matchingEvents.length} events`
-    : pinnedOnly && !pinnedEvents.size ? "No pinned events" : "No matching events";
+    : pinnedOnly && !pinnedEvents.size ? "No pinned events"
+      : !includeVisits && entries.some(isRoutinePageLoad) ? "No matching events. Routine page loads are hidden."
+      : "No matching events";
   const filtersActive = Boolean(phrase || site || category || range || selectedWindow !== null ||
-    relatedFilter || severities.size || hidePageLoads || pinnedOnly || investigation);
+    relatedFilter || severities.size || includeRoutinePageLoads || pinnedOnly || investigation);
   byId("reset-empty-results").hidden = !filtersActive || matchingEvents.length > 0;
   byId("clear-filters").hidden = !filtersActive || matchingEvents.length === 0;
   const showMore = byId("show-more");
@@ -924,7 +939,10 @@ export function renderStatus(data) {
     trackDeployObservations(sites, data.sampled);
     commandSnapshot = { sites, security, host: data.host, sampled: data.sampled };
   }
-  byId("live").textContent = sites.filter((site) => site.online).length + "/" + sites.length;
+  const onlineCount = sites.filter(site => site.online).length;
+  byId("live").textContent = sites.length ? onlineCount + "/" + sites.length : "–";
+  byId("metrics-availability").dataset.state = !sites.length ? "unknown"
+    : onlineCount === sites.length ? "online" : "attention";
   byId("building").textContent = sites.filter((site) => site.deploying).length;
   const independentSites = sites.filter(site => !site.sharedTimer && !site.manualDeploy);
   byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
@@ -1127,7 +1145,7 @@ function clearEventFilters() {
   endInvestigation();
   for (const id of ["event-query", "event-site", "event-category", "event-range"]) byId(id).value = "";
   severities.clear();
-  hidePageLoads = false;
+  includeRoutinePageLoads = false;
   selectedWindow = null;
   relatedFilter = null;
   pinnedOnly = false;
@@ -1187,8 +1205,8 @@ byId("clear-related").addEventListener("click", () => {
   resetEventRows();
   byId("event-query").focus();
 });
-byId("hide-page-loads").addEventListener("click", () => {
-  hidePageLoads = !hidePageLoads;
+byId("include-routine-page-loads").addEventListener("click", () => {
+  includeRoutinePageLoads = !includeRoutinePageLoads;
   resetEventRows();
 });
 byId("pinned-events").addEventListener("click", () => {
