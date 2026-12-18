@@ -21,3 +21,16 @@ sudo python3 ops/github-telemetry/register_terminal_release.py \
 The administrator-supplied evidence is a trust boundary. The registrar rejects invalid or stale input, compares the four observed hashes with the installed fixed path and the exact immutable GitHub revision using allowlisted URLs, then atomically writes a root-owned local observation. Mixed revisions and inconsistent bytes do not register. The collector checks file ownership and freshness independently, never reads caller-supplied paths, and emits only the verified SHA, source and observation time. Observations age out in five minutes and **do not renew automatically**; an authorized verifier must repeat the protected observation. Do not weaken Access or add a credential to avoid that requirement.
 
 A read-only fixture runs without a server or network: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ops/github-telemetry`.
+
+## Terminal availability and the private 4-service headline
+
+Publication and packaging never establish an interactive session. To attest `online`, an authorized administrator must use the existing protected terminal and complete an actual benign command round trip, e.g. run `printf '%s\\n' "terminal-roundtrip-ok"` and see the unique output and returned prompt. Verify the status at the time of the check; do not use a retained session screenshot, static page, 200 for a static asset, service status alone, or Access login/403. For `offline`, positively verify a terminal service failure through the existing protected route and independent admin evidence; an unknown authorization/network error is **unverified**, not offline.
+
+A local administrator can, from the reviewed checkout, register that observation:
+
+```sh
+sudo python3 ops/github-telemetry/register_terminal_availability.py \
+  --state online --observed-at "$OBSERVED_AT_UNIX_SECONDS" --attest-authenticated-check
+```
+
+This writes a different root-owned record from publication. It emits only `interfaces["osher-terminal"].availability` containing the source, state and observed time through the same existing private route. The health observation expires after two minutes and is never automatically renewed from a package, release, cache, log, or access denial. No new probe credential or polling bypass is added. For continuous 4/4, a separately authorized recurring authenticated probe would have to report a fresh real round trip; until then an unverified terminal legitimately stays outside the numerator. The public demo remains unchanged.
