@@ -58,11 +58,71 @@ function updateCommandCenter() {
   renderCommandCenter(byId("command-center"), commandSnapshot && { ...commandSnapshot, eventsUpdated },
     { stale: byId("connection").dataset.stale === "true" });
 }
+let terminalSiteCard = null;
+let terminalEvidence = null;
+
+function buildTerminalSiteCard() {
+  const card = document.createElement("article");
+  card.id = "terminal-production-site";
+  card.className = "card site-card";
+  const node = (tag, text, parent = card) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  };
+  const top = node("div", "");
+  top.className = "card-top";
+  const icon = node("span", ">_", top);
+  icon.className = "site-mark";
+  icon.setAttribute("aria-hidden", "true");
+  const badge = node("span", "Availability unverified", top);
+  badge.className = "badge";
+  node("h3", "ssh.osher.cc");
+  const link = node("a", "Open private web terminal");
+  link.className = "site-url";
+  link.href = "https://ssh.osher.cc/";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  const toggle = node("button", "Details");
+  toggle.className = "mobile-site-details";
+  toggle.type = "button";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-label", "Release details for ssh.osher.cc");
+  toggle.addEventListener("click", () => toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true")));
+  const details = node("dl", "");
+  const field = (name, initial) => {
+    const group = node("div", "", details);
+    node("dt", name, group);
+    return node("dd", initial, group);
+  };
+  const publication = field("Publication", "Publication unverified");
+  const packaging = field("Packaging", "Packaging status unavailable");
+  const timer = field("Fallback", "Fallback timer unverified");
+  const actions = node("div", "");
+  actions.className = "site-actions";
+  const packagingLink = node("a", "Packaging workflow", actions);
+  packagingLink.className = "workflow";
+  packagingLink.href = "https://github.com/shalev-os/osher-terminal/actions/workflows/package-terminal-design.yml";
+  packagingLink.target = "_blank";
+  packagingLink.rel = "noopener noreferrer";
+  const update = view => {
+    badge.textContent = view.availability === "online" ? "Online" : view.availability === "offline" ? "Offline" : "Availability unverified";
+    badge.dataset.tone = view.availability === "online" ? "ok" : view.availability === "offline" ? "error" : "warn";
+    publication.textContent = view.publication;
+    packaging.textContent = view.packaging;
+    timer.textContent = view.timer;
+    packagingLink.href = view.actionsUrl;
+    packagingLink.textContent = view.actionsUrl.includes("/runs/") ? "Packaging run" : "Packaging workflow";
+  };
+  return { card, update };
+}
+
 function renderReadiness() {
   if (!liveMode) return;
   renderReleaseReadiness(location, byId("sites"), {
     sites: improvementSites, events: eventEntries, statusAt: commandSnapshot?.sampled, logAt: eventsUpdated,
-    unavailable: byId("connection").dataset.stale === "true",
+    unavailable: byId("connection").dataset.stale === "true", terminal: terminalEvidence,
   });
 }
 function renderImprovement() {
@@ -1010,7 +1070,11 @@ export function renderStatus(data) {
   const independentSites = sites.filter(site => !site.sharedTimer && !site.manualDeploy);
   if (liveMode) updatePrivateFallbackHeadline();
   else byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
-  byId("sites").replaceChildren(...sites.map(renderSite));
+  const siteGrid = byId("sites");
+  if (terminalSiteCard) {
+    for (const child of Array.from(siteGrid.children)) if (child !== terminalSiteCard.card) child.remove();
+    terminalSiteCard.card.before(...sites.map(renderSite));
+  } else siteGrid.replaceChildren(...sites.map(renderSite));
   byId("sample").textContent = "Updated " + timestamp(data.sampled);
   const audit = byId("audit-status");
   audit.textContent = security.auditActive ? "Active" : "Inactive";
@@ -1376,6 +1440,9 @@ export function startLive() {
     if (target?.tagName === "DETAILS") target.open = true;
   });
   liveMode = true;
+  terminalSiteCard = buildTerminalSiteCard();
+  byId("sites").append(terminalSiteCard.card);
+  renderReadiness();
   byId("metrics-availability-label").textContent = "Services verified online";
   byId("terminal-availability-headline").hidden = false;
   const gitSection = document.createElement("section");
@@ -1392,6 +1459,11 @@ export function startLive() {
       terminalVerification: byId("terminal-release-verification"),
       onTerminalAvailability: updatePrivateOnlineHeadline,
       onTerminalTimer: updatePrivateFallbackHeadline,
+      onTerminalEvidence: view => {
+        terminalEvidence = view;
+        terminalSiteCard.update(view);
+        renderReadiness();
+      },
     });
   updateDeploymentProgress();
   primeEventAiAvailability();
