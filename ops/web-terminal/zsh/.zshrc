@@ -20,7 +20,13 @@ _osher_prompt() {
   fi
   local result='%F{green}❯%f'
   if (( last != 0 )); then result="%F{red}× ${last} ❯%f"; fi
-  PROMPT='%F{green}◆%f %20>…>%~%>>'"${label}"$'\n'"${result} "
+  PROMPT='%F{blue}◆ osher%f %F{cyan}▸%f %20>…>%~%>>'"${label}"$'\n'"${result} "
 }
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd _osher_prompt
+# One welcome per shell, including when the config is applied to an existing shell.
+if [[ -z ${_osher_welcomed-} ]]; then
+  typeset -g _osher_welcomed=1
+  print -P -- $'\n%F{blue}%B◆ Welcome to Osher%b%f'
+  print -P -- $'%F{cyan}  SERVER  /  ZSH%f\n'
+fi
