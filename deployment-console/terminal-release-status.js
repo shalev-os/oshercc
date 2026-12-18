@@ -24,11 +24,22 @@ export function terminalDeploymentStatus(snapshot, proof, now = Date.now()) {
   const verified = proof?.source === "verified-origin" && proof.verified === true
     && sha(proof.release) && fresh(proof.observed_at, now);
   const matching = verified && (!packed || latest.head_sha === proof.release);
-  const publication = matching ? "Publication verified" : "Publication unverified";
-  const evidence = !verified ? "No current verified serving revision for the terminal."
+  const origin = proof?.fallback;
+  const fallbackChecked = origin?.source === "verified-installed-origin"
+    && Number.isSafeInteger(origin.checked_at) && origin.checked_at <= now
+    && now-origin.checked_at <= 26*3600_000;
+  const installedMatches = fallbackChecked && origin.result === "matched" && sha(origin.release)
+    && (!packed || latest.head_sha === origin.release);
+  const publication = matching ? "Publication verified" : installedMatches ? "Origin verified" : "Publication unverified";
+  const evidence = !verified ? installedMatches
+    ? "Installed origin revision " + origin.release.slice(0,7) + " matched the approved release at "
+      + new Date(origin.checked_at).toISOString() + ". Authenticated browser availability is checked separately."
+    : fallbackChecked && origin.result === "drift" ? "Installed assets differ from the approved release."
+    : fallbackChecked && origin.result === "matched" && packed ? "The latest package is not verified live."
+    : "No current verified serving revision for the terminal."
     : "Verified serving revision " + proof.release.slice(0,7) + "."
       + (matching ? "" : " The latest package is not verified live.");
-  return {packaging, publication, evidence, matching, id:latest?.id};
+  return {packaging, publication, evidence, matching:matching || installedMatches, id:latest?.id};
 }
 
 const websites = ["osher.cc", "deploy.osher.cc", "mazonhaosher.co.il"];
@@ -40,6 +51,24 @@ export function terminalAvailability(observation, now = Date.now()) {
     && now - observation.observed_at <= 120_000
     && ["online", "offline"].includes(observation.state)
     ? observation.state : "unverified";
+}
+
+export function terminalFallbackTimer(observation, now = Date.now()) {
+  return observation?.active === true && Number.isSafeInteger(observation.observed_at)
+    && now - 90_000 <= observation.observed_at && observation.observed_at <= now
+    && Number.isSafeInteger(observation.next_at) && now < observation.next_at
+    && observation.next_at <= now + 48*3600_000 ? observation.next_at : null;
+}
+
+export function privateFallbackSummary(sites, terminalNext) {
+  const source = Array.isArray(sites) ? sites : [];
+  const timers = websites.map(domain => {
+    const entries = source.filter(row => row?.domain === domain);
+    return entries.length === 1 && typeof entries[0].timer === "boolean" ? entries[0].timer : null;
+  });
+  const hasSample = timers.some(value => value !== null) || terminalNext !== null;
+  const active = timers.filter(value => value === true).length + Number(terminalNext !== null);
+  return (hasSample ? active : "–") + "/4";
 }
 
 export function privateOnlineSummary(sites, terminal) {
@@ -57,7 +86,7 @@ export function privateOnlineSummary(sites, terminal) {
   };
 }
 
-export function mountPrivateTerminalRelease(container, card, verification, onAvailability) {
+export function mountPrivateTerminalRelease(container, card, verification, onAvailability, onTimer) {
   const row = document.createElement("details"), summary = document.createElement("summary");
   const name = document.createElement("strong"), publication = document.createElement("span");
   const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
@@ -77,6 +106,11 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
     const proof = snapshot?.interfaces && Object.hasOwn(snapshot.interfaces,terminalKey) ? snapshot.interfaces[terminalKey] : null;
     const available = terminalAvailability(proof?.availability,now);
     onAvailability?.(available);
+    const next = terminalFallbackTimer(proof?.timer,now);
+    onTimer?.(next);
+    card.querySelector("[data-terminal-timer]").textContent = next
+      ? "Fallback timer · " + new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Jerusalem"}).format(next) + " (Israel)"
+      : "Fallback timer unverified";
     card.querySelector("[data-terminal-availability]").textContent = privateOnlineSummary([],available).terminal;
     const view = terminalDeploymentStatus(repo,proof,now);
     publication.textContent = view.publication;

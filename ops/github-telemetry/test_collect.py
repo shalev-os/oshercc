@@ -3,11 +3,30 @@ import stat
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, runs_for
+from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, read_terminal_fallback, read_terminal_timer, runs_for
 
 from register_terminal_availability import verified_availability
 
 class CollectorTest(unittest.TestCase):
+    def test_terminal_timer_requires_enabled_active_and_future_run(self):
+        base = "LoadState=loaded\nActiveState=active\nUnitFileState=enabled\n"
+        scheduled = "NextElapseUSecRealtime=Thu 1970-01-01 00:20:00 UTC\n"
+        def observe(raw, code=0):
+            return read_terminal_timer(1000,run=lambda *args, **kwargs: SimpleNamespace(returncode=code,stdout=raw))
+        self.assertEqual(observe(base+scheduled),{"active":True,"observed_at":1000000,"next_at":1200000})
+        self.assertEqual(observe(base.replace("enabled","disabled")+scheduled)["active"],False)
+        self.assertIsNone(observe(base+"NextElapseUSecRealtime=n/a\n"))
+        self.assertIsNone(observe(base+scheduled,1))
+
+    def test_terminal_origin_result_rejects_future_old_and_untrusted(self):
+        data = dict(schema=1,source="verified-installed-origin",checked_at=100000000,result="matched",release="a"*40)
+        with patch("collect.read_terminal_record",return_value=data):
+            self.assertEqual(read_terminal_fallback(100000)["release"],"a"*40)
+            self.assertIsNone(read_terminal_fallback(99999))
+            self.assertIsNone(read_terminal_fallback(100000+26*3600+1))
+        with patch("collect.read_terminal_record",return_value={**data,"source":"github"}):
+            self.assertIsNone(read_terminal_fallback(100000))
+
     def test_filters_sources_and_steps_then_reuses_cache(self):
         calls=[]
         def fetch(path):

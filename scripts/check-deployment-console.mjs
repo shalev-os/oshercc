@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { terminalDeploymentStatus, terminalAvailability, privateOnlineSummary } from "../deployment-console/terminal-release-status.js";
+import { terminalDeploymentStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
 
 const terminalRepo = "shalev-os/osher-terminal";
 const terminalSHA = "b".repeat(40);
@@ -19,6 +19,15 @@ assert.equal(privateOnlineSummary(countedSites,"offline").terminal,"Terminal off
 assert.equal(privateOnlineSummary([...countedSites,countedSites[0]],"online").count,"3/4");
 assert.equal(privateOnlineSummary([...countedSites,{domain:"other.test",online:true}],"unverified").count,"3/4");
 assert.equal(privateOnlineSummary([],"unverified").count,"–/4");
+const activeTimer = { active:true, observed_at:at, next_at:at+60_000 };
+const timerSites = countedSites.map(site=>({...site,timer:true}));
+assert.equal(terminalFallbackTimer(activeTimer,at),activeTimer.next_at);
+assert.equal(terminalFallbackTimer({...activeTimer,active:false},at),null);
+assert.equal(terminalFallbackTimer({...activeTimer,next_at:at},at),null);
+assert.equal(terminalFallbackTimer({...activeTimer,observed_at:at-90001},at),null);
+assert.equal(privateFallbackSummary(timerSites,activeTimer.next_at),"4/4");
+assert.equal(privateFallbackSummary(timerSites,null),"3/4");
+assert.equal(privateFallbackSummary([],null),"–/4");
 const fixedTime = Date.parse("2026-12-18T18:00:00.000Z");
 const terminalRun = (created_at) => ({id:52, path:".github/workflows/package-terminal-design.yml",
   head_branch:"main", head_sha:terminalSHA, head_repository:{full_name:terminalRepo}, event:"push",
@@ -33,6 +42,13 @@ assert.equal(terminalDeploymentStatus(terminalPackage,{...terminalProof,release:
 assert.equal(terminalDeploymentStatus(terminalPackage,{...terminalProof,observed_at:fixedTime-300001},fixedTime).publication,"Publication unverified");
 assert.equal(terminalDeploymentStatus(terminalPackage,{...terminalProof,source:"github"},fixedTime).publication,"Publication unverified");
 assert.equal(terminalDeploymentStatus({ ...terminalPackage,runs:[{...terminalPackage.runs[0],event:"pull_request"}]},null,fixedTime).id,undefined);
+
+const installedProof = { fallback:{source:"verified-installed-origin",release:terminalSHA,result:"matched",checked_at:fixedTime} };
+assert.equal(terminalDeploymentStatus(terminalPackage,installedProof,fixedTime).publication,"Origin verified");
+assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedProof.fallback,release:"c".repeat(40)}},fixedTime).publication,"Publication unverified");
+assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedProof.fallback,result:"drift"}},fixedTime).publication,"Publication unverified");
+assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedProof.fallback,checked_at:fixedTime-26*3600_000-1}},fixedTime).publication,"Publication unverified");
+assert.equal(terminalAvailability(installedProof.fallback,fixedTime),"unverified");
 
 const live = process.argv.includes("--live");
 const pilotPreview = process.argv.includes("--pilot-preview");
@@ -119,7 +135,10 @@ globalThis.fetch = async (url, options) => {
     return { ok: true, json: async () => ({ schema: 1, repos: {
       [repo]: { runs: [built, send], fetched: Date.now() },
       [terminalRepo]: { runs: [terminalRun(time)], fetched: Date.now() },
-    } }) };
+    }, interfaces: { "osher-terminal": {
+      fallback:{...installedProof.fallback,checked_at:Date.now()},
+      timer:{active:true,observed_at:Date.now(),next_at:Date.now()+60_000},
+    } } }) };
   }
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
@@ -184,10 +203,12 @@ try {
   assert.equal(githubChecks, live ? 1 : 0);
   if (live) {
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
-    assert.match(byId("terminal-deployment-progress").textContent,/^Osher Terminal.*Publication unverified/);
-    assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Publication unverified/);
+    assert.match(byId("terminal-deployment-progress").textContent,/^Osher Terminal.*Origin verified/);
+    assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Origin verified/);
     assert.equal(byId("terminal-release-verification").hidden,false);
-    assert.match(byId("terminal-release-verification").textContent,/No current verified serving revision/);
+    assert.match(byId("terminal-release-verification").textContent,/Installed origin revision/);
+    assert.match(byId("private-terminal-release").querySelector("[data-terminal-timer]").textContent,/Fallback timer ·/);
+    assert.equal(byId("fallback").textContent,"2/4");
     assert.equal(byId("terminal-deployment-progress").querySelector("a").href,"https://github.com/shalev-os/osher-terminal/actions/runs/52");
   } else {
     assert.equal(byId("terminal-deployment-progress"),null);

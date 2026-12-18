@@ -4,9 +4,11 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -129,6 +131,47 @@ def read_terminal_availability(now, registry=TERMINAL_PUBLICATION_DIR):
         return None
     return {"source":"authenticated-terminal-roundtrip","state":data["state"],"observed_at":t}
 
+TERMINAL_FALLBACK_DIR = Path("/var/lib/osher-terminal-fallback")
+TERMINAL_FALLBACK_UNIT = "osher-terminal-fallback.timer"
+
+def read_terminal_fallback(now, registry=TERMINAL_FALLBACK_DIR):
+    record = read_terminal_record(registry, "fallback.json")
+    if not isinstance(record, dict) or set(record) != {"schema", "source", "checked_at", "result", "release"}:
+        return None
+    at, result, sha = record["checked_at"], record["result"], record["release"]
+    if (type(record["schema"]) is not int or record["schema"] != 1
+        or record["source"] != "verified-installed-origin" or type(at) is not int
+        or not now*1000-26*3600_000 <= at <= now*1000
+        or result not in ("matched", "drift", "unverified")
+        or (result in ("matched", "drift") and not (isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40}", sha)))
+        or (sha is not None and not (isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40}", sha)))):
+        return None
+    return {k: record[k] for k in ("source", "checked_at", "result", "release")}
+
+def read_terminal_timer(now, run=subprocess.run):
+    try:
+        result = run(["/usr/bin/systemctl", "show", "--no-pager", "--timestamp=utc",
+                      "--property=LoadState,ActiveState,UnitFileState,NextElapseUSecRealtime", TERMINAL_FALLBACK_UNIT],
+                     env={"PATH":"/usr/bin:/bin","LANG":"C","LC_ALL":"C","TZ":"UTC"},
+                     capture_output=True, text=True, timeout=2, check=False)
+        if result.returncode != 0:
+            return None
+        fields = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+        active = fields.get("LoadState") == "loaded" and fields.get("ActiveState") == "active" and fields.get("UnitFileState") == "enabled"
+        if not active:
+            return {"observed_at":now*1000, "active":False, "next_at":None}
+        raw_next = fields.get("NextElapseUSecRealtime", "")
+        formatted = re.fullmatch(r"[A-Za-z]{3} (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC", raw_next)
+        if not formatted:
+            return None
+        next_at = datetime.fromisoformat(formatted.group(1) + "+00:00")
+        next_ms = int(next_at.timestamp() * 1000)
+        if not now*1000 < next_ms <= now*1000+48*3600_000:
+            return None
+        return {"observed_at":now*1000, "active":True, "next_at":next_ms}
+    except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
+        return None
+
 RUN_SPACING = 270  # At most 14 requests/repository in any rolling hour.
 JOB_HOUR_CAP = 6
 JOB_REVISIT = 300
@@ -155,7 +198,8 @@ def remember_job_checks(old, now):
     return [v for v in values if isinstance(v, list) and len(v)==2 and type(v[0]) is int and
             0 < v[0] <= 2**53-1 and type(v[1]) is int and now-3600 < v[1] <= now][-JOB_HOUR_CAP:]
 
-def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability):
+def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability,
+            fallback=read_terminal_fallback, timer=read_terminal_timer):
     if not isinstance(old, dict):
         old = {}
     raw_entries = old.get("repos")
@@ -229,6 +273,11 @@ def collect(old, now, get=request, publication=read_terminal_publication, availa
     health = availability(now)
     if health:
         proof = {**proof,"availability":health}
+    fallback_result, timer_result = fallback(now), timer(now)
+    if fallback_result:
+        proof["fallback"] = fallback_result
+    if timer_result:
+        proof["timer"] = timer_result
     return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
             "interfaces":{"osher-terminal":proof} if proof else {}}
 
