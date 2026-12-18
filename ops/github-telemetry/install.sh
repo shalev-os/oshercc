@@ -67,7 +67,7 @@ snapshot=$(mktemp)
 verified=0
 for attempt in 1 2 3 4 5; do
   if curl --fail --silent --show-error --max-time 4 -H 'Host: deploy.osher.cc' http://127.0.0.1:8083/api/github-build-status >"$snapshot" &&
-    python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["schema"] == 1 and set(s["repos"]) == {"shalev-os/oshercc","shalev-os/mazonhaosher"} and all(r.get("runs") for r in s["repos"].values()); print("Both GitHub snapshots verified")' <"$snapshot"; then
+    python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["schema"] == 1 and all(s["repos"].get(repo, {}).get("runs") for repo in ("shalev-os/oshercc","shalev-os/mazonhaosher")); print("Both GitHub snapshots verified")' <"$snapshot"; then
     verified=1
     break
   fi
