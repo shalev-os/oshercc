@@ -116,9 +116,9 @@ export function renderReleaseReadiness({ hostname }, anchor, data) {
   const terminal = data.terminal ?? {};
   const availability = terminal.availability === "online" ? "Authenticated terminal online"
     : terminal.availability === "offline" ? "Authenticated terminal offline" : "Terminal availability unverified";
-  const terminalCard = { domain: "ssh.osher.cc", name: "ssh.osher.cc", online: availability,
+  const terminalCard = { domain: "ssh.osher.cc", name: "ssh.osher.cc", online: terminal.live ? (terminal.availability === "online" ? "Live · authenticated browser" : "Live · origin/server") : availability,
     build: terminal.packaging ?? "Packaging status unavailable", attention: terminal.availability === "offline",
-    details: [["Publication", terminal.publication ?? "Publication unverified"],
+    details: [["Browser availability", availability], ["Publication", terminal.publication ?? "Publication unverified"],
       ["Evidence", terminal.evidence ?? "No current verified serving revision for the terminal."],
       ["Fallback", terminal.timer ?? "Fallback timer unverified"]] };
   const rows = [...result.cards, terminalCard].sort((a, b) => Number(b.attention) - Number(a.attention));
