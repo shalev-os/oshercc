@@ -118,6 +118,7 @@ export function mountKeyboard(root, send) {
       button.type = "button"; button.disabled = true;
       const face = keyFaces[item.label];
       button.textContent = face ? face[0] : item.label;
+      if (/^[a-z]$/.test(item.label) && item.shifted) button.classList.add("letter-key");
       if (face) { button.setAttribute("aria-label",face[1]); button.title=face[1]; button.classList.add("symbol-key"); }
       button.style.setProperty("--weight",item.weight);
       if (item.mod) button.dataset.mod = item.mod;
