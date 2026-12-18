@@ -131,3 +131,13 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
 }
 .key-row button.letter-key .key-legend{font-size:clamp(.955rem,2.68vw,1.255rem)}
 .key-row [data-delete-key] .key-legend svg{display:block;width:min(24px,85cqw);height:min(18px,66cqw);fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+/* Fourteen equal columns. Short rows center rather than stretching their keys. */
+#keys .key-row{--key-gap:.19rem;gap:var(--key-gap);justify-content:center}
+#keys .key-row button{flex:0 0 calc((100% - 13 * var(--key-gap)) / 14);min-width:0;container-type:normal;display:grid;place-items:center;position:relative;white-space:nowrap}
+#keys .key-row .key-legend{font:700 clamp(.955rem,2.68vw,1.255rem)/1 system-ui;max-width:none;min-width:0;justify-self:center}
+#keys .key-row .key-legend svg{width:1em;height:1em}
+#keys .key-row.utilities{overflow:visible;justify-content:center}
+@media(max-width:560px){
+  #keys .utilities [data-legend="2"] .key-legend,#keys .utilities [data-legend="3"] .key-legend{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scaleX(.82);font-variant-numeric:tabular-nums}
+  #keys .utilities [data-legend="3"] .key-legend{transform:translate(-50%,-50%) scaleX(.65)}
+}
