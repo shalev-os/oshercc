@@ -108,7 +108,7 @@ export default function SelectedWork() {
             </div>
           </div>
           <div className="selected-work__feature-copy">
-            <p className="selected-work__label selected-work__kind">04 <span aria-hidden="true">/</span> Infrastructure · Web terminal</p>
+            <p className="selected-work__label selected-work__kind">Infrastructure · Web terminal</p>
             <h3>Osher Terminal</h3>
             <p className="selected-work__description">A browser terminal with a full on-screen keyboard, scrollback search, and reconnect support. The public GitHub repository documents the project; the live terminal is private.</p>
             <ul className="selected-work__stack" aria-label="Osher Terminal technologies">
