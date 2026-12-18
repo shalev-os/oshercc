@@ -63,7 +63,7 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
   const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
   row.className = "deployment-status-row";
   row.id = "terminal-deployment-progress";
-  name.textContent = "4 · Osher Terminal";
+  name.textContent = "Osher Terminal";
   publication.className = "deployment-status-label";
   detail.className = "deployment-status-detail";
   actions.target = "_blank";
