@@ -105,9 +105,9 @@ export function mountKeyboard(root, send) {
   const mods = {shift:false,ctrl:false,alt:false,caps:false};
   const tracked = [];
   function paint() {
-    for (const [item,button] of tracked) {
+    for (const [item,button,legend] of tracked) {
       if (item.mod) button.setAttribute("aria-pressed",String(mods[item.mod]));
-      else if (item.shifted) button.textContent = (/^[a-z]$/.test(item.label) ? mods.shift !== mods.caps : mods.shift) ? item.shifted : item.label;
+      else if (item.shifted) legend.textContent = (/^[a-z]$/.test(item.label) ? mods.shift !== mods.caps : mods.shift) ? item.shifted : item.label;
     }
   }
   keyboardRows.forEach((items,index) => {
@@ -117,7 +117,12 @@ export function mountKeyboard(root, send) {
       const button = document.createElement("button");
       button.type = "button"; button.disabled = true;
       const face = keyFaces[item.label];
-      button.textContent = face ? face[0] : item.label;
+      const legend = document.createElement("span");
+      legend.className = "key-legend";
+      legend.textContent = face ? face[0] : item.label;
+      button.dataset.legend = String(Math.min(4, Array.from(legend.textContent).length));
+      if (item.label === "⌫" || item.label === "Del") button.dataset.deleteKey = "";
+      button.append(legend);
       if (/^[a-z]$/.test(item.label) && item.shifted) button.classList.add("letter-key");
       if (face) { button.setAttribute("aria-label",face[1]); button.title=face[1]; button.classList.add("symbol-key"); }
       button.style.setProperty("--weight",item.weight);
@@ -133,7 +138,7 @@ export function mountKeyboard(root, send) {
         else { send(terminalKeyBytes(item,mods)); mods.shift=mods.ctrl=mods.alt=false; }
         paint();
       });
-      tracked.push([item,button]); row.append(button);
+      tracked.push([item,button,legend]); row.append(button);
     }
     root.append(row);
   });
