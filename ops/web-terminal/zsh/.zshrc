@@ -40,3 +40,7 @@ if [[ -x "$_osher_starship_bin" && -r "$ZDOTDIR/starship.toml" ]]; then
 else
   add-zsh-hook precmd _osher_prompt
 fi
+# Starship needs prompt substitution even when this file is sourced again.
+if [[ -n ${_osher_starship_ready-} ]]; then
+  setopt prompt_subst
+fi
