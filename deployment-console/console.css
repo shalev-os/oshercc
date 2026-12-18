@@ -330,10 +330,21 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .mobile-menu-toggle,.mobile-navigation-header button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;background:var(--panel);border-color:var(--line);color:var(--ink)}
   /* Leave the outer native history-swipe zone alone; vertical touch scrolling still works. */
   .mobile-nav-swipe-edge{
-    display:block;position:fixed;z-index:8;right:max(20px,env(safe-area-inset-right,0px));
-    top:22%;bottom:22%;width:14px;touch-action:pan-y pinch-zoom;
+    display:grid;align-items:center;justify-items:end;position:fixed;z-index:8;right:max(20px,env(safe-area-inset-right,0px));
+    top:22%;bottom:22%;width:32px;touch-action:pan-y pinch-zoom;
   }
+  .mobile-nav-swipe-handle{
+    display:grid;place-items:center;width:44px;height:48px;padding:0;border:0;background:transparent;color:var(--ink)
+  }
+  .mobile-nav-swipe-handle svg{
+    box-sizing:content-box;width:16px;height:16px;padding:7px 3px;border-radius:999px;border:1px solid var(--line);
+    background:var(--panel);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round
+  }
+  .mobile-nav-swipe-handle:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-radius:12px}
   body:has(.mobile-navigation[open]) .mobile-nav-swipe-edge{display:none}
+  @media (hover:none) and (pointer:coarse) and (prefers-reduced-motion:no-preference){
+    .mobile-navigation[open]{animation:mobile-nav-arrive 160ms ease-out}
+  }
   .mobile-navigation[open]{
     display:block;position:fixed;inset:0 0 0 auto;touch-action:pan-y pinch-zoom;margin:0;width:min(88vw,23rem);max-width:none;
     height:100%;height:100dvh;max-height:100%;padding:0;border:0;border-left:1px solid var(--line);
@@ -541,3 +552,5 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .private-interface-actions a{font-size:.82rem;text-decoration:none;border:1px solid var(--control-line);border-radius:999px;padding:.4rem .72rem;background:var(--surface);color:var(--ink)}
 .private-interface-actions .private-interface-open{color:var(--accent);background:var(--selected);border-color:#b5c3fa;font-weight:650}
 @media(max-width:650px){.private-interface-actions{flex-basis:100%}.private-interface-actions a{flex:1 0 auto;text-align:center}}
+
+@keyframes mobile-nav-arrive{from{transform:translateX(12px);opacity:.84}to{transform:translateX(0);opacity:1}}
