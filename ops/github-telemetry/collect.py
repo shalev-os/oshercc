@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Collect public GitHub build summaries for fixed allowlisted repositories. No tokens."""
+import grp
 import json
 import os
 import re
@@ -320,20 +321,39 @@ def collect(old, now, get=request, publication=read_terminal_publication, availa
     return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
             "interfaces":{"osher-terminal":proof} if proof else {}}
 
-def main(path):
+def prepare_private_traffic_cache(fd, web_group):
+    if not web_group:
+        return False
+    try:
+        gid = grp.getgrnam(web_group).gr_gid
+        if gid == 0 or gid not in {os.getegid(), *os.getgroups()}:
+            return False
+        os.fchown(fd, -1, gid)
+        os.fchmod(fd, 0o640)
+        installed = os.fstat(fd)
+        return installed.st_gid == gid and stat.S_IMODE(installed.st_mode) == 0o640
+    except (KeyError, OSError, ValueError):
+        return False
+
+
+def main(path, web_group=None):
     try:
         old = json.loads(path.read_text())
     except (OSError, ValueError):
         old = {}
-    obj = collect(old, int(time.time()))
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
         try:
+            private_cache = prepare_private_traffic_cache(f.fileno(), web_group)
+            if not private_cache:
+                os.fchmod(f.fileno(), 0o644)
+            reader = read_terminal_traffic if private_cache else lambda now: None
+            obj = collect(old, int(time.time()), traffic=reader)
             json.dump(obj, f, separators=(",", ":"))
             f.flush()
-            os.fchmod(f.fileno(), 0o644)
             os.replace(f.name, path)
         finally:
             Path(f.name).unlink(missing_ok=True)
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    group = sys.argv[3] if len(sys.argv) == 4 and sys.argv[2] == "--traffic-web-group" else None
+    main(Path(sys.argv[1]), group)
