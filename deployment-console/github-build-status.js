@@ -6,7 +6,10 @@ const repos = {
     "mazonhaosher.co.il": "deploy.yml",
   } },
 };
-const workflowFor = (repo, domain) => repos[repo].workflows[domain];
+const workflowFor = (repo, domain) => {
+  const config = repos[repo];
+  return config.workflows[domain ?? config.sites[0]];
+};
 
 export function deploymentWorkflow(domain) {
   for (const [repo, config] of Object.entries(repos)) {
