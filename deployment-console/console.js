@@ -1472,7 +1472,6 @@ export function startLive() {
   paintGitHubBuilds = mountGitHubBuildStatus(gitSection,
     () => byId("connection").dataset.stale === "false" ? improvementSites : [], {
       terminalCard: byId("private-terminal-release"),
-      terminalVerification: byId("terminal-release-verification"),
       onTerminalAvailability: updatePrivateOnlineHeadline,
       onTerminalTimer: updatePrivateFallbackHeadline,
       onTerminalEvidence: view => {

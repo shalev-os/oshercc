@@ -130,7 +130,7 @@ export function terminalLiveStatus(matching, available, services, now) {
   return !!matching && (available === "online" || (available !== "offline" && terminalOriginAvailable(services,now)));
 }
 
-export function mountPrivateTerminalRelease(container, card, verification, onAvailability, onTimer, onEvidence) {
+export function mountPrivateTerminalRelease(container, card, onAvailability, onTimer, onEvidence) {
   const row = document.createElement("details"), summary = document.createElement("summary");
   const name = document.createElement("strong"), publication = document.createElement("span");
   const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
@@ -169,8 +169,6 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
       ? "runs/" + view.id : "workflows/package-terminal-design.yml");
     card.querySelector("[data-terminal-package]").textContent = view.packaging;
     card.querySelector("[data-terminal-publication]").textContent = state;
-    verification.querySelector("[data-terminal-proof]").textContent = view.publication + ". " + view.evidence;
-    verification.hidden = false;
     onEvidence?.({ live, incidents: terminalPackagingIncidents(repo, now), serving: terminalServingEvidence(proof, now),
       listener: terminalOriginAvailable(proof?.host_health, now), availability: available, packaging: view.packaging, publication: view.publication,
       evidence: view.evidence, timer: card.querySelector("[data-terminal-timer]").textContent, actionsUrl: actions.href });
