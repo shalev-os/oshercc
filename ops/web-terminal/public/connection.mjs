@@ -69,18 +69,17 @@ const key = (label, bytes, weight = 1) => ({label, bytes, weight});
 const pairRow = (plain, shifted) => [...plain].map((value, i) => ({label:value, shifted:shifted[i], weight:1}));
 const modifier = (label, mod, weight=1.3) => ({label, mod, weight});
 const keyboardRows = [
-  [key("Esc","\x1b"), ..."PQRS".split("").map((s,i)=>key("F"+(i+1),"\x1bO"+s)),
+  [key("Esc","\x1b",1.23), ..."PQRS".split("").map((s,i)=>key("F"+(i+1),"\x1bO"+s)),
     ...[15,17,18,19,20,21,23,24].map((n,i)=>key("F"+(i+5),"\x1b["+n+"~"))],
-  [...pairRow('`1234567890-=','~!@#$%^&*()_+')],
-  [key("Tab","\t",1.4), ...pairRow("qwertyuiop[]\\","QWERTYUIOP{}|")],
-  [modifier("Caps","caps",1.3), ...pairRow("asdfghjkl;'","ASDFGHJKL:\"")],
-  [modifier("⇧ Shift","shift",1.55), ...pairRow("zxcvbnm,./","ZXCVBNM<>?"), key("⌫","\x7f",1.55)],
-  [modifier("Ctrl","ctrl",1.1), modifier("Alt","alt",1.1), key("Space"," ",3.2),
-    key("←","\x1b[D"), key("↑","\x1b[A"), key("↓","\x1b[B"), key("→","\x1b[C"),
-    key("Enter","\r",1.45), key("Ctrl+C","\x03",1.2)],
-  [key("Ins","\x1b[2~"), key("Del","\x1b[3~"), key("Home","\x1b[H"), key("End","\x1b[F"),
-    key("PgUp","\x1b[5~"), key("PgDn","\x1b[6~")],
+  [...pairRow('`1234567890-=','~!@#$%^&*()_+'), key("⌫","\x7f",1.75)],
+  [key("Tab","\t",1.45), ...pairRow("qwertyuiop[]\\","QWERTYUIOP{}|")],
+  [modifier("Caps","caps",1.7), ...pairRow("asdfghjkl;'","ASDFGHJKL:\""), key("Enter","\r",1.65)],
+  [modifier("⇧ Shift","shift",2.1), ...pairRow("zxcvbnm,./","ZXCVBNM<>?"), modifier("⇧ Shift","shift",2.1)],
+  [modifier("Fn","fn",1), modifier("Ctrl","ctrl",1), modifier("Alt","alt",1), modifier("Command","cmd",1.25),
+    key("Space"," ",4.55), modifier("Command","cmd",1.25), modifier("Alt","alt",1),
+    key("←","\x1b[D"), key("↑","\x1b[A"), key("↓","\x1b[B"), key("→","\x1b[C")],
 ];
+const fnCodes = {"←":"\x1b[H","→":"\x1b[F","↑":"\x1b[5~","↓":"\x1b[6~","⌫":"\x1b[3~",Enter:"\x1b[2~"};
 export function terminalKeyBytes(item, mods) {
   if (item.bytes !== undefined) {
     const param = 1 + Number(mods.shift) + 2*Number(mods.alt) + 4*Number(mods.ctrl);
@@ -98,13 +97,13 @@ export function terminalKeyBytes(item, mods) {
   return (mods.alt ? "\x1b" : "") + (control ? String.fromCharCode(upper & 31) : ch);
 }
 const keyFaces = {
-  Esc:["Esc","Escape"], Ins:["⊕","Insert"], Ctrl:["⌃","Ctrl"], Alt:["⌥","Alt"], "Ctrl+C":["⌃C","Ctrl+C"],
-  Tab:["⇥","Tab"], Caps:["⇪","Caps Lock"], Enter:["↵","Enter"], "⇧ Shift":["⇧","Shift"],
-  Space:["␣","Space"], Del:["⌦","Delete"], Home:["↖","Home"], End:["↘","End"],
-  PgUp:["⇞","Page Up"], PgDn:["⇟","Page Down"],
+  Esc:["esc","Escape"], Ctrl:["⌃","Ctrl"], Alt:["⌥","Option"],
+  Command:["⌘","Command"], Fn:["fn","Fn"],
+  Tab:["⇥","Tab"], Caps:["⇪","Caps Lock"], Enter:["↵","Return"], "⇧ Shift":["⇧","Shift"],
+  Space:["","Space"],
 };
-export function mountKeyboard(root, send) {
-  const mods = {shift:false,ctrl:false,alt:false,caps:false};
+export function mountKeyboard(root, send, shortcuts={}) {
+  const mods = {shift:false,ctrl:false,alt:false,caps:false,fn:false,cmd:false};
   const tracked = [];
   function paint() {
     for (const [item,button,legend] of tracked) {
@@ -115,6 +114,8 @@ export function mountKeyboard(root, send) {
   keyboardRows.forEach((items,index) => {
     const row = document.createElement("div");
     row.className = "key-row" + (index === 0 ? " utilities" : "");
+    const arrows = document.createElement("div");
+    arrows.className = "arrow-cluster";
     for (const item of items) {
       const button = document.createElement("button");
       button.type = "button"; button.disabled = true;
@@ -149,11 +150,20 @@ export function mountKeyboard(root, send) {
       else if (item.label === "→") button.setAttribute("aria-label","Right");
       button.addEventListener("click",() => {
         if (item.mod) mods[item.mod] = !mods[item.mod];
-        else { send(terminalKeyBytes(item,mods)); mods.shift=mods.ctrl=mods.alt=false; }
+        else {
+          if (mods.fn && fnCodes[item.label]) send(fnCodes[item.label]);
+          else if (mods.cmd && item.label === "c") shortcuts.copy?.();
+          else if (mods.cmd && item.label === "v") shortcuts.paste?.();
+          else if (!mods.cmd) send(terminalKeyBytes(item,mods));
+          mods.shift=mods.ctrl=mods.alt=mods.fn=mods.cmd=false;
+        }
         paint();
       });
-      tracked.push([item,button,legend]); row.append(button);
+      tracked.push([item,button,legend]);
+      if (index===5 && /^[←↑↓→]$/.test(item.label)) arrows.append(button);
+      else row.append(button);
     }
+    if (arrows.childElementCount) row.append(arrows);
     root.append(row);
   });
   paint();
