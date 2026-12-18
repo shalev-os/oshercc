@@ -31,13 +31,39 @@ export function terminalDeploymentStatus(snapshot, proof, now = Date.now()) {
   return {packaging, publication, evidence, matching, id:latest?.id};
 }
 
-export function mountPrivateTerminalRelease(container, card, verification) {
+const websites = ["osher.cc", "deploy.osher.cc", "mazonhaosher.co.il"];
+
+export function terminalAvailability(observation, now = Date.now()) {
+  return observation?.source === "authenticated-terminal-roundtrip"
+    && Number.isSafeInteger(observation.observed_at)
+    && observation.observed_at <= now
+    && now - observation.observed_at <= 120_000
+    && ["online", "offline"].includes(observation.state)
+    ? observation.state : "unverified";
+}
+
+export function privateOnlineSummary(sites, terminal) {
+  const input = Array.isArray(sites) ? sites : [];
+  const observed = websites.map(domain => {
+    const rows = input.filter(row => row?.domain === domain);
+    return rows.length === 1 && typeof rows[0].online === "boolean" ? rows[0].online : null;
+  });
+  const confirmed = observed.filter(value=>value === true).length + (terminal === "online" ? 1 : 0);
+  const hasEvidence = observed.some(value=>value !== null) || ["online", "offline"].includes(terminal);
+  return {
+    count:(hasEvidence ? String(confirmed) : "–") + "/4",
+    state:confirmed === 4 ? "online" : (hasEvidence ? "attention" : "unknown"),
+    terminal:"Terminal " + (["online","offline"].includes(terminal) ? terminal : "availability unverified"),
+  };
+}
+
+export function mountPrivateTerminalRelease(container, card, verification, onAvailability) {
   const row = document.createElement("details"), summary = document.createElement("summary");
   const name = document.createElement("strong"), publication = document.createElement("span");
   const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
   row.className = "deployment-status-row";
   row.id = "terminal-deployment-progress";
-  name.textContent = "04 · Osher Terminal";
+  name.textContent = "4 · Osher Terminal";
   publication.className = "deployment-status-label";
   detail.className = "deployment-status-detail";
   actions.target = "_blank";
@@ -49,6 +75,9 @@ export function mountPrivateTerminalRelease(container, card, verification) {
   return (snapshot, now) => {
     const repo = snapshot?.repos && Object.hasOwn(snapshot.repos,terminalRepo) ? snapshot.repos[terminalRepo] : null;
     const proof = snapshot?.interfaces && Object.hasOwn(snapshot.interfaces,terminalKey) ? snapshot.interfaces[terminalKey] : null;
+    const available = terminalAvailability(proof?.availability,now);
+    onAvailability?.(available);
+    card.querySelector("[data-terminal-availability]").textContent = privateOnlineSummary([],available).terminal;
     const view = terminalDeploymentStatus(repo,proof,now);
     publication.textContent = view.publication;
     publication.dataset.tone = view.matching ? "healthy" : "muted";
