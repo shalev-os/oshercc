@@ -184,7 +184,7 @@ function render() {
   const sites = status.sites.filter(site => !source.value || source.value === site.domain);
   renderReports({
     events, start, end, updated: snapshot.updated, source: source.value, table,
-    siteDomains: sites.map(site => site.domain),
+    siteDomains: sites.map(site => site.domain), terminalTraffic: terminalEvidence?.traffic,
     action: event => button("Investigate", () => investigate(event), eventKey(event) + ":investigate"),
   });
   const verification = sites.map(site => {
@@ -288,7 +288,7 @@ export function updateOperationsStatus(data, openInvestigation) {
 
 export function updateOperationsTerminal(view) {
   if (!privateOperations) return;
-  const evidence = { incidents: view.incidents, serving: view.serving, listener: view.listener };
+  const evidence = { incidents: view.incidents, serving: view.serving, listener: view.listener, traffic: view.traffic };
   const key = JSON.stringify(evidence);
   if (key === terminalEvidenceKey) return;
   terminalEvidenceKey = key;
