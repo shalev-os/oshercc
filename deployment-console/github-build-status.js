@@ -4,6 +4,7 @@ const repos = {
   "shalev-os/oshercc": { sites: ["osher.cc", "deploy.osher.cc"], workflow: "deploy.yml" },
   "shalev-os/mazonhaosher": { sites: ["mazonhaosher.co.il"], workflow: "deploy.yml" },
 };
+const mazonRepo = "shalev-os/mazonhaosher";
 const workflowFor = (repo, domain) => domain === "deploy.osher.cc" ? "deploy-dashboard.yml" : repos[repo].workflow;
 
 export function deploymentWorkflow(domain) {
@@ -51,12 +52,15 @@ export function selectGitHubRuns(repo, rows, domain) {
   const order = (a, b) => (Date.parse(b.created_at) - Date.parse(a.created_at)) || b.id - a.id;
   const build = list.filter(run => workflowName(run) === ".github/workflows/" + workflowFor(repo, domain)
     && ["push", "workflow_dispatch", "schedule"].includes(run.event)).sort(order)[0];
-  const delivery = build && list.filter(run => run.head_sha === build.head_sha
-    && workflowName(run) === ".github/workflows/trigger-linux-deploy.yml"
-    && run.event === "workflow_run"
-    && (run.source_run_id === build.id || (repo !== "shalev-os/oshercc" && run.source_run_id == null))
-    && Date.parse(run.created_at) >= Date.parse(build.run_started_at)).sort(order)[0];
-  return { build, delivery };
+  const deliveryRuns = list.filter(run => workflowName(run) === ".github/workflows/trigger-linux-deploy.yml"
+    && run.event === "workflow_run" && Number.isFinite(Date.parse(run.created_at)));
+  const delivery = build && deliveryRuns.filter(run => run.head_sha === build.head_sha
+    && run.source_run_id === build.id && Date.parse(run.created_at) >= Date.parse(build.run_started_at)).sort(order)[0];
+  // Legacy catalog events lack a source build identifier. Keep them as standalone
+  // history only; a retry can package the same SHA under a different run ID.
+  const unlinked = repo === mazonRepo
+    ? deliveryRuns.filter(run => run.source_run_id == null).sort(order)[0] : undefined;
+  return unlinked ? { build, delivery, unlinked } : { build, delivery };
 }
 
 export function githubRunStatus(record, sites = [], now = Date.now()) {
@@ -119,21 +123,23 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
     const row = document.createElement("details"), summary = document.createElement("summary");
     const label = document.createElement("strong"), state = document.createElement("span");
     const info = document.createElement("div"), detail = document.createElement("p");
-    const actions = document.createElement("a"), delivery = document.createElement("a");
+    const actions = document.createElement("a"), delivery = document.createElement("a"), unlinked = document.createElement("a");
     row.className = "deployment-status-row";
     state.className = "deployment-status-label";
     info.className = "deployment-status-detail";
     label.textContent = domain;
     delivery.textContent = "Delivery run";
-    for (const link of [actions, delivery]) {
+    unlinked.textContent = "Unverified historical delivery";
+    unlinked.hidden = true;
+    for (const link of [actions, delivery, unlinked]) {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
     }
     summary.append(label, state);
-    info.append(detail, actions, delivery);
+    info.append(detail, actions, delivery, unlinked);
     row.append(summary, info);
     container.append(row);
-    return { repo, domain, state, detail, actions, delivery };
+    return { repo, domain, state, detail, actions, delivery, unlinked };
   }));
 
   const renderTerminal = terminalCard && terminalVerification
@@ -141,7 +147,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
   function render() {
     renderTerminal?.(terminalSnapshot,now());
     const siteState = siteSnapshot();
-    for (const { repo, domain, state, detail, actions, delivery } of elements) {
+    for (const { repo, domain, state, detail, actions, delivery, unlinked } of elements) {
       const sites = Array.isArray(siteState) ? siteState.filter(s => s.domain === domain) : [];
       const trustedSites = sites.length === 1 ? sites : [];
       const record = records.get(repo);
@@ -158,12 +164,16 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
       const current = !pair?.build || (Number.isFinite(Date.parse(site?.published)) && Date.parse(site.published) > Date.parse(pair.build.run_started_at) && site.release !== pair.build.head_sha);
       const ci = release && current ? "GitHub details for this release are not in the latest snapshot yet."
         : [value.headline, value.detail].filter(Boolean).join(". ");
-      const next = [release, ci].filter(Boolean).join(" ");
+      const historical = record && !record.error && now() - record.fetched <= freshnessLimit && pair?.unlinked?.id;
+      const next = [release, ci, historical ? "A historical delivery has no verified source build." : ""].filter(Boolean).join(" ");
       if (detail.textContent !== next) detail.textContent = next;
       actions.textContent = value.id ? (release && current ? "Previous build" : "Build run") : "GitHub Actions";
       actions.href = "https://github.com/" + repo + "/actions" + (value.id ? "/runs/" + value.id : "");
       delivery.hidden = !value.deliveryId;
       if (value.deliveryId) delivery.href = "https://github.com/" + repo + "/actions/runs/" + value.deliveryId;
+      unlinked.hidden = !historical;
+      if (historical) unlinked.href = "https://github.com/" + repo + "/actions/runs/" + historical;
+      else unlinked.removeAttribute("href");
     }
   }
 
