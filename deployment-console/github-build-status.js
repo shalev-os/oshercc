@@ -114,7 +114,7 @@ export function compactDeploymentStatus(site, record, value, now = Date.now()) {
   return { text: "Status unavailable", tone: "muted" };
 }
 
-export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now, terminalCard = null, terminalVerification = null, onTerminalAvailability = null, onTerminalTimer = null, onTerminalEvidence = null } = {}) {
+export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now, terminalCard = null, onTerminalAvailability = null, onTerminalTimer = null, onTerminalEvidence = null } = {}) {
   const records = new Map();
   let pollAt = 0;
   let busy = false;
@@ -142,8 +142,8 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
     return { repo, domain, state, detail, actions, delivery, unlinked };
   }));
 
-  const renderTerminal = terminalCard && terminalVerification
-    ? mountPrivateTerminalRelease(container,terminalCard,terminalVerification,onTerminalAvailability,onTerminalTimer,onTerminalEvidence) : null;
+  const renderTerminal = terminalCard
+    ? mountPrivateTerminalRelease(container,terminalCard,onTerminalAvailability,onTerminalTimer,onTerminalEvidence) : null;
   function render() {
     renderTerminal?.(terminalSnapshot,now());
     const siteState = siteSnapshot();
