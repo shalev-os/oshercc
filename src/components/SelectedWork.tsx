@@ -11,7 +11,7 @@ const releaseSteps = [
 
 const projects = [
   {
-    index: "01",
+    id: "portfolio",
     kind: "Personal portfolio · Infrastructure",
     title: "osher.cc",
     description: "osher.cc runs on Linux with Nginx behind Cloudflare Tunnel. My infrastructure also includes a separate Windows Server running IIS. GitHub Actions validates changes, and the Linux server automatically deploys the validated main branch. If the local health check fails, the server restores the previous release.",
@@ -20,7 +20,7 @@ const projects = [
     repository: "https://github.com/shalev-os/oshercc",
   },
   {
-    index: "02",
+    id: "mazon",
     kind: "Small business · Web catalogue",
     title: "Mazon HaOsher",
     description: "A Hebrew storefront for Almog’s handmade cookies, cakes, and desserts. Her photography anchors a browsable catalogue, with product details and a WhatsApp enquiry for each item.",
@@ -41,8 +41,8 @@ export default function SelectedWork() {
 
       <div className="selected-work__grid">
         {projects.map((project) => (
-          <article className="selected-work__project" key={project.index}>
-            {project.index === "01" ? (
+          <article className="selected-work__project" key={project.id}>
+            {project.id === "portfolio" ? (
               <div className="selected-work__visual selected-work__pipeline">
                 <p className="selected-work__diagram-heading"><span aria-hidden="true" /> Release path</p>
                 <ol className="selected-work__steps">
@@ -64,7 +64,7 @@ export default function SelectedWork() {
                 </div>
               </div>
             )}
-            <p className="selected-work__label selected-work__kind">{project.index} <span aria-hidden="true">/</span> {project.kind}</p>
+            <p className="selected-work__label selected-work__kind">{project.kind}</p>
             <h3>{project.title}</h3>
             <p className="selected-work__description">{project.description}</p>
             <ul className="selected-work__stack" aria-label={`${project.title} technologies`}>
@@ -81,7 +81,7 @@ export default function SelectedWork() {
             <img src={consolePreview} alt="Deployment Console demo with site health metrics and scenario controls" loading="lazy" decoding="async" width={1200} height={675} />
           </a>
           <div className="selected-work__feature-copy">
-            <p className="selected-work__label selected-work__kind">03 <span aria-hidden="true">/</span> Infrastructure · Observability</p>
+            <p className="selected-work__label selected-work__kind">Infrastructure · Observability</p>
             <h3>Deployment Console</h3>
             <p className="selected-work__description">A private dashboard for Linux deployments, with release and host health, a 24-hour activity view, searchable event logs with a built-in JSON inspector, and file integrity checks. The interactive demo lets you follow a release, see a rollback, and inspect an integrity alert using sample data.</p>
             <ul className="selected-work__stack" aria-label="Deployment Console technologies">
