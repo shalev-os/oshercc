@@ -33,7 +33,15 @@ const send = (type, data) => {
   socket.send(enc.encode(type + data));
 };
 const resize = () => { fit.fit(); send("1", JSON.stringify({columns:terminal.cols, rows:terminal.rows})); };
-const keyboard = mountKeyboard(id("keys"), data => send("0", data));
+const keyboard = mountKeyboard(id("keys"), data => send("0", data), {
+  async copy() {
+    const selected = terminal.getSelection();
+    try { if (selected) await navigator.clipboard.writeText(selected); } catch { /* Native copy remains available. */ }
+  },
+  async paste() {
+    try { const value = await navigator.clipboard.readText(); if (value) terminal.paste(value); } catch { /* Native paste remains available. */ }
+  },
+});
 let clearOnFrame = true;
 const connection = resilientConnection({
   visible: () => !document.hidden, online: () => navigator.onLine,
