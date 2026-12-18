@@ -71,3 +71,13 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
   .bar{margin-top:11px}
   .traffic-lights{position:absolute;top:calc(max(.6rem,env(safe-area-inset-top)) + 2px);left:max(.65rem,env(safe-area-inset-left))}
 }
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tools .icon-action{display:inline-grid;place-items:center;min-width:29px;padding-inline:.35rem;color:var(--accent)}
+.key-row button.symbol-key{font-size:clamp(.85rem,2.7vw,1.12rem);line-height:1}
+@media(prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference){
+  #keys{background:linear-gradient(160deg,#ffffffa8,#e6efff80);-webkit-backdrop-filter:blur(9px) saturate(1.18);backdrop-filter:blur(9px) saturate(1.18)}
+  #keys .key-row button,.tools button{background:linear-gradient(165deg,#ffffff68,#e2ecff24);border-color:#a8b6cf;box-shadow:inset 0 1px 0 #ffffffb8}
+  #keys .key-row button[data-special],#keys .key-row button[data-mod]{background:linear-gradient(165deg,#ffffff58,#cfddff27)}
+  #keys .key-row button[aria-pressed="true"],#keys .key-row button:active,.tools button:active{background:var(--accent);color:white}
+  .tools input{background:#ffffff70;border-color:#a8b6cf}
+}
