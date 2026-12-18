@@ -1,4 +1,5 @@
 import { downloadFile } from "./download.js";
+import { terminalTrafficRows, terminalTrafficState } from "./terminal-traffic.js";
 import { reportCatalog } from "./report-catalog.js";
 
 const byId = id => document.getElementById(id);
@@ -11,17 +12,19 @@ const count = new Intl.NumberFormat();
 const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const rowLimit = 20;
 const terminalDomain = "ssh.osher.cc";
+const privateTrafficReport = { id: "terminal-origin-traffic", title: "Terminal HTTP and WebSocket traffic", category: "HTTP outcomes" };
+const catalog = location.hostname === "deploy.osher.cc" ? [...reportCatalog, privateTrafficReport] : reportCatalog;
 let context;
 let summary;
 
-for (const name of new Set(reportCatalog.map(report => report.category))) {
+for (const name of new Set(catalog.map(report => report.category))) {
   category.add(new Option(name, name));
 }
 
 function updateChoices() {
   const selected = choice.value;
   const query = search.value.trim().toLowerCase();
-  const reports = reportCatalog.filter(report =>
+  const reports = catalog.filter(report =>
     (!category.value || report.category === category.value) &&
     report.title.toLowerCase().includes(query));
   choice.replaceChildren(...reports.map(report => new Option(report.title, report.id)));
@@ -81,7 +84,7 @@ const dimensions = {
 };
 
 function draw() {
-  const report = reportCatalog.find(item => item.id === choice.value);
+  const report = catalog.find(item => item.id === choice.value);
   summary = null;
   download.disabled = true;
   byId("report-title").textContent = report?.title ?? "No matching reports";
@@ -90,6 +93,23 @@ function draw() {
   const scope = byId("report-scope");
   if (!report) {
     scope.textContent = "No reports match this search.";
+    return;
+  }
+  if (report === privateTrafficReport && context) {
+    results.hidden = false;
+    const scopeAllows = !context.source || context.source === terminalDomain;
+    const view = scopeAllows ? context.terminalTraffic : null;
+    const rows = terminalTrafficRows(view);
+    scope.textContent = scopeAllows ? terminalTrafficState(view) : "Select ssh.osher.cc or All sources to view Terminal traffic.";
+    context.table("report-summary", ["Protocol", "Metric", "Value"], rows,
+      "No verified aggregate is available for this report.");
+    context.table("report-events", ["Time", "Source", "Event"], [],
+      "This report contains only aggregates; no individual requests or sessions are retained here.");
+    if (view?.state === "measured") {
+      const { source: measurement_source, ...aggregate } = view;
+      summary = { report: report.id, source: terminalDomain, measurement_source, ...aggregate };
+      download.disabled = false;
+    }
     return;
   }
   if (!context?.updated) {

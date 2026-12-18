@@ -349,7 +349,7 @@
       </div>
     </section>
     <section aria-labelledby="traffic-heading">
-      <div class="section-heading"><h2 id="traffic-heading">Origin traffic</h2><p>Last 24 hours of retained page loads</p></div>
+      <div class="section-heading"><h2 id="traffic-heading">Origin traffic</h2><p>Up to 24 hours of origin measurements</p></div>
       <div class="card health-summary">
         <p id="traffic-empty" role="status">Waiting for event data</p>
         <div class="traffic-table" id="traffic-table" hidden>
@@ -358,6 +358,12 @@
             <tbody id="traffic-rows"></tbody>
           </table>
         </div>
+        <details id="terminal-traffic-details" hidden>
+          <summary>Terminal WebSocket traffic and HTTP coverage</summary>
+          <p data-terminal-traffic-state></p>
+          <p>Terminal HTTP status counts cover all authenticated origin responses; page loads are a subset. WebSocket byte counts exclude TLS and framing overhead.</p>
+          <dl></dl>
+        </details>
       </div>
     </section>
     <section class="operations" aria-labelledby="operations-heading">

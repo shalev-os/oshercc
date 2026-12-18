@@ -1,8 +1,24 @@
+import { terminalTrafficView } from "../deployment-console/terminal-traffic.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { terminalDeploymentStatus, terminalPackagingIncidents, terminalServingEvidence, terminalLiveStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
 
+function trafficFixture(now = Date.now()) {
+  const end = Math.floor(now / 1000) * 1000;
+  return {state:"measured",source:"authenticated-terminal-gateway",generated_at:end,
+    window_start:end-86_100_000,process_started:end-3600_000,partial:true,active_ws:1,
+    totals:{page_loads:8,http_2xx:12,http_3xx:0,http_4xx:2,http_5xx:1,http_aborted:0,
+      ws_attempts:4,ws_accepted:3,ws_rejected:1,ws_completed:2,ws_errors:1,
+      ws_client_bytes:45,ws_terminal_bytes:300,
+      http_latency_p95:{samples:15,upper_ms:100,above_ms:50},
+      ws_duration_p95:{samples:2,upper_ms:60_000,above_ms:10_000}}};
+}
+const trafficSample = trafficFixture();
+assert.equal(terminalTrafficView(trafficSample).state, "measured");
+assert.equal(terminalTrafficView(trafficSample, trafficSample.generated_at+180_001).state, "stale");
+assert.equal(terminalTrafficView({...trafficSample,source:"public"}).state, "missing");
+assert.equal(terminalTrafficView({...trafficSample,generated_at:Date.now()+60_000}).state, "missing");
 const terminalRepo = "shalev-os/osher-terminal";
 const terminalSHA = "b".repeat(40);
 const countedSites = ["osher.cc","deploy.osher.cc","mazonhaosher.co.il"].map(domain=>({domain, online:true}));
@@ -160,6 +176,7 @@ globalThis.fetch = async (url, options) => {
     }, interfaces: { "osher-terminal": {
       fallback:{...installedProof.fallback,checked_at:Date.now()},
       host_health:{source:"terminal-origin-listener",active:true,observed_at:Date.now()},
+      traffic:trafficFixture(),
       timer:{active:true,observed_at:Date.now(),next_at:Date.now()+60_000},
     } } }) };
   }
@@ -420,9 +437,9 @@ if (live) {
   assert.equal(byId("connection").textContent, "Live");
   assert.equal(aiCapabilityChecks, 1, "The optional AI capability is checked once at startup");
   assert.equal(byId("traffic-table").hidden, false);
-  assert.equal(byId("traffic-terminal-unmeasured").cells[0].textContent,"ssh.osher.cc");
-  assert.equal(byId("traffic-terminal-unmeasured").cells[1].textContent,"Not collected at this origin");
-  assert.equal(byId("traffic-terminal-unmeasured").cells[1].colSpan,3);
+  assert.deepEqual([...byId("traffic-terminal-measured").cells].map(td=>td.textContent), ["ssh.osher.cc","8","2 / 1","≤ 100 ms"]);
+  assert.equal(byId("terminal-traffic-details").hidden, false);
+  assert.match(byId("terminal-traffic-details").textContent, /Partial coverage.*Active connections at sample time1.*Terminal payload bytes300/s);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
   assert.equal(byId("live").textContent, "2/4");
@@ -587,6 +604,8 @@ if (live) {
   assert.equal(byId("traffic-table").hidden, false);
   assert.equal(byId("traffic-rows").rows.length, 3);
   assert.equal(byId("traffic-terminal-unmeasured"),null, "Public demo cannot expose the private endpoint.");
+  assert.equal(byId("traffic-terminal-measured"),null);
+  assert.equal(byId("terminal-traffic-details").hidden,true);
   const consoleTraffic = [...byId("traffic-rows").rows].find(row => row.cells[0].textContent === "console.example");
   assert.deepEqual([...consoleTraffic.cells].map(cell => cell.textContent), ["console.example", "1", "0 / 0", "9 ms"]);
   assert.equal(byId("sites").firstElementChild.querySelector(".build-window-note").textContent, "The fallback timer checks for a validated release.");
@@ -894,17 +913,24 @@ const selectReport = id => {
   choice.dispatchEvent(new window.Event("change"));
 };
 const reportIds = [...choice.options].map(option => option.value);
-assert.equal(reportIds.length, 70);
-assert.equal(new Set(reportIds).size, 70);
+assert.equal(reportIds.length, live ? 71 : 70);
+assert.equal(new Set(reportIds).size, reportIds.length);
 assert.equal(category.options.length, 8);
-for (const id of reportIds) {
+for (const id of reportIds.filter(id => id !== "terminal-origin-traffic")) {
   selectReport(id);
   assert.match(byId("report-scope").textContent, /matching retained events/);
   assert.equal(byId("report-export").disabled, false);
 }
 category.value = "HTTP outcomes";
 category.dispatchEvent(new window.Event("change"));
-assert.equal(choice.options.length, 10);
+assert.equal(choice.options.length, live ? 11 : 10);
+if (live) {
+  selectReport("terminal-origin-traffic");
+  assert.match(byId("report-scope").textContent, /Gateway-origin sample/);
+  assert.match(byId("operations-report-summary").textContent, /WebSocketAccepted connections3/);
+  assert.match(byId("operations-report-events").textContent, /only aggregates/);
+  assert.equal(byId("report-export").disabled,false);
+}
 search.value = "unavailable";
 search.dispatchEvent(new window.Event("input"));
 assert.equal(choice.value, "unavailable");

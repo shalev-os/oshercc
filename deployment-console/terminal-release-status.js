@@ -1,3 +1,5 @@
+import { terminalTrafficView } from "./terminal-traffic.js";
+
 const terminalRepo = "shalev-os/osher-terminal";
 const terminalWorkflow = ".github/workflows/package-terminal-design.yml";
 const terminalKey = "osher-terminal";
@@ -170,7 +172,7 @@ export function mountPrivateTerminalRelease(container, card, onAvailability, onT
     card.querySelector("[data-terminal-package]").textContent = view.packaging;
     card.querySelector("[data-terminal-publication]").textContent = state;
     onEvidence?.({ live, incidents: terminalPackagingIncidents(repo, now), serving: terminalServingEvidence(proof, now),
-      listener: terminalOriginAvailable(proof?.host_health, now), availability: available, packaging: view.packaging, publication: view.publication,
+      traffic: terminalTrafficView(proof?.traffic, now), listener: terminalOriginAvailable(proof?.host_health, now), availability: available, packaging: view.packaging, publication: view.publication,
       evidence: view.evidence, timer: card.querySelector("[data-terminal-timer]").textContent, actionsUrl: actions.href });
   };
 }
