@@ -159,6 +159,45 @@ for (const trigger of triggers) {
   assert.equal(drawer.open, false);
   assert.equal(document.activeElement, trigger);
 }
+
+const swipeEdge = byId("mobile-nav-swipe-edge");
+const swipePanel = drawer.querySelector(".mobile-navigation-inner");
+const pointer = (target, type, x, y, extra = {}) => {
+  const event = new window.Event(type, {bubbles:true});
+  Object.assign(event, {pointerId:1,pointerType:"touch",isPrimary:true,clientX:x,clientY:y}, extra);
+  target.dispatchEvent(event);
+};
+function swipe(target, x, y, endX, endY, extra) {
+  pointer(target,"pointerdown",x,y,extra);
+  pointer(window,"pointerup",endX,endY,extra);
+}
+swipe(document.querySelector("main"),22,240,120,240);
+swipe(swipeEdge,22,240,120,240,{pointerType:"mouse"});
+swipe(swipeEdge,22,240,46,241);
+swipe(swipeEdge,22,240,100,390);
+pointer(swipeEdge,"pointerdown",22,240);
+pointer(window,"pointermove",26,275);
+pointer(window,"pointerup",135,280);
+pointer(swipeEdge,"pointerdown",22,240);
+pointer(window,"pointercancel",25,240);
+pointer(window,"pointerup",120,240);
+assert.equal(drawer.open,false,"non-edge, mouse, short, vertical and cancelled swipes do not open");
+swipe(swipeEdge,22,240,118,247);
+assert.equal(drawer.open,true,"right swipe from the edge opens the drawer");
+swipe(swipePanel,125,240,140,247);
+assert.equal(drawer.open,true,"a right swipe does not close the open drawer");
+const swipeInput = document.createElement("input");
+swipePanel.append(swipeInput);
+swipe(swipeInput,125,240,38,243);
+swipeInput.remove();
+assert.equal(drawer.open,true,"a swipe beginning inside an input does not close");
+swipe(swipePanel,125,240,38,243);
+assert.equal(drawer.open,false,"a left swipe on the drawer closes it");
+assert.equal(document.activeElement,triggers[0],"swipe close restores the menu button focus");
+mobileMedia.matches = false;
+swipe(swipeEdge,22,240,118,247);
+assert.equal(drawer.open,false,"desktop ignores drawer gestures");
+mobileMedia.matches = true;
 triggers[1].click();
 drawer.querySelector('a[href="#sites-heading"]').click();
 assert.equal(drawer.open, false);
