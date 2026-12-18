@@ -1,0 +1,39 @@
+.dashboard-theme-picker{border:1px solid var(--control-line);background:var(--surface);color:var(--ink);padding:.3rem .55rem;min-height:36px;font:inherit;font-size:.82rem}
+.mobile-navigation .dashboard-theme-row{display:flex;align-items:center;justify-content:space-between;gap:.7rem;margin:.8rem 0 .2rem;padding:.85rem .2rem 0;border-top:1px solid var(--line)}
+@media(max-width:650px),(max-device-width:650px) and (hover:none) and (pointer:coarse),(max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse){
+  .bar .dashboard-theme-picker{display:none}
+  .mobile-navigation .dashboard-theme-picker{min-height:44px;font-size:16px}
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--base:#111827;--brand-paper:#172032;--brand-line:#42506a;--panel:#1c2638;--surface:#26334a;
+  --line:#42506a;--control-line:#657693;--ink:#edf2fb;--muted:#b9c5dc;--accent:#a5b8ff;--selected:#324473;
+  --green:#86e7b0;--success:#86e7b0;--warning:#ffd18a;--error:#ffadb8;
+  --positive-bg:#233d36;--positive-line:#4c8d72;--warning-bg:#48371f;--warning-line:#a58149;--error-bg:#472a36;--error-line:#9e6574;
+}
+:root[data-theme="dark"] body{background:var(--base)}
+:root[data-theme="dark"] .bar{background:var(--brand-paper)}
+:root[data-theme="dark"] :is(.hero,.event-explanation,.improvement-proposal){background:var(--panel);border-color:var(--line)}
+:root[data-theme="dark"] .badge{background:var(--positive-bg);border-color:var(--positive-line);color:var(--green)}
+:root[data-theme="dark"] :is(.badge[data-tone="warn"],.integrity-attention,.attention-summary:has(ul:not([hidden])),#attention-next,.command-priority[data-priority="1"]){background:var(--warning-bg);border-color:var(--warning-line)}
+:root[data-theme="dark"] :is(.badge[data-tone="warn"],.attention-summary[data-state="attention"]::before){color:var(--warning);background:var(--warning-bg)}
+:root[data-theme="dark"] :is(.badge[data-tone="error"],.command-priority[data-priority="0"]){color:var(--error);background:var(--error-bg);border-color:var(--error-line)}
+:root[data-theme="dark"] :is(.improvement-status,.hero .eyebrow,.site-card .mobile-site-details){color:var(--accent);background:var(--selected);border-color:var(--line)}
+:root[data-theme="dark"] .attention-summary::before{color:var(--accent);background:var(--selected)}
+:root[data-theme="dark"] .attention-summary[data-state="healthy"]::before{color:var(--green);background:var(--positive-bg)}
+:root[data-theme="dark"] .attention-summary[data-state="attention"]::before{color:var(--warning);background:var(--warning-bg)}
+:root[data-theme="dark"] :is(.site-card,.site-mark,.private-interface-actions .private-interface-open){border-color:var(--line)}
+:root[data-theme="dark"] .site-actions .deploy-workflow:not([hidden]),:root[data-theme="dark"] .manual-deployment button{background:#3050b8;border-color:#849af7;color:#fff}
+:root[data-theme="dark"] .site-actions .deploy-workflow:not([hidden]):hover,:root[data-theme="dark"] .manual-deployment button:hover:not(:disabled){background:#385ecc}
+:root[data-theme="dark"] .deploy-run[data-stale="true"] .deploy-run-status{color:var(--warning)}
+:root[data-theme="dark"] .improvement-proposal>p{color:var(--muted)}
+:root[data-theme="dark"] #demo-controls button{background:var(--surface);border-color:var(--control-line);color:var(--ink)}
+:root[data-theme="dark"] #demo-controls button[aria-pressed="true"]{background:var(--selected);border-color:var(--accent);color:var(--ink)}
+:root[data-theme="dark"] :is(.mobile-dock,.mobile-navigation[open]){background:var(--panel);border-color:var(--line)}
+:root[data-theme="dark"] :is(.mobile-dock>a,.mobile-dock-more){color:var(--ink)}
+:root[data-theme="dark"] :is(.mobile-dock>a,.mobile-dock-more):is(:hover,:focus-visible){background:var(--selected);color:var(--accent)}
+@supports(backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px)){
+  :root[data-theme="dark"] :is(.mobile-dock,.mobile-navigation[open]){background:rgb(28 38 56 / .95)}
+}
+@media(prefers-reduced-transparency:reduce){
+  :root[data-theme="dark"] :is(.mobile-dock,.mobile-navigation[open]){background:var(--panel)}
+}
