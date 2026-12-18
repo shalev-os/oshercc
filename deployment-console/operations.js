@@ -7,6 +7,14 @@ const byId = (id) => document.getElementById(id);
 const source = byId("operations-source");
 const range = byId("operations-range");
 const includeReviewed = byId("operations-reviewed");
+const incidentSource = byId("operations-incident-source");
+const privateOperations = location.hostname === "deploy.osher.cc";
+if (privateOperations) {
+  byId("terminal-incident-source").hidden = false;
+  incidentSource.options[1].textContent = "ssh.osher.cc";
+}
+let terminalEvidence;
+let terminalEvidenceKey;
 const copy = byId("operations-copy");
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const hour = 3600000;
@@ -26,7 +34,7 @@ const number = (value) => Number.isFinite(value) ? value : null;
 const percent = (part, total) => total > 0 ? 100 * part / total : null;
 const ratio = (metric) => percent(metric?.used, metric?.total);
 const formatted = (value, unit = "%") => number(value) === null ? "—" : value.toFixed(1) + unit;
-const eventKey = (event) => JSON.stringify(event);
+const eventKey = (event) => event.run ? "terminal-package:" + event.run : JSON.stringify(event);
 const commit = (event) => event?.details?.commit?.slice(0, 12) || "—";
 
 function percentile(values, fraction) {
@@ -87,21 +95,29 @@ function eventRows(events, fields) {
   ]);
 }
 
-function renderIncidents(incidents) {
+function renderIncidents(incidents, empty = "No unreviewed incidents in this window.") {
+  const packageLink = run => {
+    const link = document.createElement("a");
+    link.textContent = "Open GitHub run";
+    link.href = "https://github.com/shalev-os/osher-terminal/actions/runs/" + run;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+  };
   const visible = includeReviewed.checked ? incidents : incidents.filter(event => !reviewed.has(eventKey(event)));
   const pending = incidents.filter(event => !reviewed.has(eventKey(event))).length;
   table("incidents", ["Time", "Source", "Incident", "Actions"], visible.slice(0, 20).map(event => {
     const key = eventKey(event);
     return [time(event.time), event.site, `${event.level} · ${event.message}`, [
-      button("Investigate", () => investigate(event), key + ":investigate"),
-      ...(casebook ? [button("Track case", () => casebook.track(event), key + ":case")] : []),
+      ...(event.run ? [packageLink(event.run)] : [button("Investigate", () => investigate(event), key + ":investigate")]),
+      ...(casebook && !event.run ? [button("Track case", () => casebook.track(event), key + ":case")] : []),
       button(reviewed.has(key) ? "Reopen" : "Mark reviewed", () => {
         if (reviewed.has(key)) reviewed.delete(key);
         else reviewed.add(key);
         render();
       }, key + ":review"),
     ]];
-  }), pending ? "No matching incidents." : "No unreviewed incidents in this window.",
+  }), pending ? "No matching incidents." : empty,
   `${pending} unreviewed · showing ${Math.min(20, visible.length)} of ${visible.length}. Review state lasts for this page session.`);
   return pending;
 }
@@ -147,7 +163,19 @@ function render() {
   const rollbacks = events.filter(event => event.component === "Deploy" && event.details?.rollback);
   const deferrals = events.filter(event => event.component === "Build" && event.details?.outcome === "deferred");
   const incidents = events.filter(event => event.level === "error" || event.level === "warning");
-  const pending = renderIncidents(incidents);
+  const onlyTerminal = privateOperations && incidentSource.value === "terminal";
+  const terminalIncidents = privateOperations && (onlyTerminal || !source.value)
+    ? (terminalEvidence?.incidents?.entries ?? []).filter(event => {
+      const timestamp = Date.parse(event.time);
+      return timestamp >= Date.now() - Number(range.value) * hour && timestamp <= Date.now();
+    }) : [];
+  const triageIncidents = [...(onlyTerminal ? [] : incidents), ...terminalIncidents]
+    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
+  renderIncidents(triageIncidents, onlyTerminal ? (!terminalEvidence?.incidents?.available
+    ? "Terminal packaging evidence unavailable or stale."
+    : terminalIncidents.length ? "No unreviewed Terminal packaging failures in this window."
+    : "No Terminal packaging failures reported in this window. This is not a server health check.") : undefined);
+  const pending = incidents.filter(event => !reviewed.has(eventKey(event))).length;
   renderReliability({
     events, published, incidents, start, end, snapshot, status, source: source.value,
     table, action: event => button("Investigate", () => investigate(event), eventKey(event) + ":investigate"),
@@ -165,6 +193,12 @@ function render() {
       evidence ? `Health check passed · ${time(evidence.time)}` : "No matching publish event in this window",
     ];
   });
+  if (privateOperations && !source.value) {
+    const origin = terminalEvidence?.serving;
+    verification.push(["ssh.osher.cc", origin?.revision.slice(0, 12) ?? "—",
+      terminalEvidence?.listener ? "Listener verified" : "Listener unverified",
+      origin ? origin.source + " · " + time(new Date(origin.checkedAt).toISOString()) : "No current verified serving revision"]);
+  }
   table("verification", ["Site", "Serving commit", "Origin", "Publish evidence"], verification, "No deployment target matches this source.");
   table("releases", ["Time", "Site", "Commit", "Event"], eventRows(published, event => [commit(event)]),
     "No published releases in this window.", `Latest ${Math.min(20, published.length)} of ${published.length} retained releases.`);
@@ -228,6 +262,7 @@ configureReliability(render);
 source.addEventListener("change", render);
 range.addEventListener("change", render);
 includeReviewed.addEventListener("change", render);
+incidentSource.addEventListener("change", render);
 copy.addEventListener("click", async () => {
   const feedback = byId("operations-report-status");
   try {
@@ -248,6 +283,16 @@ export function updateOperationsStatus(data, openInvestigation) {
     memory: number(ratio(host.memory)), swap: number(ratio(host.swap)), disk: number(ratio(host.disk)) };
   hostSamples.push(sample);
   if (hostSamples.length > 120) hostSamples.shift();
+}
+
+export function updateOperationsTerminal(view) {
+  if (!privateOperations) return;
+  const evidence = { incidents: view.incidents, serving: view.serving, listener: view.listener };
+  const key = JSON.stringify(evidence);
+  if (key === terminalEvidenceKey) return;
+  terminalEvidenceKey = key;
+  terminalEvidence = evidence;
+  render();
 }
 
 export function updateOperationsEvents(events) {
