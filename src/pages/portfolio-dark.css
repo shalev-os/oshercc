@@ -50,3 +50,38 @@
 @media (forced-colors: active) {
   .so-theme-picker { -webkit-appearance: auto; appearance: auto; background-image: none; }
 }
+
+.so-nav { align-items: center; }
+.so-appearance { position: relative; }
+.so-appearance summary {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 36px;
+  padding-inline: .55rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.so-appearance summary::-webkit-details-marker { display: none; }
+.so-appearance summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.so-appearance[open] summary svg { transform: rotate(180deg); }
+.so-appearance-panel {
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 8px) 0 auto auto;
+  display: grid;
+  gap: .35rem;
+  min-width: 160px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px #15182026;
+}
+@media (max-width:680px), (max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse) {
+  .so-appearance { justify-self: center; margin-top: 6px; }
+  .so-appearance summary { min-height: 44px; justify-content: center; }
+  .so-appearance-panel { position: static; margin-top: 6px; box-shadow: none; }
+}
