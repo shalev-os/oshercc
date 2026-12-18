@@ -184,7 +184,7 @@ try {
   assert.equal(githubChecks, live ? 1 : 0);
   if (live) {
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
-    assert.match(byId("terminal-deployment-progress").textContent,/4 · Osher Terminal.*Publication unverified/);
+    assert.match(byId("terminal-deployment-progress").textContent,/^Osher Terminal.*Publication unverified/);
     assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Publication unverified/);
     assert.equal(byId("terminal-release-verification").hidden,false);
     assert.match(byId("terminal-release-verification").textContent,/No current verified serving revision/);
