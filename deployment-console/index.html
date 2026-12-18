@@ -88,10 +88,13 @@
       </div>
       <section class="deploy-run-overview" id="deploy-run-overview" aria-labelledby="deploy-run-heading" hidden>
         <h2 id="deploy-run-heading" tabindex="-1">Deployment progress</h2>
-        <p id="deploy-run-empty">Waiting for live status.</p>
-        <p id="deploy-run-guide" hidden>Percentages count verified milestones, not time. The fallback countdown is for the next automatic check.</p>
-        <div id="deploy-run-list"></div>
-        <a href="#activity-heading">Open event log</a>
+        <p id="deploy-run-empty" hidden>Waiting for live status.</p>
+        <details id="server-deploy-details" hidden>
+          <summary>Server checks</summary>
+          <p id="deploy-run-guide" hidden>Progress is based on reported steps, not an estimate of time remaining.</p>
+          <div id="deploy-run-list"></div>
+          <a href="#activity-heading">Open event log</a>
+        </details>
       </section>
     </section>
     <section class="health-summary attention-summary" aria-labelledby="attention-heading">

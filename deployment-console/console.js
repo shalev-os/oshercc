@@ -163,11 +163,11 @@ function updateDeploymentProgress() {
   }
   panel.hidden = false;
   const empty = byId("deploy-run-empty");
-  empty.hidden = seen.size > 0;
+  empty.hidden = Boolean(commandSnapshot) && !unavailable;
+  const serverDetails = byId("server-deploy-details");
+  serverDetails.hidden = seen.size === 0;
   if (!empty.hidden) {
-    const message = !commandSnapshot ? "Waiting for live status." : unavailable
-      ? "Live status is unavailable; active deployments cannot be confirmed."
-      : "No server deployment is running. GitHub builds are tracked above.";
+    const message = !commandSnapshot ? "Waiting for live status." : "Server status is temporarily unavailable.";
     if (empty.textContent !== message) empty.textContent = message;
   }
   byId("deploy-run-guide").hidden = !seen.size;
@@ -1297,6 +1297,7 @@ export function startLive() {
   const gitSection = document.createElement("section");
   gitSection.setAttribute("aria-labelledby", "github-build-heading");
   const gitHeading = document.createElement("h3");
+  gitHeading.className = "visually-hidden";
   gitHeading.id = "github-build-heading";
   gitHeading.textContent = "GitHub Actions builds";
   gitSection.append(gitHeading);
