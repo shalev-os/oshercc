@@ -35,13 +35,13 @@
 /* Dark glass belongs to controls and overlays, not the solid Safari top canvas. */
 @supports (backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px)){
   :root[data-theme="dark"] :is(.mobile-dock,.mobile-navigation[open]){
-    background:rgb(23 32 50 / .79);border-color:#677896;
+    background:rgb(23 32 50 / var(--dark-glass-alpha,.79));border-color:#677896;
     box-shadow:0 12px 30px #03071166,inset 0 1px 0 #d8e4ff26;
     -webkit-backdrop-filter:blur(10px) saturate(1.15);
     backdrop-filter:blur(10px) saturate(1.15);
   }
   /* The dock can show more of the scrolling page: its label color stays opaque. */
-  :root[data-theme="dark"] .mobile-dock{background:rgb(23 32 50 / .69)}
+  :root[data-theme="dark"] .mobile-dock{--dark-glass-alpha:.69}
   :root[data-theme="dark"] :is(.mobile-menu-toggle,.mobile-navigation-header button,.dashboard-theme-picker,.mobile-nav-swipe-handle svg){
     background:rgb(28 38 56 / .87);border-color:#8a9bbb;
     box-shadow:inset 0 1px 0 #d8e4ff26;
