@@ -1,4 +1,3 @@
-const api = "https://api.github.com";
 const repos = {
   "shalev-os/oshercc": { sites: ["osher.cc", "deploy.osher.cc"], workflow: "deploy.yml" },
   "shalev-os/mazonhaosher": { sites: ["mazonhaosher.co.il"], workflow: "deploy.yml" },
@@ -18,6 +17,8 @@ const steps = new Map([
   ["Set up job", "Starting GitHub runner"],
   ["Install dependencies", "Installing dependencies (npm)"],
   ["Build", "Building site"],
+  ["Build and validate site", "Testing and building site (npm)"],
+  ["Build the standalone deployment console", "Building dashboard"],
   ["Build site", "Building site"],
   ["Build deployment console", "Building dashboard"],
   ["Upload site artifact", "Uploading site artifact"],
@@ -76,9 +77,6 @@ export function githubRunStatus(record, sites = [], now = Date.now()) {
 
 export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now } = {}) {
   const records = new Map();
-  const lastJobs = new Map();
-  const requests = [];
-  let blockUntil = 0;
   let pollAt = 0;
   let busy = false;
   const elements = Object.entries(repos).map(([repo, config]) => {
@@ -107,51 +105,35 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
     }
   }
 
-  async function query(path) {
-    const time = now();
-    while (requests.length && time - requests[0] >= 3_600_000) requests.shift();
-    if (time < blockUntil) throw new Error("GitHub backoff active");
-    if (requests.length >= 42) {
-      blockUntil = requests[0] + 3_600_000;
-      throw new Error("GitHub polling budget reached");
-    }
-    requests.push(time);
-    const response = await get(api + path, { credentials: "omit", referrerPolicy: "no-referrer",
-      redirect: "error", signal: AbortSignal.timeout(7000), headers: { Accept: "application/vnd.github+json" } });
-    if ([403, 429].includes(response.status)) blockUntil = time + 5 * 60_000;
-    if (!response.ok) throw new Error("GitHub unavailable");
-    return response.json();
-  }
-
   async function poll() {
-    if (busy || document.hidden || now() < pollAt || now() < blockUntil) return;
+    if (busy || document.hidden || now() < pollAt) return;
     busy = true;
+    pollAt = now() + 15_000;
     try {
+      const response = await get("/api/github-build-status", {
+        credentials: "same-origin", cache: "no-store", redirect: "error",
+        signal: AbortSignal.timeout(7000), headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("No status snapshot");
+      const data = await response.json();
+      if (data.schema !== 1 || !data.repos || Array.isArray(data.repos)) throw new Error("Invalid snapshot");
       for (const { repo } of elements) {
-        const old = records.get(repo);
-        // Unchanged, idle repositories are polled infrequently so GitHub's public quota is not saturated.
-        if (old && !active(old.build) && !active(old.delivery) && now() - old.fetched < (old.error ? 30_000 : 180_000)) continue;
-        try {
-          const response = await query("/repos/" + repo + "/actions/runs?branch=main&per_page=24");
-          if (!Array.isArray(response.workflow_runs)) throw new Error("Invalid GitHub snapshot");
-          const pair = selectGitHubRuns(repo, response.workflow_runs);
-          const current = active(pair.build) ? pair.build : null;
-          let job = current?.id && old?.build?.id === current.id ? old.job : null;
-          if (current?.status === "in_progress" && now() - (lastJobs.get(repo) ?? 0) >= 20_000) {
-            lastJobs.set(repo, now());
-            try {
-              const response = await query("/repos/" + repo + "/actions/runs/" + current.id + "/jobs?per_page=15");
-              job = Array.isArray(response.jobs) ? response.jobs.find(j => j.status === "in_progress") : null;
-            } catch { job = null; }
-          }
-          records.set(repo, { ...pair, job, fetched: now() });
-        } catch {
+        const snapshot = Object.hasOwn(data.repos, repo) ? data.repos[repo] : null;
+        if (!Array.isArray(snapshot?.runs) || !Number.isSafeInteger(snapshot.fetched)
+            || snapshot.fetched > now() + 30_000) {
           records.set(repo, { error: true, fetched: now() });
+          continue;
         }
+        const pair = selectGitHubRuns(repo, snapshot.runs);
+        const job = snapshot.job?.run_id === pair.build?.id ? snapshot.job : null;
+        records.set(repo, { ...pair, job, fetched: snapshot.fetched });
+      }
+    } catch {
+      for (const { repo } of elements) {
+        if (!records.has(repo)) records.set(repo, { error: true, fetched: now() });
       }
     } finally {
       busy = false;
-      pollAt = now() + 15_000;
       render();
     }
   }

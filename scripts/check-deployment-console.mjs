@@ -73,18 +73,18 @@ let aiRequests = 0;
 let aiCapabilityChecks = 0;
 let githubChecks = 0;
 globalThis.fetch = async (url, options) => {
-  if (String(url).startsWith("https://api.github.com/")) {
+  if (url === "/api/github-build-status") {
     assert.equal(live, true, "The public demo must never poll GitHub");
-    assert.equal(options.credentials, "omit");
-    assert.equal(options.referrerPolicy, "no-referrer");
+    assert.equal(options.credentials, "same-origin");
+    assert.equal(options.cache, "no-store");
     githubChecks++;
-    const repo = String(url).includes("/mazonhaosher/") ? "shalev-os/mazonhaosher" : "shalev-os/oshercc";
+    const repo = "shalev-os/oshercc";
     const built = { id: 41, path: ".github/workflows/deploy.yml", head_branch: "main",
       head_sha: "a".repeat(40), head_repository: { full_name: repo },
       event: "push", run_started_at: time, created_at: time, status: "completed", conclusion: "success" };
     const send = { ...built, id: 42, path: ".github/workflows/trigger-linux-deploy.yml",
       event: "workflow_run", conclusion: "failure" };
-    return { ok: true, json: async () => ({ workflow_runs: [built, send] }) };
+    return { ok: true, json: async () => ({ schema: 1, repos: { [repo]: { runs: [built, send], fetched: Date.now() } } }) };
   }
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
@@ -120,7 +120,7 @@ try {
   assert.equal(byId("refresh-rate"), null);
   assert.equal(byId("refresh"), null);
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
-  assert.equal(githubChecks, live ? 2 : 0);
+  assert.equal(githubChecks, live ? 1 : 0);
   if (live) assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
   assert.equal(requests, live ? 1 : 0);
 } finally {

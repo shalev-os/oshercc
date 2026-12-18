@@ -45,7 +45,7 @@ it("calls the browser Fetch API with its global receiver by default", async () =
   const receiver = globalThis;
   const fetchWithReceiver = vi.fn(function (this: typeof globalThis) {
     if (this !== receiver) throw new TypeError("Illegal invocation");
-    return Promise.resolve(new Response(JSON.stringify({ workflow_runs: [build, delivery] })));
+    return Promise.resolve(new Response(JSON.stringify({ schema: 1, repos: { [repo]: { fetched: now, runs: [build, delivery] }, "shalev-os/mazonhaosher": { fetched: now, runs: [] } } })));
   });
   vi.stubGlobal("fetch", fetchWithReceiver);
   vi.useFakeTimers();
@@ -53,7 +53,8 @@ it("calls the browser Fetch API with its global receiver by default", async () =
     const container = document.createElement("section");
     mountGitHubBuildStatus(container, () => [], { now: () => now });
     await vi.advanceTimersByTimeAsync(0);
-    expect(fetchWithReceiver).toHaveBeenCalledTimes(2);
+    expect(fetchWithReceiver).toHaveBeenCalledTimes(1);
+    expect(fetchWithReceiver).toHaveBeenCalledWith("/api/github-build-status", expect.objectContaining({ credentials: "same-origin" }));
     expect(container.textContent).toContain("Delivery did not succeed");
     expect(container.textContent).not.toContain("GitHub status unavailable");
   } finally {
