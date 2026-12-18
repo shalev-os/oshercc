@@ -53,7 +53,7 @@ class CollectorTest(unittest.TestCase):
     def test_error_does_not_refresh_last_success(self):
         old={"repos":{r:{"runs":[],"fetched":800000,"checked_at":800} for r in REPOS}}
         def down(_): raise OSError("network")
-        saved=collect(old, 1000, down)
+        saved=collect(old, 1100, down)
         self.assertTrue(all(v["fetched"]==800000 for v in saved["repos"].values()))
 
     def test_terminal_packaging_matches_only_exact_main_workflow(self):
@@ -108,3 +108,54 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(vals["interfaces"],{"osher-terminal":{"availability":expected}})
         stale = collect(vals,1100,publication=lambda _:None,availability=lambda _:None)
         self.assertEqual(stale["interfaces"],{})
+
+    def test_run_lists_are_fair_and_dont_consume_the_optional_job_budget(self):
+        calls=[]
+        old={}
+        for instant in range(1000,11_800,15):
+            def fetch(path):
+                repo=next(r for r in REPOS if path.startswith("/repos/"+r+"/"))
+                is_job="/jobs?" in path
+                calls.append((instant,repo,is_job))
+                if is_job:
+                    return {"jobs":[{"status":"in_progress","steps":[{"status":"in_progress","name":"Build site"}]}]},0
+                rid=10+REPOS.index(repo)+100*(instant//270)
+                run=dict(id=rid,head_sha="a"*40,head_repository={"full_name":repo},head_branch="main",
+                         path=TERMINAL_WORKFLOW if repo==TERMINAL_REPO else ".github/workflows/deploy.yml",
+                         event="push",status="in_progress")
+                return {"workflow_runs":[run]},0
+            old=collect(old,instant,fetch)
+        for repo in REPOS:
+            times=[t for t,r,job in calls if r==repo and not job]
+            self.assertGreater(len(times),30)
+            self.assertTrue(all(b-a>=270 for a,b in zip(times,times[1:])))
+            self.assertEqual(times,[t for t,r,job in calls if r==REPOS[0] and not job])
+        for t,_,_ in calls:
+            last_hour=[entry for entry in calls if t-3600 < entry[0]<=t]
+            self.assertLessEqual(len(last_hour),48)
+            self.assertLessEqual(sum(job for _,_,job in last_hour),6)
+        self.assertFalse(any(r==TERMINAL_REPO for _,r,is_job in calls if is_job))
+
+    def test_rate_limit_rotates_to_oldest_repo_and_fresh_job_proof_ages_out(self):
+        checked=[]
+        def backoff(path):
+            checked.append(path)
+            return None,1100
+        saved=collect({},1000,backoff)
+        def ok(path):
+            checked.append(path)
+            return {"workflow_runs":[]},0
+        result=collect(saved,1110,ok)
+        self.assertEqual(len(checked),3)
+        self.assertTrue(checked[0].startswith("/repos/"+REPOS[0]+"/"))
+        self.assertTrue(checked[1].startswith("/repos/"+REPOS[1]+"/"))
+        self.assertTrue(checked[2].startswith("/repos/"+TERMINAL_REPO+"/"))
+        self.assertNotIn("fetched",result["repos"][REPOS[0]])
+
+        repo=REPOS[0]
+        runs=[{"id":50,"status":"in_progress","path":".github/workflows/deploy.yml"}]
+        job={"run_id":50,"observed_at":1000,"steps":[{"status":"in_progress","name":"Build site"}]}
+        snapshot={"repos":{repo:{"runs":runs,"fetched":1_000_000,"checked_at":1000,"job":job,"jobs":[job]}},
+                  "blocked_until":1300,"job_checks":[[50,1000]]}
+        self.assertEqual(collect(snapshot,1119,ok)["repos"][repo]["job"],job)
+        self.assertIsNone(collect(snapshot,1120,ok)["repos"][repo]["job"])
