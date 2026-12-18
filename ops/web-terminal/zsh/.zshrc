@@ -40,18 +40,10 @@ if [[ -x "$_osher_starship_bin" && -r "$ZDOTDIR/starship.toml" ]]; then
 else
   add-zsh-hook precmd _osher_prompt
 fi
-# Print once per shell (or on the first reload of this version).
-if [[ -z ${_osher_logo_v1-} ]]; then
-  typeset -g _osher_logo_v1=1
-  _osher_banner_blue=$'\033[38;2;36;73;232m'
-  _osher_banner_green=$'\033[38;2;24;101;72m'
-  _osher_banner_reset=$'\033[0m'
+# One text wordmark, mirroring the portfolio header.
+if [[ -z ${_osher_wordmark_v2-} ]]; then
+  typeset -g _osher_wordmark_v2=1
   print -r -- ""
-  print -r -- "  ${_osher_banner_blue}╭━━━━${_osher_banner_green}   ╭━━━╮${_osher_banner_reset}"
-  print -r -- "  ${_osher_banner_blue}┃    ${_osher_banner_green}   ┃   ┃${_osher_banner_reset}"
-  print -r -- "  ${_osher_banner_blue}╰━━━╮${_osher_banner_green}   ┃   ┃${_osher_banner_reset}"
-  print -r -- "  ${_osher_banner_blue}    ┃${_osher_banner_green}   ┃   ┃${_osher_banner_reset}"
-  print -r -- "  ${_osher_banner_blue}━━━━╯${_osher_banner_green}   ╰━━━╯${_osher_banner_reset}"
-  print -P -- $'  %F{blue}%BWelcome to Osher%b%f\n  %F{cyan}DEPLOYMENT  /  ZSH%f\n'
-  unset _osher_banner_blue _osher_banner_green _osher_banner_reset
+  print -r -- $'  \033[1;38;2;21;24;32mSO\033[38;2;36;73;232m.\033[0m  \033[38;2;78;86;99m│  OSHER.CC\033[0m'
+  print -r -- ""
 fi
