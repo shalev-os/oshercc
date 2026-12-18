@@ -233,7 +233,7 @@ def remember_job_checks(old, now):
             0 < v[0] <= 2**53-1 and type(v[1]) is int and now-3600 < v[1] <= now][-JOB_HOUR_CAP:]
 
 def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability,
-            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health, traffic=read_terminal_traffic):
+            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health, traffic=lambda now: None):
     if not isinstance(old, dict):
         old = {}
     raw_entries = old.get("repos")
