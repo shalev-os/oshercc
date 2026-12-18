@@ -102,7 +102,7 @@ export function compactDeploymentStatus(site, record, value, now = Date.now()) {
   if (fresh && active(record.build)) {
     return { text: record.build.status === "in_progress" ? "Building" : "Build queued", tone: "active" };
   }
-  if (fresh && active(record.delivery)) return { text: "Deploying", tone: "active" };
+  if (fresh && active(record.delivery) && !(live && site.release === record.build?.head_sha)) return { text: "Deploying", tone: "active" };
   if (live) return { text: "Live", tone: "healthy" };
   if (value.id) return { text: "Checking live status", tone: "muted" };
   return { text: "Status unavailable", tone: "muted" };

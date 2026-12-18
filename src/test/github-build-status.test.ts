@@ -103,5 +103,6 @@ it("keeps the live status truthful during a GitHub refresh and shows only a shor
   expect(compactDeploymentStatus({ ...site, online: false }, null, value, now).text).toBe("Offline");
   const running = snapshot({ build: { ...build, status: "in_progress" }, delivery: null });
   expect(compactDeploymentStatus(site, running, value, now).text).toBe("Building");
+  expect(compactDeploymentStatus(site, snapshot({ delivery: { ...delivery, status: "in_progress" } }), value, now).text).toBe("Live");
   expect(compactDeploymentStatus(site, { ...running, fetched: now - 310000 }, value, now).text).toBe("Live");
 });
