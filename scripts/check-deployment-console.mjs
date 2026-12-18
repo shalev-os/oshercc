@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
+import { deploymentWorkflow } from "../deployment-console/github-build-status.js";
+
+for (const [domain, repo, workflow] of [
+  ["osher.cc", "oshercc", "deploy.yml"],
+  ["deploy.osher.cc", "oshercc", "deploy-dashboard.yml"],
+  ["mazonhaosher.co.il", "mazonhaosher", "deploy.yml"],
+]) {
+  const action = deploymentWorkflow(domain);
+  assert.equal(action.label, "Deploy via GitHub");
+  assert.equal(action.href, `https://github.com/shalev-os/${repo}/actions/workflows/${workflow}`);
+  assert.match(action.note, /confirm publication/);
+}
+assert.equal(deploymentWorkflow("unknown.invalid"), null);
+
 
 const live = process.argv.includes("--live");
 const pilotPreview = process.argv.includes("--pilot-preview");
