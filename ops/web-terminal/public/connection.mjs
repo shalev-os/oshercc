@@ -121,7 +121,19 @@ export function mountKeyboard(root, send) {
       legend.className = "key-legend";
       legend.textContent = face ? face[0] : item.label;
       button.dataset.legend = String(Math.min(4, Array.from(legend.textContent).length));
-      if (item.label === "⌫" || item.label === "Del") button.dataset.deleteKey = "";
+      if (item.label === "⌫" || item.label === "Del") {
+        button.dataset.deleteKey = "";
+        const ns = "http://www.w3.org/2000/svg";
+        const drawing = document.createElementNS(ns,"svg");
+        drawing.setAttribute("viewBox","0 0 24 18");
+        drawing.setAttribute("aria-hidden","true");
+        const outline = document.createElementNS(ns,"path");
+        outline.setAttribute("d", item.label === "⌫"
+          ? "M9 2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9L1 9 9 2zm4 4 6 6m0-6-6 6"
+          : "M15 2H3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12l8-7-8-7zM5 6l6 6m0-6-6 6");
+        drawing.append(outline);
+        legend.replaceChildren(drawing);
+      }
       button.append(legend);
       if (/^[a-z]$/.test(item.label) && item.shifted) button.classList.add("letter-key");
       if (face) { button.setAttribute("aria-label",face[1]); button.title=face[1]; button.classList.add("symbol-key"); }
