@@ -43,7 +43,11 @@
     <a href="#security-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 22 2-1c4-2 6-5 6-9V5l-8-3-8 3v7c0 4 2 7 6 9z"/><path d="m9 12 2 2 4-4"/></svg>Security</a>
     <button class="mobile-dock-more" type="button" aria-haspopup="dialog" aria-controls="mobile-navigation" data-open-mobile-nav><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>More</button>
   </nav>
-  <div class="mobile-nav-swipe-edge" id="mobile-nav-swipe-edge" aria-hidden="true"></div>
+  <div class="mobile-nav-swipe-edge" id="mobile-nav-swipe-edge">
+    <button type="button" class="mobile-nav-swipe-handle" aria-label="Open navigation" title="Swipe left or tap to open the menu" aria-haspopup="dialog" aria-controls="mobile-navigation" data-open-mobile-nav>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg>
+    </button>
+  </div>
   <dialog class="mobile-navigation" id="mobile-navigation" aria-labelledby="mobile-navigation-title">
     <div class="mobile-navigation-inner">
       <header class="mobile-navigation-header">
