@@ -1,5 +1,13 @@
+import { siteTheme } from "./theme-preference.js";
 import { startLive } from "./console.js";
 import { showImprovementProposal } from "./improvement-proposal.js";
+
+const theme = siteTheme(window);
+const themeChoices = [...document.querySelectorAll("[data-theme-choice]")];
+const updateThemeChoices = () => themeChoices.forEach(choice => { choice.value = theme.get(); });
+theme.subscribe(updateThemeChoices);
+updateThemeChoices();
+themeChoices.forEach(choice => choice.addEventListener("change", () => theme.set(choice.value)));
 
 const live = location.hostname === "deploy.osher.cc";
 const byId = (id) => document.getElementById(id);
