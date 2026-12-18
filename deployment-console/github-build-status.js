@@ -1,3 +1,5 @@
+import { mountPrivateTerminalRelease } from "./terminal-release-status.js";
+
 const repos = {
   "shalev-os/oshercc": { sites: ["osher.cc", "deploy.osher.cc"], workflow: "deploy.yml" },
   "shalev-os/mazonhaosher": { sites: ["mazonhaosher.co.il"], workflow: "deploy.yml" },
@@ -108,10 +110,11 @@ export function compactDeploymentStatus(site, record, value, now = Date.now()) {
   return { text: "Status unavailable", tone: "muted" };
 }
 
-export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now } = {}) {
+export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now, terminalCard = null, terminalVerification = null } = {}) {
   const records = new Map();
   let pollAt = 0;
   let busy = false;
+  let terminalSnapshot;
   const elements = Object.entries(repos).flatMap(([repo, config]) => config.sites.map(domain => {
     const row = document.createElement("details"), summary = document.createElement("summary");
     const label = document.createElement("strong"), state = document.createElement("span");
@@ -133,7 +136,10 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
     return { repo, domain, state, detail, actions, delivery };
   }));
 
+  const renderTerminal = terminalCard && terminalVerification
+    ? mountPrivateTerminalRelease(container,terminalCard,terminalVerification) : null;
   function render() {
+    renderTerminal?.(terminalSnapshot,now());
     const siteState = siteSnapshot();
     for (const { repo, domain, state, detail, actions, delivery } of elements) {
       const sites = Array.isArray(siteState) ? siteState.filter(s => s.domain === domain) : [];
@@ -173,6 +179,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
       if (!response.ok) throw new Error("No status snapshot");
       const data = await response.json();
       if (data.schema !== 1 || !data.repos || Array.isArray(data.repos)) throw new Error("Invalid snapshot");
+      if (renderTerminal) terminalSnapshot = data;
       for (const repo of Object.keys(repos)) {
         const snapshot = Object.hasOwn(data.repos, repo) ? data.repos[repo] : null;
         if (!Array.isArray(snapshot?.runs) || !Number.isSafeInteger(snapshot.fetched)

@@ -1,0 +1,64 @@
+const terminalRepo = "shalev-os/osher-terminal";
+const terminalWorkflow = ".github/workflows/package-terminal-design.yml";
+const terminalKey = "osher-terminal";
+const sha = value => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
+const runId = value => Number.isSafeInteger(value) && value > 0;
+const fresh = (ms, now) => Number.isSafeInteger(ms) && ms <= now + 30_000 && now - ms <= 300_000;
+const pending = new Set(["queued", "waiting", "requested", "pending"]);
+const packageStatuses = new Set([...pending, "in_progress", "completed"]);
+
+export function terminalDeploymentStatus(snapshot, proof, now = Date.now()) {
+  const hasSnapshot = !snapshot?.error && fresh(snapshot?.fetched, now) && Array.isArray(snapshot?.runs);
+  const runs = hasSnapshot ? snapshot.runs : [];
+  const latest = runs.filter(r => r?.head_branch === "main" && runId(r.id) && sha(r.head_sha)
+    && r.head_repository?.full_name === terminalRepo && packageStatuses.has(r.status)
+    && String(r.path).split("@")[0] === terminalWorkflow && ["push", "workflow_dispatch"].includes(r.event)
+    && Number.isFinite(Date.parse(r.created_at)) && Date.parse(r.created_at) <= now + 30_000)
+    .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id-a.id)[0];
+  const packed = latest?.status === "completed" && latest.conclusion === "success";
+  let packaging = hasSnapshot ? "No main-branch package reported" : "Packaging status unavailable";
+  if (latest?.status === "in_progress") packaging = "Packaging in GitHub";
+  else if (pending.has(latest?.status)) packaging = "Packaging queued";
+  else if (packed) packaging = "Package ready in GitHub";
+  else if (latest?.status === "completed") packaging = latest.conclusion === "cancelled" ? "Packaging cancelled" : "Packaging did not succeed";
+  const verified = proof?.source === "verified-origin" && proof.verified === true
+    && sha(proof.release) && fresh(proof.observed_at, now);
+  const matching = verified && (!packed || latest.head_sha === proof.release);
+  const publication = matching ? "Publication verified" : "Publication unverified";
+  const evidence = !verified ? "No current verified serving revision for the terminal."
+    : "Verified serving revision " + proof.release.slice(0,7) + "."
+      + (matching ? "" : " The latest package is not verified live.");
+  return {packaging, publication, evidence, matching, id:latest?.id};
+}
+
+export function mountPrivateTerminalRelease(container, card, verification) {
+  const row = document.createElement("details"), summary = document.createElement("summary");
+  const name = document.createElement("strong"), publication = document.createElement("span");
+  const detail = document.createElement("div"), evidence = document.createElement("p"), actions = document.createElement("a");
+  row.className = "deployment-status-row";
+  row.id = "terminal-deployment-progress";
+  name.textContent = "04 · Osher Terminal";
+  publication.className = "deployment-status-label";
+  detail.className = "deployment-status-detail";
+  actions.target = "_blank";
+  actions.rel = "noopener noreferrer";
+  summary.append(name,publication);
+  detail.append(evidence,actions);
+  row.append(summary,detail);
+  container.append(row);
+  return (snapshot, now) => {
+    const repo = snapshot?.repos && Object.hasOwn(snapshot.repos,terminalRepo) ? snapshot.repos[terminalRepo] : null;
+    const proof = snapshot?.interfaces && Object.hasOwn(snapshot.interfaces,terminalKey) ? snapshot.interfaces[terminalKey] : null;
+    const view = terminalDeploymentStatus(repo,proof,now);
+    publication.textContent = view.publication;
+    publication.dataset.tone = view.matching ? "healthy" : "muted";
+    evidence.textContent = view.packaging + ". " + view.evidence + " A GitHub package is not a server deployment.";
+    actions.textContent = view.id ? "Packaging run" : "Packaging workflow";
+    actions.href = "https://github.com/" + terminalRepo + "/actions/" + (view.id
+      ? "runs/" + view.id : "workflows/package-terminal-design.yml");
+    card.querySelector("[data-terminal-package]").textContent = view.packaging;
+    card.querySelector("[data-terminal-publication]").textContent = view.publication;
+    verification.querySelector("[data-terminal-proof]").textContent = view.publication + ". " + view.evidence;
+    verification.hidden = false;
+  };
+}
