@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { terminalDeploymentStatus, terminalLiveStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
+import { terminalDeploymentStatus, terminalPackagingIncidents, terminalServingEvidence, terminalLiveStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
 
 const terminalRepo = "shalev-os/osher-terminal";
 const terminalSHA = "b".repeat(40);
@@ -58,6 +58,19 @@ assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedPro
 assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedProof.fallback,result:"drift"}},fixedTime).publication,"Publication unverified");
 assert.equal(terminalDeploymentStatus(terminalPackage,{fallback:{...installedProof.fallback,checked_at:fixedTime-26*3600_000-1}},fixedTime).publication,"Publication unverified");
 assert.equal(terminalAvailability(installedProof.fallback,fixedTime),"unverified");
+assert.equal(terminalServingEvidence(installedProof, fixedTime).revision, terminalSHA);
+assert.equal(terminalServingEvidence({fallback:{...installedProof.fallback, result:"drift"}}, fixedTime), null);
+assert.equal(terminalServingEvidence(installedProof, fixedTime+26*3600_000+1), null);
+assert.equal(terminalServingEvidence({...terminalProof, observed_at:fixedTime+1}, fixedTime), null);
+const failedTerminalPackage = {...terminalPackage, runs:[{...terminalPackage.runs[0], conclusion:"failure"}]};
+assert.equal(terminalPackagingIncidents(failedTerminalPackage, fixedTime).entries[0].site, "ssh.osher.cc");
+assert.equal(terminalPackagingIncidents(terminalPackage, fixedTime).entries.length, 0);
+assert.equal(terminalPackagingIncidents(failedTerminalPackage, fixedTime + 300_001).available, false);
+for (const patch of [{event:"pull_request"}, {head_branch:"dev"}, {path:"another.yml"},
+  {head_repository:{full_name:"fork/staged"}}, {conclusion:"cancelled"}, {status:"in_progress"}]) {
+  const runs = [{...failedTerminalPackage.runs[0], ...patch}];
+  assert.equal(terminalPackagingIncidents({...failedTerminalPackage,runs}, fixedTime).entries.length, 0);
+}
 
 const live = process.argv.includes("--live");
 const pilotPreview = process.argv.includes("--pilot-preview");
@@ -211,6 +224,8 @@ try {
   assert.equal(byId("refresh"), null);
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
   assert.equal(githubChecks, live ? 1 : 0);
+  assert.equal(byId("terminal-incident-source").hidden, !live);
+  assert.equal(byId("operations-incident-source").options[1].textContent, live ? "ssh.osher.cc" : "Private terminal");
   if (live) {
     assert.equal(byId("sites").querySelectorAll(".site-card").length, snapshot.sites.length + 1);
     assert.match(byId("terminal-production-site").textContent, /ssh\.osher\.cc/);
@@ -219,6 +234,16 @@ try {
     assert.equal(byId("terminal-production-site").querySelector(".badge").textContent, "Live");
     assert.equal(byId("terminal-production-site").querySelector(".site-url").getAttribute("href"), "https://ssh.osher.cc/");
     assert.match(byId("release-readiness-heading").closest("section").textContent, /ssh\.osher\.cc.*Live · origin\/server.*Terminal availability unverified/);
+    const incidentSource = byId("operations-incident-source");
+    incidentSource.value = "terminal";
+    incidentSource.dispatchEvent(new window.Event("change"));
+    assert.match(byId("operations-incidents").textContent, /No Terminal packaging failures reported/);
+    incidentSource.value = "";
+    incidentSource.dispatchEvent(new window.Event("change"));
+    const terminalVerification = [...byId("operations-verification").querySelectorAll("tbody tr")].find(row => row.cells[0].textContent === "ssh.osher.cc");
+    assert.equal(terminalVerification.cells[1].textContent, terminalSHA.slice(0,12));
+    assert.equal(terminalVerification.cells[2].textContent, "Listener verified");
+    assert.match(terminalVerification.cells[3].textContent, /^Installed revision matched approved release/);
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
     assert.match(byId("terminal-deployment-progress").textContent,/^ssh\.osher\.cc.*Live/);
     assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Live/);
