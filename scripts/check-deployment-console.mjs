@@ -254,8 +254,8 @@ try {
     assert.match(byId("deploy-run-overview").textContent, /GitHub build succeeded · Delivery did not succeed/);
     assert.match(byId("terminal-deployment-progress").textContent,/^ssh\.osher\.cc.*Live/);
     assert.match(byId("private-terminal-release").textContent,/Package ready in GitHub.*Live/);
-    assert.equal(byId("terminal-release-verification").hidden,false);
-    assert.match(byId("terminal-release-verification").textContent,/Installed origin revision/);
+    assert.equal(byId("terminal-release-verification"),null);
+    assert.doesNotMatch(byId("operations-verification").textContent,/Authenticated browser availability is checked separately/);
     assert.match(byId("private-terminal-release").querySelector("[data-terminal-timer]").textContent,/Fallback timer ·/);
     assert.equal(byId("fallback").textContent,"2/4");
     assert.equal(byId("terminal-deployment-progress").querySelector("a").href,"https://github.com/shalev-os/osher-terminal/actions/runs/52");
@@ -263,7 +263,7 @@ try {
     assert.equal(byId("terminal-deployment-progress"),null);
     assert.equal(byId("terminal-production-site"), null);
     assert.equal(byId("sites").querySelectorAll(".site-card").length, 3);
-    assert.equal(byId("terminal-release-verification").hidden,true);
+    assert.equal(byId("terminal-release-verification"),null);
     assert.equal(document.querySelector('a[href*="osher-terminal/actions"]'),null);
   }
   assert.equal(requests, live ? 1 : 0);
