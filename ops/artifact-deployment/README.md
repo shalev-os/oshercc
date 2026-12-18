@@ -11,3 +11,20 @@ The notifier records delivery metadata only **after** its existing OIDC checks f
 4. Verify dry-run and reject malformed or oversize input; correct unsigned registry URLs must not be allowed. Test the current GitHub runner's actual redirect host against the strict Azure artifact-storage origin allowlist. If it differs, verify the actual provider before updating the list. Never loosen origin checks to arbitrary URLs.
 5. Merge only once host compatibility is verified. Canary the portfolio and console, verifying fresh SHA and HTTP health. The catalog repository requires the corresponding sender and trigger workflow before its guard can be superseded. Ordinary fallback checks with no recent delivery are safe no-ops; a job rerun can mint a fresh delivery. Don't treat acceptance (202) as publication.
 6. Wire publishing/health journal phase markers at the operations they label. Sender and staging log verified steps only, never secrets or URLs.
+
+## Split portfolio and private dashboard releases
+
+The manual portfolio workflow (`deploy.yml`) and dashboard workflow
+(`deploy-dashboard.yml`) each upload only their own bundle. The portfolio
+bundle still contains its public demo. The same approved OIDC delivery
+workflow and exact endpoint deliver one target at a time; their identity and
+network policies stay unchanged. The dashboard uses GitHub's source run ID to
+pair delivery and build, even when two builds use the same revision.
+
+For cutover from the paired workflow, back up and upgrade the existing service
+with the pinned `install-split-targets.sh` **before merging the workflow
+change**. It verifies the installed helper versions, preserves legacy paired
+deliveries during migration, and restores the old files if the receiver or
+collector does not start. After merging, check one artifact in each build,
+both delivery jobs, and both serving revisions. Independently dispatch each
+workflow against main when needed; the other site must receive no request.

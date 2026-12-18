@@ -11,7 +11,8 @@ from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 REPOS = ("shalev-os/oshercc", "shalev-os/mazonhaosher")
-WORKFLOWS = {".github/workflows/deploy.yml", ".github/workflows/trigger-linux-deploy.yml"}
+BUILD_WORKFLOWS = {".github/workflows/deploy.yml", ".github/workflows/deploy-dashboard.yml"}
+WORKFLOWS = BUILD_WORKFLOWS | {".github/workflows/trigger-linux-deploy.yml"}
 ACTIVE = {"queued", "in_progress", "requested", "pending", "waiting"}
 STATUSES = ACTIVE | {"completed"}
 CONCLUSIONS = {"success", "failure", "cancelled", "skipped", "neutral", "timed_out", "action_required", "startup_failure", "stale"}
@@ -39,7 +40,9 @@ def runs_for(repo, rows):
             or event not in ("push", "workflow_dispatch", "schedule", "workflow_run") or status not in STATUSES):
             continue
         conclusion = row.get("conclusion")
-        result.append(dict(id=rid, head_sha=sha, head_branch="main", head_repository={"full_name": repo},
+        title = row.get("display_title")
+        by_run = re.fullmatch(r"Deliver build ([1-9][0-9]{0,15})", title) if isinstance(title, str) and event == "workflow_run" and path.endswith("/trigger-linux-deploy.yml") else None
+        result.append(dict(source_run_id=int(by_run.group(1)) if by_run and int(by_run.group(1)) <= 2**53-1 else None, id=rid, head_sha=sha, head_branch="main", head_repository={"full_name": repo},
             path=path,event=event,status=status,conclusion=conclusion if conclusion in CONCLUSIONS else None,
             created_at=timestamp(row.get("created_at")),run_started_at=timestamp(row.get("run_started_at"))))
     return result
@@ -83,21 +86,22 @@ def collect(old, now, get=request):
             if not isinstance(raw, list):
                 raise ValueError("schema")
             runs = runs_for(repo, raw[:12])
-            job = None
-            current = next((r for r in runs if r["path"] == ".github/workflows/deploy.yml" and r["status"] == "in_progress"), None)
-            if current and now >= block:
-                try:
-                    detail, backoff = get(f'/repos/{repo}/actions/runs/{current["id"]}/jobs?per_page=12')
-                    block = max(block, backoff)
-                    if detail:
-                        current_job = next((j for j in detail.get("jobs", []) if j.get("status") == "in_progress"), None)
-                        step = next((s for s in (current_job or {}).get("steps", []) if s.get("status") == "in_progress"), None)
-                        if step:
-                            name = step.get("name")
-                            job = {"run_id":current["id"],"steps":[{"status":"in_progress","name":name if name in STEPS else ""}]}
-                except (OSError, ValueError, TypeError, AttributeError):
-                    pass
-            entries[repo] = {"runs":runs,"job":job,"fetched":now*1000,"checked_at":now}
+            jobs = []
+            for workflow in sorted(BUILD_WORKFLOWS):
+                current = next((r for r in runs if r["path"] == workflow and r["status"] == "in_progress"), None)
+                if current and now >= block:
+                    try:
+                        detail, backoff = get(f'/repos/{repo}/actions/runs/{current["id"]}/jobs?per_page=12')
+                        block = max(block, backoff)
+                        if detail:
+                            current_job = next((j for j in detail.get("jobs", []) if j.get("status") == "in_progress"), None)
+                            step = next((s for s in (current_job or {}).get("steps", []) if s.get("status") == "in_progress"), None)
+                            if step:
+                                name = step.get("name")
+                                jobs.append({"run_id":current["id"],"steps":[{"status":"in_progress","name":name if name in STEPS else ""}]})
+                    except (OSError, ValueError, TypeError, AttributeError):
+                        pass
+            entries[repo] = {"runs":runs,"job":jobs[0] if jobs else None,"jobs":jobs,"fetched":now*1000,"checked_at":now}
         except (OSError, ValueError, TypeError, AttributeError):
             entries[repo] = {**entry,"checked_at":now}
     return {"schema":1,"repos":entries,"blocked_until":block}

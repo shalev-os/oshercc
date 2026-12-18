@@ -68,13 +68,14 @@ def main_sha(repo, token=None):
         raise ReleaseError("No verified main revision")
     return sha
 
-def pick_run(data, sha, repo):
+def pick_run(data, sha, repo, requested=None):
     for item in data.get("workflow_runs", []):
         if (item.get("head_sha") == sha and item.get("head_branch") == "main"
             and item.get("event") in ("push", "workflow_dispatch")
             and (item.get("head_repository") or {}).get("full_name") == repo
             and item.get("status") == "completed" and item.get("conclusion") == "success"
             and type(item.get("id")) is int and item["id"] > 0
+            and (requested is None or item["id"] == requested)
             and type(item.get("run_attempt")) is int and item["run_attempt"] > 0):
             return item
     return None
@@ -196,7 +197,14 @@ def stage(domain, work, inbox):
     served = Path("/var/lib/osher-site-releases", domain)
     if served.exists() and served.read_text().strip() == sha:
         return
-    run = pick_run(object_at(f"/repos/{repo}/actions/workflows/deploy.yml/runs?branch=main&head_sha={sha}&per_page=20"), sha, repo)
+    candidate = object_at(f"/repos/{repo}/actions/runs/{delivery['run']}")
+    workflow = str(candidate.get("path", "")).split("@")[0]
+    allowed = {".github/workflows/deploy.yml"}
+    if domain == "deploy.osher.cc":
+        allowed.add(".github/workflows/deploy-dashboard.yml")
+    if workflow not in allowed:
+        raise ReleaseError("Workflow was not approved for this target")
+    run = pick_run({"workflow_runs": [candidate]}, sha, repo, requested=delivery["run"])
     if not run or run["id"] != delivery["run"]:
         raise ReleaseError("Delivery does not match the successful main run")
     metadata = object_at(f"/repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")
