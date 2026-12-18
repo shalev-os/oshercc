@@ -17,6 +17,7 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(observe(base.replace("enabled","disabled")+scheduled)["active"],False)
         self.assertIsNone(observe(base+"NextElapseUSecRealtime=n/a\n"))
         self.assertIsNone(observe(base+scheduled,1))
+        self.assertIsNone(observe(base.replace("LoadState=loaded","LoadState=not-found")+scheduled))
 
     def test_terminal_origin_result_rejects_future_old_and_untrusted(self):
         data = dict(schema=1,source="verified-installed-origin",checked_at=100000000,result="matched",release="a"*40)

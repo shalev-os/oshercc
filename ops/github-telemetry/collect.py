@@ -157,7 +157,9 @@ def read_terminal_timer(now, run=subprocess.run):
         if result.returncode != 0:
             return None
         fields = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
-        active = fields.get("LoadState") == "loaded" and fields.get("ActiveState") == "active" and fields.get("UnitFileState") == "enabled"
+        if fields.get("LoadState") != "loaded":
+            return None
+        active = fields.get("ActiveState") == "active" and fields.get("UnitFileState") == "enabled"
         if not active:
             return {"observed_at":now*1000, "active":False, "next_at":None}
         raw_next = fields.get("NextElapseUSecRealtime", "")
