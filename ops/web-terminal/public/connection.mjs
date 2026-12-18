@@ -97,6 +97,7 @@ export function terminalKeyBytes(item, mods) {
   return (mods.alt ? "\x1b" : "") + (control ? String.fromCharCode(upper & 31) : ch);
 }
 const keyFaces = {
+  Esc:["⎋","Escape"], Ins:["⊕","Insert"], Ctrl:["⌃","Ctrl"], Alt:["⌥","Alt"], "Ctrl+C":["⨯","Ctrl+C"],
   Tab:["⇥","Tab"], Caps:["⇪","Caps Lock"], Enter:["↵","Enter"], "⇧ Shift":["⇧","Shift"],
   Space:["␣","Space"], Del:["⌦","Delete"], Home:["↖","Home"], End:["↘","End"],
   PgUp:["⇞","Page Up"], PgDn:["⇟","Page Down"],
