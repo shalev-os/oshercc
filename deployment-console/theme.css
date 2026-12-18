@@ -12,6 +12,10 @@
 }
 :root[data-theme="dark"] body{background:var(--base)}
 :root[data-theme="dark"] .bar{background:var(--brand-paper)}
+@media(max-width:650px),(max-device-width:650px) and (hover:none) and (pointer:coarse),(max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse){
+  /* Match the viewport canvas and browser theme color above the mobile header. */
+  :root[data-theme="dark"] .bar{background:var(--base)}
+}
 :root[data-theme="dark"] :is(.hero,.event-explanation,.improvement-proposal){background:var(--panel);border-color:var(--line)}
 :root[data-theme="dark"] .badge{background:var(--positive-bg);border-color:var(--positive-line);color:var(--green)}
 :root[data-theme="dark"] :is(.badge[data-tone="warn"],.integrity-attention,.attention-summary:has(ul:not([hidden])),#attention-next,.command-priority[data-priority="1"]){background:var(--warning-bg);border-color:var(--warning-line)}
