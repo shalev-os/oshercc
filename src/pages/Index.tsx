@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, Github, Linkedin, Menu, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Github, Linkedin, Menu, X } from "lucide-react";
 import portrait from "@/assets/profile-photo.jpeg";
 import SelectedWork from "@/components/SelectedWork";
 import Experience from "@/components/Experience";
@@ -48,16 +48,31 @@ export default function Index() {
   const [menu, setMenu] = useState(false);
   const theme = siteTheme(window);
   const themeChoice = useSyncExternalStore(theme.subscribe, theme.get, () => "light" as const);
-  return <div className="so-site" onKeyDown={event => { if (event.key === "Escape" && menu) { setMenu(false); document.getElementById("so-menu-toggle")?.focus(); } }}>
+  return <div className="so-site" onKeyDown={event => { if (event.key !== "Escape") return;
+    const appearance = document.querySelector<HTMLDetailsElement>(".so-appearance[open]");
+    if (appearance && (appearance.contains(event.target as Node) || !menu)) {
+      appearance.open = false;
+      appearance.querySelector("summary")?.focus();
+    } else if (menu) {
+      if (appearance) appearance.open = false;
+      setMenu(false);
+      document.getElementById("so-menu-toggle")?.focus();
+    } }}>
     <a className="so-skip" href="#main-content">Skip to content</a>
     <header className="so-header"><div className="so-wrap so-header-inner">
       <a className="so-brand" href="#hero" aria-label="Shalev Osher, home"><span>SO<span className="so-brand-dot">.</span></span><span>OSHER.CC</span></a>
       <nav id="so-navigation" className={menu ? "so-nav is-open" : "so-nav"} aria-label="Main navigation">
         {nav.map(([id, label]) => <a key={id} href={`#${id}`} onClick={() => setMenu(false)}>{label}</a>)}
+        <details className="so-appearance">
+          <summary>Appearance <ChevronDown size={14} aria-hidden="true" /></summary>
+          <div className="so-appearance-panel">
+            <label htmlFor="so-theme-picker">Color theme</label>
+            <select id="so-theme-picker" className="so-theme-picker" value={themeChoice} onChange={event => theme.set(event.target.value)}>
+              <option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option>
+            </select>
+          </div>
+        </details>
       </nav>
-      <select className="so-theme-picker" aria-label="Color theme" value={themeChoice} onChange={event => theme.set(event.target.value)}>
-        <option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option>
-      </select>
       <button id="so-menu-toggle" type="button" className="so-menu-toggle" aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="so-navigation" onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button>
       <a className="so-header-github" href="https://github.com/shalev-os" aria-label="Shalev on GitHub"><Github size={18} /> <ArrowUpRight size={13} /></a>
     </div></header>

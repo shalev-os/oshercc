@@ -31,3 +31,67 @@
   }
   @media(prefers-reduced-transparency:reduce){:root[data-theme="dark"] .so-nav{background:#172032}}
 }
+
+/* Button corners only; leave status dots, logos, and illustrations alone. */
+.so-site :is(button, [role="button"], .so-button, .so-secondary, .so-header-github, .so-theme-picker),
+:is(.so-resume, .career-certificate-dialog) :is(button, .so-button) {
+  border-radius: 4px;
+}
+.so-menu-toggle { border: 1px solid var(--line); }
+.so-theme-picker {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-inline-end: 1.45rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 11px center, right 7px center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  .so-theme-picker { -webkit-appearance: auto; appearance: auto; background-image: none; }
+}
+
+.so-nav { align-items: center; }
+.so-appearance { position: relative; }
+.so-appearance summary {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 36px;
+  padding-inline: .55rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.so-appearance summary::-webkit-details-marker { display: none; }
+.so-appearance summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.so-appearance[open] summary svg { transform: rotate(180deg); }
+.so-appearance-panel {
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 8px) 0 auto auto;
+  display: grid;
+  gap: .35rem;
+  min-width: 160px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px #15182026;
+}
+@media (max-width:680px), (max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse) {
+  .so-appearance { justify-self: center; margin-top: 6px; }
+  .so-appearance summary { min-height: 44px; justify-content: center; }
+  .so-appearance-panel { position: static; margin-top: 6px; box-shadow: none; }
+}
+
+/* Match the browser theme color outside the portfolio's own content. */
+:root[data-theme="dark"]:has(.so-site),
+:root[data-theme="dark"]:has(.so-site) body { background-color: #111827; }
+:root[data-theme="dark"] .so-appearance-panel { background-color: #172032; }
+:root[data-theme="dark"] .so-appearance-panel label { color: #b9c5dc; }
+:root[data-theme="dark"] .so-appearance-panel .so-theme-picker {
+  background-color: #1c2638;
+  border-color: #61718f;
+}
