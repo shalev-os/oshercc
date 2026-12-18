@@ -1362,7 +1362,10 @@ export function startLive() {
   gitSection.append(gitHeading);
   byId("deploy-run-empty").before(gitSection);
   paintGitHubBuilds = mountGitHubBuildStatus(gitSection,
-    () => byId("connection").dataset.stale === "false" ? improvementSites : []);
+    () => byId("connection").dataset.stale === "false" ? improvementSites : [], {
+      terminalCard: byId("private-terminal-release"),
+      terminalVerification: byId("terminal-release-verification"),
+    });
   updateDeploymentProgress();
   primeEventAiAvailability();
   byId("live-controls").hidden = false;
