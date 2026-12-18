@@ -1,0 +1,7 @@
+# Private dashboard GitHub telemetry
+
+The production CSP intentionally permits only the dashboard origin. Keep it and Cloudflare unchanged. This optional Amazon Linux deployment uses a systemd service with a transient identity, no listening port and no credentials. Only two allowlisted public repositories are read. One exact GET endpoint in the existing private Nginx vhost serves a sanitized JSON snapshot. No build runs on the server.
+
+Run the Python collector unit tests with `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ops/github-telemetry`. For a dry integration check, use `d=$(mktemp -d); python3 ops/github-telemetry/collect.py "$d/status.json"`. Inspect only expected run metadata. Published results age out after five minutes; idle repositories are refreshed at approximately three minutes to respect GitHub's unauthenticated limits. Very short builds may finish between polls. Ongoing builds can refresh more often within the rate budget.
+
+An authorized operator on this server can run the checked-out, pinned `install.sh` with sudo. It refuses an unknown vhost or existing telemetry installation, tests Nginx, verifies both real snapshots via loopback, and restores the previous vhost if setup fails. It does not assign sudo permissions or open a port. Merge the frontend after the private endpoint is serving. To roll back later, disable the telemetry timer, restore the backed-up vhost if there were no later edits (otherwise remove only the include), validate and reload Nginx, and remove the new telemetry helper and two units.
