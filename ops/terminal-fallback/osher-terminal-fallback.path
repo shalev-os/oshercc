@@ -1,0 +1,14 @@
+[Unit]
+Description=Recheck Osher Terminal after an approved manifest or installed asset changes
+
+[Path]
+PathChanged=/etc/osher-terminal-release.json
+PathChanged=/opt/osher-web-terminal/public
+PathChanged=/opt/osher-web-terminal/public/index.html
+PathChanged=/opt/osher-web-terminal/public/terminal.css
+PathChanged=/opt/osher-web-terminal/public/terminal.mjs
+PathChanged=/opt/osher-web-terminal/public/connection.mjs
+Unit=osher-terminal-fallback.service
+
+[Install]
+WantedBy=multi-user.target
