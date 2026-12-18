@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh private aggregate Terminal traffic for %i
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=45s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
