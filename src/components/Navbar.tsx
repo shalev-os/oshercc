@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { Menu, X } from "lucide-react";
+import { X } from "lucide-react";
+import SiteMenuIcon from "@/components/SiteMenuIcon";
 import MagneticButton from "./MagneticButton";
 import useActiveSection from "@/hooks/useActiveSection";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -63,7 +64,7 @@ const Navbar = () => {
                   aria-label={isMobileOpen ? "Close menu" : "Open menu"}
                   aria-expanded={isMobileOpen}
                 >
-                  {isMobileOpen ? <X size={20} /> : <Menu size={20} />}
+                  {isMobileOpen ? <X size={20} /> : <SiteMenuIcon />}
                 </button>
               </MagneticButton>
             </div>

@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Github, Linkedin, Menu, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Github, Linkedin, X } from "lucide-react";
+import SiteMenuIcon from "@/components/SiteMenuIcon";
 import portrait from "@/assets/profile-photo.jpeg";
 import SelectedWork from "@/components/SelectedWork";
 import Experience from "@/components/Experience";
@@ -73,7 +74,7 @@ export default function Index() {
           </div>
         </details>
       </nav>
-      <button id="so-menu-toggle" type="button" className="so-menu-toggle" aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="so-navigation" onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button>
+      <button id="so-menu-toggle" type="button" className="so-menu-toggle" aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="so-navigation" onClick={() => setMenu(!menu)}>{menu ? <X /> : <SiteMenuIcon />}</button>
       <a className="so-header-github" href="https://github.com/shalev-os" aria-label="Shalev on GitHub"><Github size={18} /> <ArrowUpRight size={13} /></a>
     </div></header>
     <main id="main-content" tabIndex={-1}>

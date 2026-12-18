@@ -539,6 +539,10 @@ body:has(.mobile-navigation[open]){overflow:hidden}
 .deployment-status-row>summary::-webkit-details-marker{display:none}
 .deployment-status-row>summary>strong{overflow-wrap:anywhere}
 .deployment-status-label{font-size:.84rem;text-align:right;line-height:1.25}
+@media(max-width:650px),(max-device-width:650px) and (hover:none) and (pointer:coarse),(max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse){
+  .deployment-status-row>summary{grid-template-columns:minmax(0,1fr) minmax(0,48%);gap:.45rem}
+  .deployment-status-label{min-width:0;font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+}
 .deployment-status-label::after{content:"›";display:inline-block;margin-inline-start:.45rem}
 .deployment-status-row[open] .deployment-status-label::after{transform:rotate(90deg)}
 .deployment-status-label[data-tone="healthy"]{color:var(--success,#20644a)}
