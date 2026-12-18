@@ -9,7 +9,7 @@ it("lists Osher Terminal without a numbered label and links only to the source",
   const terminal = within(cards[3]);
   expect(terminal.getByRole("heading", { name: "Osher Terminal" })).toBeInTheDocument();
   expect(terminal.getByText("Infrastructure · Web terminal")).toBeInTheDocument();
-  expect(terminal.queryByText(/^0?4\s/)).not.toBeInTheDocument();
+  for (const card of cards) expect(within(card).queryByText(/^0?[1-4]\s*\//)).not.toBeInTheDocument();
   const links = terminal.getAllByRole("link");
   expect(links).toHaveLength(1);
   expect(links[0]).toHaveAttribute("href", "https://github.com/shalev-os/osher-terminal");
