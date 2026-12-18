@@ -1,4 +1,4 @@
-import { mountGitHubBuildStatus } from "./github-build-status.js";
+import { deploymentWorkflow, mountGitHubBuildStatus } from "./github-build-status.js";
 import { monitoringCoverage, renderMonitoringCoverage } from "./monitoring-coverage.js";
 import { deploymentEvidenceForSite, reconcileDeploymentObservations } from "./deploy-run-evidence.js";
 import { renderDeployRun } from "./deploy-run-view.js";
@@ -105,7 +105,6 @@ function renderIntegrityAttention() {
 }
 let chartWindows = [];
 let liveMode = false;
-const manualDeployments = new Map();
 const deployObservationKey = "osher-deploy-observation-v1";
 let deployRunObserved;
 function trackDeployObservations(sites, sampled) {
@@ -121,7 +120,6 @@ function trackDeployObservations(sites, sampled) {
     window.sessionStorage.setItem(deployObservationKey, JSON.stringify({ sampled: updated.sampled, runs }));
   } catch { /* Keep the clock in memory if session storage is unavailable. */ }
 }
-const deployAcknowledged = new Map();
 const deployRunPanels = new Map();
 let deploymentEventSource;
 let deploymentEventsBySite = new Map();
@@ -144,12 +142,9 @@ function updateDeploymentProgress() {
   const unavailable = byId("connection").dataset.stale === "true";
   const seen = new Set();
   for (const site of improvementSites) {
-    const active = site.deploying === true || site.building === true;
-    const queuedAt = deployAcknowledged.get(site.domain);
-    if (active || site.failed || (queuedAt && now - queuedAt >= 60_000)) deployAcknowledged.delete(site.domain);
     const view = deploymentEvidenceForSite(site, deploymentEventsBySite.get(site.domain), {
       sampleAt: commandSnapshot?.sampled, eventsAt: eventsUpdated, unavailable,
-      observedAt: deployRunObserved?.runs?.[site.domain]?.since, queued: deployAcknowledged.has(site.domain), now,
+      observedAt: deployRunObserved?.runs?.[site.domain]?.since, now,
     });
     if (!view) continue;
     seen.add(site.domain);
@@ -176,48 +171,6 @@ function updateDeploymentProgress() {
     if (empty.textContent !== message) empty.textContent = message;
   }
   byId("deploy-run-guide").hidden = !seen.size;
-}
-
-function updateDeployControl(control) {
-  const request = manualDeployments.get(control.dataset.deployTarget);
-  control.querySelector("button").disabled = Boolean(request?.pending || control.dataset.busy === "true");
-  control.querySelector("[role=status]").textContent = request?.message || "";
-}
-
-function updateDeployControls(target) {
-  for (const control of document.querySelectorAll(".manual-deployment[data-deploy-target]")) {
-    if (control.dataset.deployTarget === target) updateDeployControl(control);
-  }
-}
-
-async function deploySite(target) {
-  if (manualDeployments.get(target)?.pending) return;
-  const request = { pending: true, message: "Requesting deployment…" };
-  manualDeployments.set(target, request);
-  updateDeployControls(target);
-  try {
-    const response = await fetch(`api/deploy/${encodeURIComponent(target)}`, {
-      method: "POST",
-      headers: { "X-Osher-Deploy": "1" },
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (response.status !== 202) throw new Error("Deployment request failed");
-    request.message = "Deployment check queued.";
-    deployAcknowledged.set(target, Date.now());
-    updateDeploymentProgress();
-    setTimeout(() => {
-      if (manualDeployments.get(target) !== request) return;
-      manualDeployments.delete(target);
-      updateDeployControls(target);
-    }, 4000);
-  } catch {
-    request.message = "Could not confirm the deployment request.";
-  } finally {
-    request.pending = false;
-    updateDeployControls(target);
-    refresh();
-  }
 }
 
 const expandedMobileSites = new Set();
@@ -301,7 +254,7 @@ function renderSite(site) {
     select(".last-timer").parentElement.hidden = true;
     select(".build-window-head span:first-child").textContent = "Deployment schedule";
     select(".build-window-note").textContent = liveMode
-      ? "Deploy now checks for a validated release."
+      ? "Builds run in GitHub Actions."
       : "Deploy now starts a simulated deployment.";
   }
   const nextBuild = select(".next-build");
@@ -320,16 +273,28 @@ function renderSite(site) {
   } else {
     select(".workflow").remove();
   }
-  if (liveMode || site.onDeploy) {
+  const action = liveMode ? deploymentWorkflow(site.domain) : null;
+  if (!action) {
+    select(".deploy-workflow").remove();
+    select(".deploy-workflow-note").remove();
+  }
+  if (action) {
+    const link = select(".deploy-workflow");
+    link.href = action.href;
+    link.hidden = false;
+    link.textContent = action.label;
+    link.setAttribute("aria-label", action.label + " for " + site.domain + " (opens GitHub)");
+    const note = select(".deploy-workflow-note");
+    note.textContent = action.note;
+    note.hidden = false;
+  } else if (!liveMode && site.onDeploy) {
     const control = select(".manual-deployment");
+    control.dataset.deployTarget = site.domain;
     control.hidden = false;
-    const target = site.sharedTimer ? "osher.cc" : site.domain;
-    control.dataset.deployTarget = target;
-    control.dataset.busy = String(Boolean(site.deploying || site.building));
     const button = control.querySelector("button");
-    button.setAttribute("aria-label", `Deploy ${site.domain} now`);
-    button.addEventListener("click", site.onDeploy || (() => deploySite(target)));
-    updateDeployControl(control);
+    button.setAttribute("aria-label", `Simulate deploy for ${site.domain}`);
+    button.disabled = Boolean(site.deploying || site.building);
+    button.addEventListener("click", site.onDeploy);
   }
   return card;
 }

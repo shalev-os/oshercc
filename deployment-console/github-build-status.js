@@ -2,6 +2,20 @@ const repos = {
   "shalev-os/oshercc": { sites: ["osher.cc", "deploy.osher.cc"], workflow: "deploy.yml" },
   "shalev-os/mazonhaosher": { sites: ["mazonhaosher.co.il"], workflow: "deploy.yml" },
 };
+export function deploymentWorkflow(domain) {
+  for (const [repo, config] of Object.entries(repos)) {
+    if (config.sites.includes(domain)) {
+      return {
+        href: "https://github.com/" + repo + "/actions/workflows/" + config.workflow,
+        label: config.sites.length > 1 ? "Deploy via GitHub" : "Build in GitHub",
+        note: config.sites.length > 1
+          ? "In GitHub, choose Run workflow on main. This starts the shared build for the portfolio and dashboard."
+          : "In GitHub, choose Run workflow on main to build this site. Check publication separately.",
+      };
+    }
+  }
+  return null;
+}
 const validId = id => Number.isSafeInteger(id) && id > 0;
 const active = run => ["queued", "in_progress", "waiting", "pending", "requested"].includes(run?.status);
 const validSha = sha => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
@@ -79,22 +93,22 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
   const records = new Map();
   let pollAt = 0;
   let busy = false;
-  const elements = Object.entries(repos).map(([repo, config]) => {
+  const elements = Object.entries(repos).flatMap(([repo, config]) => config.sites.map(domain => {
     const row = document.createElement("p"), label = document.createElement("strong");
     const state = document.createElement("span"), detail = document.createElement("small");
     const actions = document.createElement("a"), delivery = document.createElement("a");
-    label.textContent = config.sites.join(" / ") + ": ";
+    label.textContent = domain + ": ";
     delivery.textContent = "Delivery run";
     row.append(label, state, document.createTextNode(" "), actions, document.createTextNode(" "), delivery, document.createElement("br"), detail);
     container.append(row);
-    return { repo, config, state, detail, actions, delivery };
-  });
+    return { repo, domain, state, detail, actions, delivery };
+  }));
 
   function render() {
     const siteState = siteSnapshot();
-    for (const { repo, config, state, detail, actions, delivery } of elements) {
-      const sites = Array.isArray(siteState) ? siteState.filter(s => config.sites.includes(s.domain)) : [];
-      const trustedSites = sites.length === config.sites.length ? sites : [];
+    for (const { repo, domain, state, detail, actions, delivery } of elements) {
+      const sites = Array.isArray(siteState) ? siteState.filter(s => s.domain === domain) : [];
+      const trustedSites = sites.length === 1 ? sites : [];
       const value = githubRunStatus(records.get(repo), trustedSites, now());
       if (state.textContent !== value.headline) state.textContent = value.headline;
       if (detail.textContent !== value.detail) detail.textContent = value.detail;
@@ -117,7 +131,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
       if (!response.ok) throw new Error("No status snapshot");
       const data = await response.json();
       if (data.schema !== 1 || !data.repos || Array.isArray(data.repos)) throw new Error("Invalid snapshot");
-      for (const { repo } of elements) {
+      for (const repo of Object.keys(repos)) {
         const snapshot = Object.hasOwn(data.repos, repo) ? data.repos[repo] : null;
         if (!Array.isArray(snapshot?.runs) || !Number.isSafeInteger(snapshot.fetched)
             || snapshot.fetched > now() + 30_000) {
@@ -129,7 +143,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
         records.set(repo, { ...pair, job, fetched: snapshot.fetched });
       }
     } catch {
-      for (const { repo } of elements) {
+      for (const repo of Object.keys(repos)) {
         if (!records.has(repo)) records.set(repo, { error: true, fetched: now() });
       }
     } finally {
