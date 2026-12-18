@@ -7,14 +7,46 @@ const fresh = (ms, now) => Number.isSafeInteger(ms) && ms <= now + 30_000 && now
 const pending = new Set(["queued", "waiting", "requested", "pending"]);
 const packageStatuses = new Set([...pending, "in_progress", "completed"]);
 
-export function terminalDeploymentStatus(snapshot, proof, now = Date.now()) {
+function terminalPackageRuns(snapshot, now) {
   const hasSnapshot = !snapshot?.error && fresh(snapshot?.fetched, now) && Array.isArray(snapshot?.runs);
   const runs = hasSnapshot ? snapshot.runs : [];
-  const latest = runs.filter(r => r?.head_branch === "main" && runId(r.id) && sha(r.head_sha)
+  const accepted = runs.filter(r => r?.head_branch === "main" && runId(r.id) && sha(r.head_sha)
     && r.head_repository?.full_name === terminalRepo && packageStatuses.has(r.status)
     && String(r.path).split("@")[0] === terminalWorkflow && ["push", "workflow_dispatch"].includes(r.event)
     && Number.isFinite(Date.parse(r.created_at)) && Date.parse(r.created_at) <= now + 30_000)
-    .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id-a.id)[0];
+    .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id-a.id);
+  return { hasSnapshot, accepted };
+}
+
+export function terminalPackagingIncidents(snapshot, now = Date.now()) {
+  const { hasSnapshot, accepted } = terminalPackageRuns(snapshot, now);
+  const failures = new Map([
+    ["failure", "failed"], ["timed_out", "timed out"],
+    ["startup_failure", "could not start"], ["action_required", "requires action"],
+  ]);
+  return { available: hasSnapshot, entries: accepted.filter(run => run.status === "completed"
+    && Date.parse(run.created_at) <= now && failures.has(run.conclusion)).map(run => ({
+      run: run.id, site: "ssh.osher.cc", time: run.created_at, level: "error",
+      message: "Terminal package " + failures.get(run.conclusion) + " in GitHub Actions",
+    })) };
+}
+
+export function terminalServingEvidence(proof, now = Date.now()) {
+  if (proof?.source === "verified-origin" && proof.verified === true && sha(proof.release)
+    && proof.observed_at <= now && fresh(proof.observed_at, now)) {
+    return { revision: proof.release, checkedAt: proof.observed_at, source: "Serving revision verified" };
+  }
+  const fallback = proof?.fallback;
+  if (fallback?.source === "verified-installed-origin" && fallback.result === "matched" && sha(fallback.release)
+    && Number.isSafeInteger(fallback.checked_at) && fallback.checked_at <= now && now - fallback.checked_at <= 26*3600_000) {
+    return { revision: fallback.release, checkedAt: fallback.checked_at, source: "Installed revision matched approved release" };
+  }
+  return null;
+}
+
+export function terminalDeploymentStatus(snapshot, proof, now = Date.now()) {
+  const { hasSnapshot, accepted } = terminalPackageRuns(snapshot, now);
+  const latest = accepted[0];
   const packed = latest?.status === "completed" && latest.conclusion === "success";
   let packaging = hasSnapshot ? "No main-branch package reported" : "Packaging status unavailable";
   if (latest?.status === "in_progress") packaging = "Packaging in GitHub";
@@ -139,7 +171,8 @@ export function mountPrivateTerminalRelease(container, card, verification, onAva
     card.querySelector("[data-terminal-publication]").textContent = state;
     verification.querySelector("[data-terminal-proof]").textContent = view.publication + ". " + view.evidence;
     verification.hidden = false;
-    onEvidence?.({ live, availability: available, packaging: view.packaging, publication: view.publication,
+    onEvidence?.({ live, incidents: terminalPackagingIncidents(repo, now), serving: terminalServingEvidence(proof, now),
+      listener: terminalOriginAvailable(proof?.host_health, now), availability: available, packaging: view.packaging, publication: view.publication,
       evidence: view.evidence, timer: card.querySelector("[data-terminal-timer]").textContent, actionsUrl: actions.href });
   };
 }
