@@ -152,3 +152,15 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
   #keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],#keys .key-row.utilities button,#keys .key-row:nth-child(7) button{background:#fafafa;border-color:#777983}
   #keys .key-row button[aria-pressed="true"],#keys .key-row button:active,#keys .key-row.utilities button:active,#keys .key-row:nth-child(7) button:active{background:#515568;color:#fff}
 }
+/* Dark gray Safari-like glass, kept separate from the light page. */
+#keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],#keys .key-row.utilities button,#keys .key-row:nth-child(7) button,.tools button,.tools input{
+  color:#fff;background:linear-gradient(160deg,rgba(55,58,66,.82),rgba(62,65,74,.73));border-color:#565961;border-radius:.48rem;
+  box-shadow:inset 0 1px 0 #ffffff38,0 1px 2px #15182024
+}
+#keys .key-row button[data-mod],#keys .key-row button[data-delete-key]{background:linear-gradient(160deg,rgba(36,39,47,.86),rgba(53,57,65,.77))}
+.tools .icon-action{color:#fff}
+.tools input{caret-color:#fff}.tools input::placeholder{color:#f3f4f8;opacity:1}
+#keys .key-row button:active,#keys .key-row button[aria-pressed="true"],#keys .key-row.utilities button:active,#keys .key-row:nth-child(7) button:active,.tools button:active{background:#282c35;color:#fff}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  #keys .key-row button,#keys .key-row button[data-special],#keys .key-row button[data-mod],#keys .key-row.utilities button,#keys .key-row:nth-child(7) button,.tools button,.tools input{background:#4b4e57;border-color:#30333b}
+}
