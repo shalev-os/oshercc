@@ -150,6 +150,26 @@ globalThis.setInterval = (_, delay) => {
 };
 try {
   const { ready } = await import(new URL("entry.js", root));
+  const themeChoices = [...document.querySelectorAll("[data-theme-choice]")];
+  const setThemeChoice = (select, value) => {
+    select.value = value;
+    select.dispatchEvent(new window.Event("change"));
+  };
+  assert.equal(themeChoices.length, 2);
+  assert.equal(document.documentElement.dataset.theme, "light", "Light remains the default");
+  setThemeChoice(themeChoices[0], "dark");
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  assert.equal(themeChoices[1].value, "dark");
+  assert.equal(window.localStorage.getItem("osher.theme.v1"), "dark");
+  setThemeChoice(themeChoices[1], "system");
+  assert.equal(themeChoices[0].value, "system");
+  mobileMedia.matches = true;
+  mobileMedia.dispatchEvent(new window.Event("change"));
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  mobileMedia.matches = false;
+  mobileMedia.dispatchEvent(new window.Event("change"));
+  assert.equal(document.documentElement.dataset.theme, "light");
+  setThemeChoice(themeChoices[0], "light");
   assert.equal(byId("private-interfaces").hidden, !live);
   assert.equal(byId("terminal-availability-headline").hidden, !live);
   assert.equal(byId("metrics-availability-label").textContent, live ? "Services verified online" : "Sites online");
