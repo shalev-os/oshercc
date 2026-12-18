@@ -74,7 +74,7 @@ export function githubRunStatus(record, sites = [], now = Date.now()) {
   return { headline, detail, id: build.id, deliveryId: delivery?.id };
 }
 
-export function mountGitHubBuildStatus(container, siteSnapshot, { get = globalThis.fetch, now = Date.now } = {}) {
+export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now } = {}) {
   const records = new Map();
   const lastJobs = new Map();
   const requests = [];
@@ -130,7 +130,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = globalTh
       for (const { repo } of elements) {
         const old = records.get(repo);
         // Unchanged, idle repositories are polled infrequently so GitHub's public quota is not saturated.
-        if (old && !active(old.build) && !active(old.delivery) && now() - old.fetched < 180_000) continue;
+        if (old && !active(old.build) && !active(old.delivery) && now() - old.fetched < (old.error ? 30_000 : 180_000)) continue;
         try {
           const response = await query("/repos/" + repo + "/actions/runs?branch=main&per_page=24");
           if (!Array.isArray(response.workflow_runs)) throw new Error("Invalid GitHub snapshot");

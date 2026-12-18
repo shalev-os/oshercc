@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { githubRunStatus, selectGitHubRuns } from "../../deployment-console/github-build-status.js";
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from "vitest";
+import { githubRunStatus, mountGitHubBuildStatus, selectGitHubRuns } from "../../deployment-console/github-build-status.js";
 
 const repo = "shalev-os/oshercc";
 const now = Date.parse("2026-12-17T21:45:45Z");
@@ -38,4 +39,26 @@ describe("GitHub build status", () => {
   it("does not display stale or rejected GitHub data as current", () => {
     expect(githubRunStatus(snapshot({ fetched: now - 310000 }), [], now).headline).toBe("GitHub status unavailable");
   });
+});
+
+it("calls the browser Fetch API with its global receiver by default", async () => {
+  const receiver = globalThis;
+  const fetchWithReceiver = vi.fn(function (this: typeof globalThis) {
+    if (this !== receiver) throw new TypeError("Illegal invocation");
+    return Promise.resolve(new Response(JSON.stringify({ workflow_runs: [build, delivery] })));
+  });
+  vi.stubGlobal("fetch", fetchWithReceiver);
+  vi.useFakeTimers();
+  try {
+    const container = document.createElement("section");
+    mountGitHubBuildStatus(container, () => [], { now: () => now });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchWithReceiver).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain("Delivery did not succeed");
+    expect(container.textContent).not.toContain("GitHub status unavailable");
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });
