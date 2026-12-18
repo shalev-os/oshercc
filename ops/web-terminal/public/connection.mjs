@@ -96,6 +96,11 @@ export function terminalKeyBytes(item, mods) {
   const control = mods.ctrl && upper >= 64 && upper <= 95;
   return (mods.alt ? "\x1b" : "") + (control ? String.fromCharCode(upper & 31) : ch);
 }
+const keyFaces = {
+  Tab:["⇥","Tab"], Caps:["⇪","Caps Lock"], Enter:["↵","Enter"], "⇧ Shift":["⇧","Shift"],
+  Space:["␣","Space"], Del:["⌦","Delete"], Home:["↖","Home"], End:["↘","End"],
+  PgUp:["⇞","Page Up"], PgDn:["⇟","Page Down"],
+};
 export function mountKeyboard(root, send) {
   const mods = {shift:false,ctrl:false,alt:false,caps:false};
   const tracked = [];
@@ -110,7 +115,10 @@ export function mountKeyboard(root, send) {
     row.className = "key-row" + (index === 0 ? " utilities" : "");
     for (const item of items) {
       const button = document.createElement("button");
-      button.type = "button"; button.disabled = true; button.textContent = item.label;
+      button.type = "button"; button.disabled = true;
+      const face = keyFaces[item.label];
+      button.textContent = face ? face[0] : item.label;
+      if (face) { button.setAttribute("aria-label",face[1]); button.title=face[1]; button.classList.add("symbol-key"); }
       button.style.setProperty("--weight",item.weight);
       if (item.mod) button.dataset.mod = item.mod;
       else if (item.bytes !== undefined) button.dataset.special = "";
