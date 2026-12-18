@@ -129,3 +129,5 @@ button,input{font:inherit;color:inherit;border:1px solid var(--control);backgrou
   .key-row [data-legend="4"] .key-legend{font-size:min(14px,32cqw)}
   .key-row [data-delete-key] .key-legend{font-size:min(20px,91cqw)}
 }
+.key-row button.letter-key .key-legend{font-size:clamp(.955rem,2.68vw,1.255rem)}
+.key-row [data-delete-key] .key-legend svg{display:block;width:min(24px,85cqw);height:min(18px,66cqw);fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
