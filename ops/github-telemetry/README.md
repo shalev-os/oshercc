@@ -1,6 +1,6 @@
 # Private dashboard GitHub telemetry
 
-The production CSP intentionally permits only the dashboard origin. Keep it and Cloudflare unchanged. This optional Amazon Linux deployment uses a systemd service with a dedicated system account with no login, no listening port and no credentials. Only two allowlisted public repositories are read. One exact GET endpoint in the existing private Nginx vhost serves a sanitized JSON snapshot. No build runs on the server.
+The production CSP intentionally permits only the dashboard origin. Keep it and Cloudflare unchanged. This optional Amazon Linux deployment uses a systemd service with a dedicated system account with no login, no listening port and no credentials. Only allowlisted public repositories are read. For the optional terminal evidence registrar, see [private terminal telemetry](terminal-release-adapter.md). One exact GET endpoint in the existing private Nginx vhost serves a sanitized JSON snapshot. No build runs on the server.
 
 Run the Python collector unit tests with `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ops/github-telemetry`. For a dry integration check, use `d=$(mktemp -d); python3 ops/github-telemetry/collect.py "$d/status.json"`. Inspect only expected run metadata. Published results age out after five minutes; idle repositories are refreshed at approximately three minutes to respect GitHub's unauthenticated limits. Very short builds may finish between polls. Ongoing builds can refresh more often within the rate budget.
 
