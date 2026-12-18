@@ -51,8 +51,8 @@ export default function Index() {
   return <div className="so-site" onKeyDown={event => { if (event.key === "Escape" && menu) { setMenu(false); document.getElementById("so-menu-toggle")?.focus(); } }}>
     <a className="so-skip" href="#main-content">Skip to content</a>
     <header className="so-header"><div className="so-wrap so-header-inner">
-      <a className="so-brand" href="#hero" aria-label="Shalev Osher, home"><span>SO<span className="so-brand-dot">.</span></span><span>OSHER.CC</span></a>
       <button id="so-menu-toggle" type="button" className="so-menu-toggle" aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="so-navigation" onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button>
+      <a className="so-brand" href="#hero" aria-label="Shalev Osher, home"><span>SO<span className="so-brand-dot">.</span></span><span>OSHER.CC</span></a>
       <nav id="so-navigation" className={menu ? "so-nav is-open" : "so-nav"} aria-label="Main navigation">
         {nav.map(([id, label]) => <a key={id} href={`#${id}`} onClick={() => setMenu(false)}>{label}</a>)}
       </nav>
