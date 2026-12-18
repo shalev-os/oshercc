@@ -91,7 +91,8 @@ it("keeps the portfolio and dashboard publication status separate", async () => 
 it("links only known sites to their exact manual build workflow", () => {
   expect(deploymentWorkflow("osher.cc")?.href).toBe("https://github.com/shalev-os/oshercc/actions/workflows/deploy.yml");
   expect(deploymentWorkflow("deploy.osher.cc")?.href).toBe("https://github.com/shalev-os/oshercc/actions/workflows/deploy-dashboard.yml");
-  expect(deploymentWorkflow("mazonhaosher.co.il")?.label).toBe("Build in GitHub");
+  expect(deploymentWorkflow("mazonhaosher.co.il")?.label).toBe("Deploy via GitHub");
+  expect(deploymentWorkflow("mazonhaosher.co.il")?.href).toBe("https://github.com/shalev-os/mazonhaosher/actions/workflows/deploy.yml");
   expect(deploymentWorkflow("other.example")).toBeNull();
 });
 
