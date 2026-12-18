@@ -1,4 +1,7 @@
 import unittest
+from types import SimpleNamespace
+
+from collect import prepare_private_traffic_cache
 from unittest.mock import patch
 
 from osher_terminal_traffic import (
@@ -48,3 +51,22 @@ class TerminalTraffic(unittest.TestCase):
             self.assertEqual(read_terminal_traffic(NOW//1000)["source"], SOURCE)
             read.assert_called_once()
             self.assertEqual(read.call_args.args[1:], ("traffic-v1.json", 0))
+            self.assertEqual(read.call_args.kwargs, {"file_mode": 0o640})
+
+    def test_cache_requires_explicit_verified_nonroot_group_and_mode(self):
+        self.assertFalse(prepare_private_traffic_cache(17, None))
+        with patch("collect.grp.getgrnam", return_value=SimpleNamespace(gr_gid=200)), \
+             patch("collect.os.getegid", return_value=100), patch("collect.os.getgroups", return_value=[]):
+            self.assertFalse(prepare_private_traffic_cache(17, "dashboard-reader"))
+        with patch("collect.grp.getgrnam", return_value=SimpleNamespace(gr_gid=200)), \
+             patch("collect.os.getgroups", return_value=[200]), patch("collect.os.fchown") as chown, \
+             patch("collect.os.fchmod") as chmod, \
+             patch("collect.os.fstat", return_value=SimpleNamespace(st_gid=200, st_mode=0o100640)):
+            self.assertTrue(prepare_private_traffic_cache(17, "dashboard-reader"))
+            chown.assert_called_once_with(17, -1, 200)
+            chmod.assert_called_once_with(17, 0o640)
+            chown.side_effect = OSError("denied")
+            self.assertFalse(prepare_private_traffic_cache(17, "dashboard-reader"))
+            chown.side_effect = None
+            chmod.side_effect = OSError("denied")
+            self.assertFalse(prepare_private_traffic_cache(17, "dashboard-reader"))
