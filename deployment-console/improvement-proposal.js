@@ -5,6 +5,8 @@ const sha = value => typeof value === "string" && /^[a-f0-9]{40}$/.test(value) &
 const elapsed = (value, now) => now - Date.parse(value);
 
 const preview = {
+  status: "Demo only",
+  evidenceLabel: "Sample evidence",
   source: "Pilot preview · fictional example · no changes applied",
   title: "Show when a release was last verified",
   evidence: "Sample: Studio Portfolio is online, but its last verification is 28 minutes old.",
@@ -60,9 +62,10 @@ export function releaseVerificationSuggestion(sites, events, updated, now = Date
 }
 
 function display(panel, proposal) {
-  for (const key of ["source", "title", "evidence", "limits", "suggestion"]) {
+  const fields = { status: "Suggestion only", evidenceLabel: "Available evidence", ...proposal };
+  for (const key of ["status", "source", "title", "evidenceLabel", "evidence", "limits", "suggestion"]) {
     const field = panel.querySelector(`[data-proposal="${key}"]`);
-    if (field && field.textContent !== proposal[key]) field.textContent = proposal[key];
+    if (field && field.textContent !== fields[key]) field.textContent = fields[key];
   }
 }
 

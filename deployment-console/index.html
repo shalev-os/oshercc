@@ -435,13 +435,13 @@
       <section id="improvement-proposal" class="improvement-proposal" aria-labelledby="improvement-heading" hidden>
         <header>
           <h2 id="improvement-heading">Improvement queue</h2>
-          <span class="improvement-status">Awaiting review</span>
+          <span class="improvement-status" data-proposal="status"></span>
         </header>
         <p data-proposal="source"></p>
         <article aria-labelledby="proposal-title">
           <h3 id="proposal-title" data-proposal="title"></h3>
           <dl>
-            <dt>Measured evidence</dt><dd data-proposal="evidence"></dd>
+            <dt data-proposal="evidenceLabel"></dt><dd data-proposal="evidence"></dd>
             <dt>What this does not show</dt><dd data-proposal="limits"></dd>
             <dt>Suggested improvement</dt><dd data-proposal="suggestion"></dd>
           </dl>
