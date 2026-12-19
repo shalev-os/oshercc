@@ -405,9 +405,9 @@ if (live || pilotPreview) {
     : /fictional example · no changes applied/);
   assert.match(queue.textContent, live ? /1 without a matching retained record/ : /Sample: Studio Portfolio/);
   assert.equal(byId("improvement-jump").getAttribute("href"), "#improvement-proposal");
-  assert.equal(queue.querySelector(".improvement-status").textContent, "Awaiting review");
+  assert.equal(queue.querySelector(".improvement-status").textContent, live ? "Suggestion only" : "Demo only");
   assert.deepEqual([...queue.querySelectorAll("dt")].map(el => el.textContent),
-    ["Measured evidence", "What this does not show", "Suggested improvement"]);
+    [live ? "Available evidence" : "Sample evidence", "What this does not show", "Suggested improvement"]);
   assert.equal(queue.querySelectorAll("button, a, form").length, 0);
 }
 assert.equal(byId("live-controls").hidden, !live);
