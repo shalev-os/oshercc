@@ -231,6 +231,13 @@ try {
   assert.equal(document.documentElement.dataset.theme, "light");
   setThemeChoice(themeChoices[0], "light");
   assert.equal(byId("private-interfaces").hidden, !live);
+  assert.equal(byId("private-ai-open")?.getAttribute("href") ?? null, live ? `https://${["ai", "osher", "cc"].join(".")}/` : null);
+  if (live) {
+    const aiInterface = byId("private-ai-open").closest("article");
+    assert.equal(aiInterface.parentElement, byId("private-interfaces"));
+    assert.equal(byId("private-ai-open").getAttribute("referrerpolicy"), "no-referrer");
+    assert.equal(aiInterface.textContent.trim().replace(/\s+/g, " "), "AI Osher AI AI chat workspace Open Osher AI");
+  }
   assert.equal(byId("terminal-availability-headline").hidden, !live);
   assert.equal(byId("metrics-availability-label").textContent, live ? "Services verified online" : "Sites online");
   assert.equal(byId("private-terminal-open").getAttribute("href"), live ? "https://ssh.osher.cc/" : null);

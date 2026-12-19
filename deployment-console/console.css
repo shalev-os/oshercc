@@ -556,6 +556,7 @@ body:has(.mobile-navigation[open]){overflow:hidden}
 #github-build-heading.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 .private-interface{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;padding:.85rem 1rem}
+#private-interfaces > .private-interface ~ .private-interface{margin-top:.6rem}
 .private-interface-info{min-width:0;flex:1 0 12rem}
 .private-interface-info h3,.private-interface-info p{margin:0}
 .private-interface-info p{font-size:.8rem;color:var(--muted)}
