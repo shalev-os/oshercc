@@ -27,6 +27,11 @@ if (live) {
   byId("command-center").hidden = false;
   byId("private-terminal-open").href = "https://ssh.osher.cc/";
   byId("private-terminal-git").href = "https://github.com/shalev-os/osher-terminal";
+  const aiInterface = byId("private-ai-template").content.cloneNode(true);
+  // Only resolve the sibling workspace on the private dashboard host.
+  const aiHost = location.hostname.replace(/^deploy\./, "ai.");
+  aiInterface.querySelector("#private-ai-open").href = `https://${aiHost}/`;
+  byId("private-interfaces").append(aiInterface);
   byId("private-interfaces").hidden = false;
   document.querySelectorAll("[data-private-command-link]").forEach(link => { link.hidden = false; });
   startLive();
