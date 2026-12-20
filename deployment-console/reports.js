@@ -1,3 +1,4 @@
+import { privateAiHost } from "./private-ai-status.js";
 import { downloadFile } from "./download.js";
 import { terminalTrafficRows, terminalTrafficState } from "./terminal-traffic.js";
 import { reportCatalog } from "./report-catalog.js";
@@ -13,7 +14,9 @@ const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const rowLimit = 20;
 const terminalDomain = "ssh.osher.cc";
 const privateTrafficReport = { id: "terminal-origin-traffic", title: "Terminal HTTP and WebSocket traffic", category: "HTTP outcomes" };
-const catalog = location.hostname === "deploy.osher.cc" ? [...reportCatalog, privateTrafficReport] : reportCatalog;
+const aiHost = privateAiHost(location.hostname);
+const aiReport = { id: "osher-ai-private-service", title: "Osher AI service status", category: "Service status" };
+const catalog = aiHost ? [...reportCatalog, privateTrafficReport, aiReport] : reportCatalog;
 let context;
 let summary;
 
@@ -93,6 +96,25 @@ function draw() {
   const scope = byId("report-scope");
   if (!report) {
     scope.textContent = "No reports match this search.";
+    return;
+  }
+  if (report === aiReport && context) {
+    results.hidden = false;
+    const view = !context.source || context.source === aiHost ? context.aiEvidence : null;
+    scope.textContent = view ? "Current private-origin observation; independent of the selected history range."
+      : "Select Osher AI or All sources to view this report.";
+    context.table("report-summary", ["Check", "Evidence"], view ? [
+      ["Origin", view.headline], ["Access", view.access], ["Release", view.release],
+      ["Fallback", view.fallback], ["Traffic", view.traffic],
+    ] : [], "No evidence for the selected source.");
+    const events = context.events.filter(event => event.site === aiHost);
+    context.table("report-events", ["Time", "Source", "Event", "Action"], events.slice(0, rowLimit)
+      .map(event => [time.format(new Date(event.time)), event.site, event.message, [context.action(event)]]),
+      "No retained service events in this window.");
+    if (view) {
+      summary = {report:report.id, source:aiHost, ...view};
+      download.disabled = false;
+    }
     return;
   }
   if (report === privateTrafficReport && context) {

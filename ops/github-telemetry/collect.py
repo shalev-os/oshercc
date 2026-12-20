@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Collect public GitHub build summaries for fixed allowlisted repositories. No tokens."""
 import grp
+import hashlib
 import json
 import os
 import re
+import socket
 import stat
 import subprocess
 import sys
@@ -206,6 +208,63 @@ def read_terminal_service_health(now, run=subprocess.run, listener=terminal_gate
     except (OSError, subprocess.TimeoutExpired):
         return None
 
+def read_ai_listener(now, run=subprocess.run, connect=socket.create_connection):
+    """Only report the fixed private origin listener; do not send a request."""
+    try:
+        result = run(["/usr/bin/systemctl", "show", "osher-ai.service", "-p",
+                      "LoadState", "-p", "ActiveState"], capture_output=True,
+                     text=True, timeout=2, check=False)
+        state = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+        if result.returncode or state.get("LoadState") != "loaded":
+            return None
+        if state.get("ActiveState") not in {"active", "inactive", "failed"}:
+            return None
+        online = False
+        if state["ActiveState"] == "active":
+            try:
+                with connect(("127.0.0.1", 8074), timeout=1):
+                    online = True
+            except OSError:
+                return None  # Do not turn an unconfirmed connection failure into an outage.
+        return {"source": "local-service-listener", "observed_at": now * 1000,
+                "state": "online" if online else "offline"}
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+AI_ASSETS = ("index.html", "app.css", "app.js")
+
+
+def read_ai_ui_revision(root=Path("/opt/osher-ai")):
+    """Return only a revision that matches all three approved UI assets."""
+    record = read_terminal_record(root, ".dashboard-ui-release.json")
+    if not isinstance(record, dict):
+        return None
+    sha, expected = record.get("revision"), record.get("assets")
+    if not isinstance(sha, str) or not re.fullmatch("[a-f0-9]{40}", sha):
+        return None
+    if not isinstance(expected, dict) or set(expected) != set(AI_ASSETS):
+        return None
+    try:
+        fd = os.open(root / "static", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            directory = os.fstat(fd)
+            if directory.st_uid != 0 or directory.st_mode & 0o022:
+                return None
+            for name in AI_ASSETS:
+                with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=fd), "rb") as asset:
+                    st = os.fstat(asset.fileno())
+                    if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022 or not 0 < st.st_size <= 262144:
+                        return None
+                    if hashlib.sha256(asset.read(262145)).hexdigest() != expected[name]:
+                        return None
+        finally:
+            os.close(fd)
+    except OSError:
+        return None
+    return sha
+
+
 RUN_SPACING = 270  # At most 14 requests/repository in any rolling hour.
 JOB_HOUR_CAP = 6
 JOB_REVISIT = 300
@@ -233,7 +292,7 @@ def remember_job_checks(old, now):
             0 < v[0] <= 2**53-1 and type(v[1]) is int and now-3600 < v[1] <= now][-JOB_HOUR_CAP:]
 
 def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability,
-            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health, traffic=lambda now: None):
+            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health, traffic=lambda now: None, ai_listener=read_ai_listener, ai_revision=read_ai_ui_revision):
     if not isinstance(old, dict):
         old = {}
     raw_entries = old.get("repos")
@@ -318,8 +377,13 @@ def collect(old, now, get=request, publication=read_terminal_publication, availa
     gateway_traffic = traffic(now)
     if gateway_traffic:
         proof["traffic"] = gateway_traffic
+    interfaces = {"osher-terminal": proof} if proof else {}
+    ai = ai_listener(now)
+    if ai:
+        revision = ai_revision()
+        interfaces["osher-ai"] = {**ai, **({"ui_revision": revision} if revision else {})}
     return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
-            "interfaces":{"osher-terminal":proof} if proof else {}}
+            "interfaces": interfaces}
 
 def prepare_private_traffic_cache(fd, web_group):
     if not web_group:

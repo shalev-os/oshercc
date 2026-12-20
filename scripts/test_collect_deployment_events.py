@@ -50,6 +50,20 @@ class ManagerEvents(unittest.TestCase):
         self.assertIsNone(collector.deployment_manager_phase(journal(aide), aide))
         self.assertIsNone(collector.describe("Failed to start this string", "Build"))
 
+    def test_ai_service_exports_manager_fields_only(self):
+        unit = "osher-ai.service"
+        good = journal(unit, MESSAGE_ID=FINISH, JOB_TYPE="start", JOB_RESULT="done")
+        untrusted = journal(unit, _PID="12", MESSAGE="private prompt")
+        with patch.object(collector, "load_proof", return_value=None), patch.object(
+            collector.subprocess, "check_output", side_effect=lambda args, **kw:
+            "\n".join(map(json.dumps, (good, untrusted))) if args[-1] == unit else ""
+        ):
+            rows = collector.collect()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["component"], "AI service")
+        self.assertEqual(rows[0]["details"]["phase"], "finished")
+        self.assertNotIn("prompt", json.dumps(rows))
+
     def test_main_exports_manager_rows_and_preserves_publish_contract(self):
         plain = journal(DEPLOY, _SYSTEMD_UNIT=DEPLOY, _PID="581", MESSAGE="Deployed deploy.osher.cc at " + "a" * 40)
         rollback = journal(DEPLOY, _SYSTEMD_UNIT=DEPLOY, _PID="581", MESSAGE="Health check failed /hidden/token")

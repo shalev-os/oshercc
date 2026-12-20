@@ -5,11 +5,36 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
-from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, read_terminal_fallback, read_terminal_timer, read_terminal_service_health, terminal_gateway_listening, runs_for
+from collect import collect, REPOS, TERMINAL_REPO, TERMINAL_WORKFLOW, read_terminal_publication, read_terminal_availability, read_terminal_fallback, read_terminal_timer, read_terminal_service_health, terminal_gateway_listening, runs_for, read_ai_listener
 
 from register_terminal_availability import verified_availability
 
 class CollectorTest(unittest.TestCase):
+    def test_ai_checks_only_fixed_local_listener_and_sanitizes(self):
+        def checked(state, loaded="loaded"):
+            def run(command, **kwargs):
+                self.assertEqual(command[2], "osher-ai.service")
+                return SimpleNamespace(returncode=0, stdout=f"LoadState={loaded}\nActiveState={state}\n")
+            return run
+
+        class Listener:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return None
+
+        def connect(address, *, timeout):
+            self.assertEqual((address, timeout), (("127.0.0.1", 8074), 1))
+            return Listener()
+
+        self.assertEqual(read_ai_listener(100, run=checked("active"), connect=connect),
+                         {"state":"online", "observed_at":100000, "source":"local-service-listener"})
+        self.assertEqual(read_ai_listener(100, run=checked("failed"), connect=connect)["state"], "offline")
+        self.assertIsNone(read_ai_listener(100, run=checked("activating"), connect=connect))
+        self.assertIsNone(read_ai_listener(100, run=checked("inactive", "not-found"), connect=connect))
+        self.assertIsNone(read_ai_listener(100, run=checked("active"),
+                          connect=lambda *a, **kw: (_ for _ in ()).throw(OSError("private detail"))))
+
     def test_terminal_host_health_requires_both_exact_service_states(self):
         def observe(raw, code=0):
             return read_terminal_service_health(1000,run=lambda *args, **kwargs: SimpleNamespace(returncode=code,stdout=raw),listener=lambda:True)

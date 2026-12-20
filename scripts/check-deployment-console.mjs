@@ -1,3 +1,4 @@
+import { privateAiHost, privateAiStatus } from "../deployment-console/private-ai-status.js";
 import { terminalTrafficView } from "../deployment-console/terminal-traffic.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -23,6 +24,11 @@ const terminalRepo = "shalev-os/osher-terminal";
 const terminalSHA = "b".repeat(40);
 const countedSites = ["osher.cc","deploy.osher.cc","mazonhaosher.co.il"].map(domain=>({domain, online:true}));
 const at = Date.parse("2026-12-18T18:36:00.000Z");
+assert.equal(privateAiHost("osher.cc"), null);
+assert.equal(privateAiStatus({ source:"local-service-listener", state:"online", observed_at:at },at).state,"online");
+assert.equal(privateAiStatus({ source:"local-service-listener", state:"offline", observed_at:at },at).state,"offline");
+assert.equal(privateAiStatus({ source:"local-service-listener", state:"online", observed_at:at },at+90_001).state,"unverified");
+assert.equal(privateAiStatus({ source:"local-service-listener", state:"online", observed_at:at+1 },at).state,"unverified");
 const checkedTerminal = {source:"authenticated-terminal-roundtrip",state:"online",observed_at:at};
 assert.equal(terminalAvailability(checkedTerminal,at),"online");
 const liveServices = { source: "terminal-origin-listener", active: true, observed_at: at };
@@ -178,7 +184,7 @@ globalThis.fetch = async (url, options) => {
       host_health:{source:"terminal-origin-listener",active:true,observed_at:Date.now()},
       traffic:trafficFixture(),
       timer:{active:true,observed_at:Date.now(),next_at:Date.now()+60_000},
-    } } }) };
+    }, "osher-ai":{source:"local-service-listener",state:"online",observed_at:Date.now()} } }) };
   }
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
@@ -236,7 +242,7 @@ try {
     const aiInterface = byId("private-ai-open").closest("article");
     assert.equal(aiInterface.parentElement, byId("private-interfaces"));
     assert.equal(byId("private-ai-open").getAttribute("referrerpolicy"), "no-referrer");
-    assert.equal(aiInterface.textContent.trim().replace(/\s+/g, " "), "AI Osher AI AI chat workspace Open Osher AI");
+    assert.match(aiInterface.textContent, /Origin (online|unverified)/);
   }
   assert.equal(byId("terminal-availability-headline").hidden, !live);
   assert.equal(byId("metrics-availability-label").textContent, live ? "Services verified online" : "Sites online");
@@ -252,7 +258,7 @@ try {
   assert.equal([...byId("operations-source").options].some(o => o.value === "ssh.osher.cc"), live);
   assert.equal(byId("operations-incident-source").options[1].textContent, live ? "ssh.osher.cc" : "Private terminal");
   if (live) {
-    assert.equal(byId("sites").querySelectorAll(".site-card").length, snapshot.sites.length + 1);
+    assert.equal(byId("sites").querySelectorAll(".site-card").length, snapshot.sites.length + 2);
     assert.match(byId("terminal-production-site").textContent, /ssh\.osher\.cc/);
     assert.match(byId("terminal-production-site").textContent, /Availability unverified/);
     assert.match(byId("terminal-production-site").textContent, /Origin verified/);
@@ -449,7 +455,14 @@ if (live) {
   assert.match(byId("terminal-traffic-details").textContent, /Partial coverage.*Active connections at sample time1.*Terminal payload bytes300/s);
   assert.match(byId("traffic-empty").textContent, /No retained page loads/);
   assert.equal(byId("connection").textContent, "Live");
-  assert.equal(byId("live").textContent, "2/4");
+  assert.equal(byId("live").textContent, "3/5");
+  assert.match(byId("ai-production-site").textContent, /Origin online/);
+  assert.match(byId("ai-command-status").textContent, /Origin online/);
+  assert.match(byId("ai-security-coverage").textContent, /Cloudflare Access/);
+  assert.match(byId("traffic-ai-unmeasured").textContent, /Not collected/);
+  assert.ok([...byId("operations-source").options].find(o => o.value === privateAiHost(location.hostname)));
+  assert.ok([...byId("event-site").options].find(o => o.value === privateAiHost(location.hostname)));
+  assert.match(byId("operations-verification").textContent, /Origin online/);
   events()[0].querySelector(".event-inspect").click();
   await new Promise(setImmediate);
   const explanation = events()[0].querySelector(".event-explanation");
@@ -610,6 +623,9 @@ if (live) {
   assert.equal(byId("attention-next").hidden, true);
   assert.equal(byId("traffic-table").hidden, false);
   assert.equal(byId("traffic-rows").rows.length, 3);
+  assert.equal(byId("ai-production-site"),null);
+  assert.equal(byId("traffic-ai-unmeasured"),null);
+  assert.equal(byId("ai-security-coverage"),null);
   assert.equal(byId("traffic-terminal-unmeasured"),null, "Public demo cannot expose the private endpoint.");
   assert.equal(byId("traffic-terminal-measured"),null);
   assert.equal(byId("terminal-traffic-details").hidden,true);
@@ -920,13 +936,21 @@ const selectReport = id => {
   choice.dispatchEvent(new window.Event("change"));
 };
 const reportIds = [...choice.options].map(option => option.value);
-assert.equal(reportIds.length, live ? 71 : 70);
+assert.equal(reportIds.length, live ? 72 : 70);
 assert.equal(new Set(reportIds).size, reportIds.length);
-assert.equal(category.options.length, 8);
-for (const id of reportIds.filter(id => id !== "terminal-origin-traffic")) {
+assert.equal(category.options.length, live ? 9 : 8);
+for (const id of reportIds.filter(id => !["terminal-origin-traffic", "osher-ai-private-service"].includes(id))) {
   selectReport(id);
   assert.match(byId("report-scope").textContent, /matching retained events/);
   assert.equal(byId("report-export").disabled, false);
+}
+if (live) {
+  selectReport("osher-ai-private-service");
+  assert.match(byId("operations-report-summary").textContent, /Origin online/);
+  assert.match(byId("operations-report-summary").textContent, /signed-in availability not measured/);
+  assert.equal(byId("report-export").disabled, false);
+} else {
+  assert.ok(!reportIds.includes("osher-ai-private-service"));
 }
 category.value = "HTTP outcomes";
 category.dispatchEvent(new window.Event("change"));
