@@ -30,6 +30,7 @@ UNIT_TYPES = {
        for kind, label in (("deploy", "Deploy"), ("build", "Build"), ("notify", "GitHub Actions"))},
     "osher-integrity-check.service": ("server", "AIDE"),
     "fail2ban.service": ("server", "Fail2ban"),
+    "osher-ai.service": ("ai." + "osher.cc", "AI service"),
 }
 JOURNAL_FIELDS = {
     "PRIORITY": "priority",
@@ -153,7 +154,7 @@ def describe(message, component):
 def deployment_manager_phase(record, unit):
     """Read an allowlisted local manager start job; never parse its text."""
     target = UNIT_TYPES.get(unit)
-    if (not target or target[1] not in ("Deploy", "Build") or record.get("UNIT") != unit
+    if (not target or target[1] not in ("Deploy", "Build", "AI service") or record.get("UNIT") != unit
             or record.get("_PID") != "1" or record.get("_UID") != "0"):
         return None
     message_id = record.get("MESSAGE_ID")
@@ -260,7 +261,9 @@ def collect():
             message = record.get("MESSAGE")
             if journal_unit != unit:
                 continue
-            if component in ("Deploy", "Build") and record.get("_PID") == "1":
+            if component == "AI service":
+                details = deployment_manager_phase(record, unit)
+            elif component in ("Deploy", "Build") and record.get("_PID") == "1":
                 details = deployment_manager_phase(record, unit)
             else:
                 if not isinstance(message, str):
@@ -269,7 +272,7 @@ def collect():
             if details is None:
                 continue
             level, text, context = details
-            if context.get("phase") in ("started", "finished", "failed") and component in ("Deploy", "Build"):
+            if context.get("phase") in ("started", "finished", "failed") and component in ("Deploy", "Build", "AI service"):
                 stamp = record.get("__REALTIME_TIMESTAMP")
                 if not isinstance(stamp, str) or not re.fullmatch(r"[0-9]{1,17}", stamp):
                     continue

@@ -121,7 +121,11 @@ export function renderReleaseReadiness({ hostname }, anchor, data) {
     details: [["Browser availability", availability], ["Publication", terminal.publication ?? "Publication unverified"],
       ["Evidence", terminal.evidence ?? "No current verified serving revision for the terminal."],
       ["Fallback", terminal.timer ?? "Fallback timer unverified"]] };
-  const rows = [...result.cards, terminalCard].sort((a, b) => Number(b.attention) - Number(a.attention));
+  const ai = data.ai;
+  const aiCard = ai && { domain: ai.host, name: ai.host, online: ai.headline, build: "Direct deployment",
+    attention: ai.state === "offline", details:[["Origin", ai.headline], ["Release evidence", ai.release],
+      ["Edge access", ai.access], ["Fallback", ai.fallback]] };
+  const rows = [...result.cards, terminalCard, ...(aiCard ? [aiCard] : [])].sort((a, b) => Number(b.attention) - Number(a.attention));
   const next = JSON.stringify(rows);
   if (view.last === next) return;
   view.last = next;

@@ -1,3 +1,4 @@
+import { privateAiHost } from "./private-ai-status.js";
 import { mountIncidentCasebook } from "./incident-casebook.js";
 import { initializeUrgentReview, renderUrgentReview } from "./urgent-review.js";
 import { renderReports } from "./reports.js";
@@ -13,6 +14,8 @@ if (privateOperations) {
   byId("terminal-incident-source").hidden = false;
   incidentSource.options[1].textContent = "ssh.osher.cc";
 }
+const aiHost = privateAiHost(location.hostname);
+let aiEvidence;
 let terminalEvidence;
 let terminalEvidenceKey;
 const copy = byId("operations-copy");
@@ -140,7 +143,7 @@ function render() {
   if (!status || !snapshot) return;
   renderUrgentReview(status, snapshot, { investigate, live: location.hostname === "deploy.osher.cc" });
   const domains = new Set([...status.sites.map(site => site.domain), ...snapshot.entries.map(event => event.site)]);
-  if (privateOperations) domains.add("ssh.osher.cc");
+  if (privateOperations) { domains.add("ssh.osher.cc"); domains.add(aiHost); }
   const selected = source.value;
   const known = [...source.options].slice(1).map(option => option.value);
   const sorted = [...domains].sort();
@@ -184,7 +187,7 @@ function render() {
   const sites = status.sites.filter(site => !source.value || source.value === site.domain);
   renderReports({
     events, start, end, updated: snapshot.updated, source: source.value, table,
-    siteDomains: sites.map(site => site.domain), terminalTraffic: terminalEvidence?.traffic,
+    siteDomains: sites.map(site => site.domain), terminalTraffic: terminalEvidence?.traffic, aiEvidence,
     action: event => button("Investigate", () => investigate(event), eventKey(event) + ":investigate"),
   });
   const verification = sites.map(site => {
@@ -200,6 +203,10 @@ function render() {
       terminalEvidence?.listener ? "Listener verified" : "Listener unverified",
       origin ? origin.source + " · " + time(new Date(origin.checkedAt).toISOString()) : "No current verified serving revision"]);
   }
+  if (aiHost && (!source.value || source.value === aiHost)) verification.push([
+    aiHost, aiEvidence?.revision?.slice(0,12) ?? "—", aiEvidence?.headline ?? "Origin unverified",
+    aiEvidence?.release ?? "No current verified serving revision",
+  ]);
   table("verification", ["Site", "Serving commit", "Origin", "Publish evidence"], verification, "No deployment target matches this source.");
   table("releases", ["Time", "Site", "Commit", "Event"], eventRows(published, event => [commit(event)]),
     "No published releases in this window.", `Latest ${Math.min(20, published.length)} of ${published.length} retained releases.`);
@@ -284,6 +291,12 @@ export function updateOperationsStatus(data, openInvestigation) {
     memory: number(ratio(host.memory)), swap: number(ratio(host.swap)), disk: number(ratio(host.disk)) };
   hostSamples.push(sample);
   if (hostSamples.length > 120) hostSamples.shift();
+}
+
+export function updateOperationsAi(view) {
+  if (!privateOperations) return;
+  aiEvidence = view;
+  render();
 }
 
 export function updateOperationsTerminal(view) {

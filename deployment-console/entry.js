@@ -1,4 +1,5 @@
 import { siteTheme } from "./theme-preference.js";
+import { privateAiHost } from "./private-ai-status.js";
 import { startLive } from "./console.js";
 import { showImprovementProposal } from "./improvement-proposal.js";
 
@@ -29,7 +30,7 @@ if (live) {
   byId("private-terminal-git").href = "https://github.com/shalev-os/osher-terminal";
   const aiInterface = byId("private-ai-template").content.cloneNode(true);
   // Only resolve the sibling workspace on the private dashboard host.
-  const aiHost = location.hostname.replace(/^deploy\./, "ai.");
+  const aiHost = privateAiHost(location.hostname);
   aiInterface.querySelector("#private-ai-open").href = `https://${aiHost}/`;
   byId("private-interfaces").append(aiInterface);
   byId("private-interfaces").hidden = false;

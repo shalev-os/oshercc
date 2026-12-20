@@ -1,3 +1,4 @@
+import { mountPrivateAi, privateAiHost } from "./private-ai-status.js";
 import { formatTrafficP95, renderTerminalTrafficDetails } from "./terminal-traffic.js";
 import { privateFallbackSummary, privateOnlineSummary } from "./terminal-release-status.js";
 import { deploymentWorkflow, mountGitHubBuildStatus } from "./github-build-status.js";
@@ -10,7 +11,7 @@ import { updateImprovementProposal } from "./improvement-proposal.js";
 import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
 import { integrityAlertEvidence } from "./integrity-alert.js";
 import { downloadFile } from "./download.js";
-import { updateOperationsEvents, updateOperationsStatus, updateOperationsTerminal } from "./operations.js";
+import { updateOperationsEvents, updateOperationsStatus, updateOperationsTerminal, updateOperationsAi } from "./operations.js";
 
 const byId = (id) => document.getElementById(id);
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -37,11 +38,16 @@ let eventEntries = [];
 let eventsUpdated = null;
 let improvementSites = [];
 let terminalHealth = "unverified";
+let aiSiteCard, aiEvidence;
+const aiHost = privateAiHost(location.hostname);
 function updatePrivateOnlineHeadline(terminal = terminalHealth) {
   terminalHealth = terminal;
   const online = privateOnlineSummary(byId("connection").dataset.stale === "false" ? improvementSites : [], terminalHealth);
-  byId("live").textContent = online.count;
-  byId("metrics-availability").dataset.state = online.state;
+  const [checked] = online.count.split("/");
+  const known = checked !== "–" || (aiEvidence && aiEvidence.state !== "unverified");
+  const active = (Number(checked) || 0) + Number(aiEvidence?.state === "online");
+  byId("live").textContent = (known ? active : "–") + "/5";
+  byId("metrics-availability").dataset.state = !known ? "unknown" : active === 5 ? "online" : "attention";
   byId("terminal-availability-headline").textContent = online.terminal;
 }
 
@@ -125,7 +131,7 @@ function renderReadiness() {
   if (!liveMode) return;
   renderReleaseReadiness(location, byId("sites"), {
     sites: improvementSites, events: eventEntries, statusAt: commandSnapshot?.sampled, logAt: eventsUpdated,
-    unavailable: byId("connection").dataset.stale === "true", terminal: terminalEvidence,
+    unavailable: byId("connection").dataset.stale === "true", terminal: terminalEvidence, ai: aiEvidence && { ...aiEvidence, host: aiHost },
   });
 }
 function renderImprovement() {
@@ -1067,11 +1073,21 @@ function renderTraffic(events, now, updated) {
     }
     renderTerminalTrafficDetails(byId("terminal-traffic-details"), terminalTraffic);
     rows.push(row);
+    const ai = document.createElement("tr");
+    ai.id = "traffic-ai-unmeasured";
+    const aiLabel = document.createElement("th");
+    aiLabel.scope = "row";
+    aiLabel.textContent = aiHost;
+    ai.append(aiLabel);
+    const aiCoverage = ai.insertCell();
+    aiCoverage.colSpan = 3;
+    aiCoverage.textContent = aiEvidence?.traffic || "Not collected for this private workspace";
+    rows.push(ai);
   }
   byId("traffic-rows").replaceChildren(...rows);
   byId("traffic-table").hidden = !rows.length;
   const empty = byId("traffic-empty");
-  empty.hidden = rows.length > Number(includeTerminal && terminalTraffic?.state !== "measured");
+  empty.hidden = rows.length > Number(includeTerminal && terminalTraffic?.state !== "measured") + Number(includeTerminal);
   const message = updated ? "No retained page loads in the last 24 hours" : "Log snapshot unavailable";
   if (empty.textContent !== message) empty.textContent = message;
 }
@@ -1098,7 +1114,7 @@ export function renderStatus(data) {
   else byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
   const siteGrid = byId("sites");
   if (terminalSiteCard) {
-    for (const child of Array.from(siteGrid.children)) if (child !== terminalSiteCard.card) child.remove();
+    for (const child of Array.from(siteGrid.children)) if (child !== terminalSiteCard.card && child !== aiSiteCard?.card) child.remove();
     terminalSiteCard.card.before(...sites.map(renderSite));
   } else siteGrid.replaceChildren(...sites.map(renderSite));
   byId("sample").textContent = "Updated " + timestamp(data.sampled);
@@ -1468,7 +1484,26 @@ export function startLive() {
   liveMode = true;
   terminalSiteCard = buildTerminalSiteCard();
   byId("sites").classList.add("has-private-terminal");
-  byId("sites").append(terminalSiteCard.card);
+  const eventSource = byId("event-site");
+  eventSource.add(new Option(aiHost, aiHost));
+  aiSiteCard = mountPrivateAi(aiHost, {
+    onView: view => {
+      aiEvidence = view;
+      updatePrivateOnlineHeadline();
+      renderTraffic(eventEntries, sampledTime, eventsUpdated);
+      updateOperationsAi(view);
+      renderReadiness();
+    },
+    onEvents: () => {
+      clearEventFilters();
+      eventSource.value = aiHost;
+      visibleCount = pageSize();
+      renderEvents();
+      byId("activity-heading").focus();
+      byId("activity-heading").scrollIntoView?.();
+    },
+  });
+  byId("sites").append(terminalSiteCard.card, aiSiteCard.card);
   renderReadiness();
   byId("metrics-availability-label").textContent = "Services verified online";
   byId("terminal-availability-headline").hidden = false;
@@ -1483,6 +1518,7 @@ export function startLive() {
   paintGitHubBuilds = mountGitHubBuildStatus(gitSection,
     () => byId("connection").dataset.stale === "false" ? improvementSites : [], {
       terminalCard: byId("private-terminal-release"),
+      onAiEvidence: aiSiteCard.update,
       onTerminalAvailability: updatePrivateOnlineHeadline,
       onTerminalTimer: updatePrivateFallbackHeadline,
       onTerminalEvidence: view => {
