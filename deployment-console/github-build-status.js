@@ -114,7 +114,7 @@ export function compactDeploymentStatus(site, record, value, now = Date.now()) {
   return { text: "Status unavailable", tone: "muted" };
 }
 
-export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now, terminalCard = null, onTerminalAvailability = null, onTerminalTimer = null, onTerminalEvidence = null, onAiEvidence = null } = {}) {
+export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args) => globalThis.fetch(...args), now = Date.now, terminalCard = null, onTerminalAvailability = null, onTerminalTimer = null, onTerminalEvidence = null, onAiEvidence = null, onBackupEvidence = null } = {}) {
   const records = new Map();
   let pollAt = 0;
   let busy = false;
@@ -147,6 +147,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
   function render() {
     renderTerminal?.(terminalSnapshot,now());
     onAiEvidence?.(terminalSnapshot?.interfaces?.["osher-ai"], now());
+    onBackupEvidence?.(terminalSnapshot?.interfaces?.["osher-backup"], now());
     const siteState = siteSnapshot();
     for (const { repo, domain, state, detail, actions, delivery, unlinked } of elements) {
       const sites = Array.isArray(siteState) ? siteState.filter(s => s.domain === domain) : [];
@@ -190,7 +191,7 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
       if (!response.ok) throw new Error("No status snapshot");
       const data = await response.json();
       if (data.schema !== 1 || !data.repos || Array.isArray(data.repos)) throw new Error("Invalid snapshot");
-      if (renderTerminal || onAiEvidence) terminalSnapshot = data;
+      if (renderTerminal || onAiEvidence || onBackupEvidence) terminalSnapshot = data;
       for (const repo of Object.keys(repos)) {
         const snapshot = Object.hasOwn(data.repos, repo) ? data.repos[repo] : null;
         if (!Array.isArray(snapshot?.runs) || !Number.isSafeInteger(snapshot.fetched)
