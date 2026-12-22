@@ -184,7 +184,7 @@ globalThis.fetch = async (url, options) => {
       host_health:{source:"terminal-origin-listener",active:true,observed_at:Date.now()},
       traffic:trafficFixture(),
       timer:{active:true,observed_at:Date.now(),next_at:Date.now()+60_000},
-    }, "osher-ai":{source:"local-service-listener",state:"online",observed_at:Date.now()} } }) };
+    }, "osher-ai":{source:"local-service-listener",state:"online",observed_at:Date.now()}, "osher-backup":{source:"standby-monitor",tunnel:{state:"online",observed_at:Date.now()-1000},terminal:{state:"offline",observed_at:Date.now()-1000},sync:{observed_at:Date.now()-1000,completed:4,total:4}} } }) };
   }
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
@@ -250,6 +250,14 @@ try {
   assert.equal(byId("private-terminal-git").getAttribute("href"), live ? "https://github.com/shalev-os/osher-terminal" : null);
   await ready;
   await new Promise(setImmediate);
+  assert.equal(Boolean(byId("private-backup-status")), live);
+  if (live) {
+    const standby = byId("private-backup-status");
+    assert.match(standby.textContent, /automatic failover not verified/);
+    assert.match(standby.textContent, /Tunnel: Verified online/);
+    assert.match(standby.textContent, /Terminal: Verified offline/);
+    assert.match(standby.textContent, /Source sync: complete · 4\/4/);
+  }
   assert.equal(byId("refresh-rate"), null);
   assert.equal(byId("refresh"), null);
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
