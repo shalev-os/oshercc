@@ -109,6 +109,28 @@ def read_terminal_record(registry, name):
         if dir_fd is not None:
             os.close(dir_fd)
 
+BACKUP_REGISTRY = Path("/var/lib/osher-backup-status")
+
+def read_backup_status(now, registry=BACKUP_REGISTRY):
+    """Return only bounded monitor measurements, never raw logs or credentials."""
+    record = read_terminal_record(registry, "status.json")
+    if not isinstance(record, dict) or record.get("source") != "standby-monitor":
+        return None
+    clean = {"source": "standby-monitor"}
+    def valid_time(value, ttl):
+        return type(value) is int and 0 < value <= now*1000 and now*1000-value <= ttl
+    for field in ("tunnel", "terminal"):
+        observation = record.get(field)
+        if (isinstance(observation, dict) and observation.get("state") in ("online", "offline")
+            and valid_time(observation.get("observed_at"), 5 * 60_000)):
+            clean[field] = {"state": observation["state"], "observed_at": observation["observed_at"]}
+    sync = record.get("sync")
+    if (isinstance(sync, dict) and valid_time(sync.get("observed_at"), 7 * 86400_000)
+        and type(sync.get("completed")) is int and type(sync.get("total")) is int
+        and 1 <= sync["total"] <= 1000 and 0 <= sync["completed"] <= sync["total"]):
+        clean["sync"] = {key: sync[key] for key in ("observed_at", "completed", "total")}
+    return clean if len(clean) > 1 else None
+
 def read_terminal_publication(now, registry=TERMINAL_PUBLICATION_DIR):
     data = read_terminal_record(registry,"evidence.json")
     if not isinstance(data, dict) or set(data) != {"schema", "source", "release", "observed_at", "assets"}:
@@ -292,7 +314,7 @@ def remember_job_checks(old, now):
             0 < v[0] <= 2**53-1 and type(v[1]) is int and now-3600 < v[1] <= now][-JOB_HOUR_CAP:]
 
 def collect(old, now, get=request, publication=read_terminal_publication, availability=read_terminal_availability,
-            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health, traffic=lambda now: None, ai_listener=read_ai_listener, ai_revision=read_ai_ui_revision):
+            fallback=read_terminal_fallback, timer=read_terminal_timer, host_health=read_terminal_service_health, traffic=lambda now: None, ai_listener=read_ai_listener, ai_revision=read_ai_ui_revision, backup=lambda now: None):
     if not isinstance(old, dict):
         old = {}
     raw_entries = old.get("repos")
@@ -382,6 +404,9 @@ def collect(old, now, get=request, publication=read_terminal_publication, availa
     if ai:
         revision = ai_revision()
         interfaces["osher-ai"] = {**ai, **({"ui_revision": revision} if revision else {})}
+    standby = backup(now)
+    if standby:
+        interfaces["osher-backup"] = standby
     return {"schema":1,"repos":entries,"blocked_until":block,"job_checks":job_checks,
             "interfaces": interfaces}
 
@@ -411,7 +436,8 @@ def main(path, web_group=None):
             if not private_cache:
                 os.fchmod(f.fileno(), 0o644)
             reader = read_terminal_traffic if private_cache else lambda now: None
-            obj = collect(old, int(time.time()), traffic=reader)
+            obj = collect(old, int(time.time()), traffic=reader,
+                          backup=read_backup_status if private_cache else lambda now: None)
             json.dump(obj, f, separators=(",", ":"))
             f.flush()
             os.replace(f.name, path)
