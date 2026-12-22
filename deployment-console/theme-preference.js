@@ -10,8 +10,8 @@ export function siteTheme(win) {
   function read() {
     try {
       const value = win.localStorage.getItem(key);
-      return options.has(value) ? value : "light";
-    } catch { return "light"; }
+      return options.has(value) ? value : "system";
+    } catch { return "system"; }
   }
   let preference = read();
   function apply() {

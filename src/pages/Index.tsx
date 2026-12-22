@@ -48,7 +48,7 @@ function ContactPanel() {
 export default function Index() {
   const [menu, setMenu] = useState(false);
   const theme = siteTheme(window);
-  const themeChoice = useSyncExternalStore(theme.subscribe, theme.get, () => "light" as const);
+  const themeChoice = useSyncExternalStore(theme.subscribe, theme.get, () => "system" as const);
   return <div className="so-site" onKeyDown={event => { if (event.key !== "Escape") return;
     const appearance = document.querySelector<HTMLDetailsElement>(".so-appearance[open]");
     if (appearance && (appearance.contains(event.target as Node) || !menu)) {

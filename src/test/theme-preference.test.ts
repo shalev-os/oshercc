@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { siteTheme } from "../../deployment-console/theme-preference.js";
 
-it("keeps the current light default and restores explicit dark across page controllers", () => {
+it("defaults to system and restores explicit dark across page controllers", () => {
   window.localStorage.removeItem("osher.theme.v1");
   const iframe = document.createElement("iframe");
   document.body.append(iframe);
   const first = siteTheme(iframe.contentWindow!);
-  expect(first.get()).toBe("light");
+  expect(first.get()).toBe("system");
   expect(iframe.contentDocument?.documentElement.dataset.theme).toBe("light");
   first.set("dark");
   expect(iframe.contentDocument?.documentElement.classList.contains("dark")).toBe(true);
