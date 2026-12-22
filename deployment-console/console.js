@@ -1,3 +1,4 @@
+import { mountPrivateBackup, privateBackupHost } from "./private-backup-status.js";
 import { mountPrivateAi, privateAiHost } from "./private-ai-status.js";
 import { formatTrafficP95, renderTerminalTrafficDetails } from "./terminal-traffic.js";
 import { privateFallbackSummary, privateOnlineSummary } from "./terminal-release-status.js";
@@ -1504,6 +1505,7 @@ export function startLive() {
     },
   });
   byId("sites").append(terminalSiteCard.card, aiSiteCard.card);
+  const backupCard = mountPrivateBackup(privateBackupHost(location.hostname), byId("private-interfaces"));
   renderReadiness();
   byId("metrics-availability-label").textContent = "Services verified online";
   byId("terminal-availability-headline").hidden = false;
@@ -1519,6 +1521,7 @@ export function startLive() {
     () => byId("connection").dataset.stale === "false" ? improvementSites : [], {
       terminalCard: byId("private-terminal-release"),
       onAiEvidence: aiSiteCard.update,
+      onBackupEvidence: backupCard?.update,
       onTerminalAvailability: updatePrivateOnlineHeadline,
       onTerminalTimer: updatePrivateFallbackHeadline,
       onTerminalEvidence: view => {
