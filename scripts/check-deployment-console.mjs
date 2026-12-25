@@ -184,7 +184,7 @@ globalThis.fetch = async (url, options) => {
       host_health:{source:"terminal-origin-listener",active:true,observed_at:Date.now()},
       traffic:trafficFixture(),
       timer:{active:true,observed_at:Date.now(),next_at:Date.now()+60_000},
-    }, "osher-ai":{source:"local-service-listener",state:"online",observed_at:Date.now()} } }) };
+    }, "osher-ai":{source:"local-service-listener",state:"online",observed_at:Date.now()}, "osher-backup":{source:"standby-monitor",tunnel:{state:"online",observed_at:Date.now()-1000},terminal:{state:"offline",observed_at:Date.now()-1000},sync:{observed_at:Date.now()-1000,completed:4,total:4}} } }) };
   }
   if (url === "/api/event-explain") {
     assert.equal(live, true, "Public demo must never request AI");
@@ -223,7 +223,13 @@ try {
   assert.equal(themeChoices.length, 1, "One shared theme selector");
   assert.equal(document.querySelector(".bar [data-theme-choice]"), null, "Theme options are not visible in the header");
   assert.ok(document.querySelector("#mobile-navigation [data-theme-choice]"), "Theme options live in the dashboard menu");
-  assert.equal(document.documentElement.dataset.theme, "light", "Light remains the default");
+  assert.equal(themeChoices[0].value, "system", "Unset preference follows the device");
+  mobileMedia.matches = true;
+  mobileMedia.dispatchEvent(new window.Event("change"));
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  mobileMedia.matches = false;
+  mobileMedia.dispatchEvent(new window.Event("change"));
+  assert.equal(document.documentElement.dataset.theme, "light");
   setThemeChoice(themeChoices[0], "dark");
   assert.equal(document.documentElement.dataset.theme, "dark");
   assert.equal(window.localStorage.getItem("osher.theme.v1"), "dark");
@@ -250,6 +256,25 @@ try {
   assert.equal(byId("private-terminal-git").getAttribute("href"), live ? "https://github.com/shalev-os/osher-terminal" : null);
   await ready;
   await new Promise(setImmediate);
+  assert.equal(Boolean(byId("private-backup-status")), live);
+  assert.equal(Boolean(byId("continuity-assessment")), live);
+  if (live) {
+    const continuity = byId("continuity-assessment");
+    assert.match(continuity.textContent, /Primary websites: 1\/3 verified online · 1\/3 observed/);
+    assert.match(continuity.textContent, /Restore drillUnverified/);
+    assert.match(continuity.textContent, /Automatic failoverUnverified/);
+    assert.match(continuity.textContent, /Standby terminalVerified offline/);
+    assert.match(continuity.textContent, /Source syncComplete · 4\/4/);
+  }
+  if (live) {
+    const standby = byId("private-backup-status");
+    assert.match(standby.textContent, /automatic failover not verified/);
+    assert.match(standby.textContent, /Tunnel: Verified online/);
+    assert.match(standby.textContent, /Terminal: Verified offline/);
+    assert.match(standby.textContent, /Source sync: complete · 4\/4/);
+    assert.match(standby.textContent, /Standby needs attention/);
+    assert.match(standby.textContent, /UTC/);
+  }
   assert.equal(byId("refresh-rate"), null);
   assert.equal(byId("refresh"), null);
   assert.deepEqual(scheduled, live ? [15000, 1000, 5000] : [1000]);
@@ -420,7 +445,7 @@ if (live || pilotPreview) {
   assert.equal(byId("improvement-jump").getAttribute("href"), "#improvement-proposal");
   assert.equal(queue.querySelector(".improvement-status").textContent, live ? "Suggestion only" : "Demo only");
   assert.deepEqual([...queue.querySelectorAll("dt")].map(el => el.textContent),
-    [live ? "Available evidence" : "Sample evidence", "What this does not show", "Suggested improvement"]);
+    [live ? "Available evidence" : "Sample evidence", "Evidence snapshot", "What this does not show", "Suggested improvement"]);
   assert.equal(queue.querySelectorAll("button, a, form").length, 0);
 }
 assert.equal(byId("live-controls").hidden, !live);
@@ -444,10 +469,20 @@ if (live) {
   await new Promise(setImmediate);
   assert.equal(byId("connection").textContent, "Reconnecting");
   assert.equal(byId("connection-sample").dateTime, time, "the last valid sample stays visible");
+  assert.equal(byId("building").textContent, "–");
+  assert.match(byId("continuity-assessment").textContent, /Primary websites: 0\/3 verified online · 0\/3 observed/);
+  for (const card of [...byId("sites").children].filter(c => !["terminal-production-site", "ai-production-site"].includes(c.id))) {
+    assert.equal(card.querySelector(".badge").textContent, "Status unverified");
+    assert.equal(card.querySelector(".badge").dataset.tone, "warn");
+    assert.match(card.querySelector(".badge").title, /Last reported:/);
+  }
   statusUnavailable = false;
   window.dispatchEvent(new window.Event("online"));
   await new Promise(setImmediate);
   assert.equal(byId("connection").textContent, "Live");
+  for (const card of [...byId("sites").children].filter(c => !["terminal-production-site", "ai-production-site"].includes(c.id))) {
+    assert.notEqual(card.querySelector(".badge").textContent, "Status unverified");
+  }
   assert.equal(aiCapabilityChecks, 1, "The optional AI capability is checked once at startup");
   assert.equal(byId("traffic-table").hidden, false);
   assert.deepEqual([...byId("traffic-terminal-measured").cells].map(td=>td.textContent), ["ssh.osher.cc","8","2 / 1","≤ 100 ms"]);
@@ -1185,4 +1220,47 @@ if (live) {
   assert.ok(!pages().includes("ordinary"), "Overview reapplies default filter");
   byId("include-routine-page-loads").click();
   assert.equal(pages().length, 5);
+}
+
+// Evidence timestamp distinguishes fresh, stale, future and unavailable.
+{
+  const now = Date.parse("2026-12-20T09:00:00Z");
+  for (const [value, expected] of [
+    ["2026-12-20T08:59:00Z", "Fresh · 2026-12-20 08:59:00 UTC"],
+    ["2026-12-20T08:48:00Z", "Stale · 2026-12-20 08:48:00 UTC"],
+    ["2026-12-20T09:08:00Z", "Clock mismatch · 2026-12-20 09:08:00 UTC"],
+    [null, "Unavailable · no timestamp"],
+  ]) assert.equal(releaseVerificationSuggestion([], [], value, now).snapshot, expected);
+}
+
+// Continuity is a local evidence summary, not a live failover claim.
+{
+  const { continuityAssessment, mountContinuity } = await import(new URL("continuity.js", root));
+  const now=Date.parse("2026-12-25T19:00:00Z");
+  const sampled = new Date(now).toISOString();
+  const sites = ["osher.cc","deploy.osher.cc","mazonhaosher.co.il"].map(domain=>({domain,online:true}));
+  const standby = { source:"standby-monitor", tunnel:{state:"online",observed_at:now},
+    terminal:{state:"online",observed_at:now}, sync:{observed_at:now,completed:4,total:4} };
+  const view=continuityAssessment({sites,sampled,available:true,standby},now);
+  assert.deepEqual(view.primary_summary,{online:3,observed:3,total:3});
+  assert.equal(view.automatic_failover,"unverified");
+  assert.equal(view.recovery_archive,"unverified");
+  assert.equal(view.restore_drill,"unverified");
+  assert.match(view.next,/controlled restore drill/);
+  const duplicate=continuityAssessment({sites:[...sites,sites[0]],sampled,available:true,standby},now);
+  assert.equal(duplicate.primary_summary.observed,2);
+  const stale=continuityAssessment({sites,sampled,available:true,standby},now+301000);
+  assert.equal(stale.primary_summary.observed,0);
+  assert.equal(stale.standby.checks,"unverified");
+  const offline=continuityAssessment({sites:[{domain:"osher.cc",online:false}],sampled,available:true,standby},now);
+  assert.match(offline.next,/Investigate the primary outage first/);
+  assert.equal(mountContinuity("osher.cc",document.createElement("div")),null);
+  const container=document.createElement("div");
+  let downloaded;
+  const card=mountContinuity("deploy.osher.cc",container,{save:(content,type,filename)=>downloaded={content,type,filename}});
+  card.update({sites,sampled,available:true,standby},now);
+  card.section.querySelector("button").click();
+  assert.equal(downloaded.filename,"osher-continuity-assessment.json");
+  assert.equal(JSON.parse(downloaded.content).automatic_failover,"unverified");
+  assert.equal(JSON.parse(downloaded.content).primary_summary.online,3);
 }

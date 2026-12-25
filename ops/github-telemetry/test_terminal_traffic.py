@@ -74,15 +74,18 @@ class TerminalTraffic(unittest.TestCase):
             chmod.side_effect = OSError("denied")
             self.assertFalse(prepare_private_traffic_cache(17, "dashboard-reader"))
 
-    def test_denied_cache_permission_setup_never_reads_or_emits_traffic(self):
+    def test_denied_cache_permission_setup_never_reads_or_emits_private_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "status.json"
-            def fake_collect(old, now, *, traffic):
+            def fake_collect(old, now, *, traffic, backup):
                 self.assertIsNone(traffic(now))
+                self.assertIsNone(backup(now))
                 return {"schema": 1, "repos": {}, "interfaces": {}}
             with patch("collect.collect", side_effect=fake_collect), patch("collect.read_terminal_traffic") as reader, \
+                 patch("collect.read_backup_status") as backup_reader, \
                  patch("collect.prepare_private_traffic_cache", return_value=False):
                 save_dashboard_cache(path, "denied-group")
                 reader.assert_not_called()
+                backup_reader.assert_not_called()
             self.assertEqual(json.loads(path.read_text())["interfaces"], {})
             self.assertEqual(path.stat().st_mode & 0o777, 0o644)

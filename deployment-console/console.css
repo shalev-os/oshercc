@@ -560,9 +560,28 @@ body:has(.mobile-navigation[open]){overflow:hidden}
 .private-interface-info{min-width:0;flex:1 0 12rem}
 .private-interface-info h3,.private-interface-info p{margin:0}
 .private-interface-info p{font-size:.8rem;color:var(--muted)}
+#private-backup-status .private-interface-info p{overflow-wrap:anywhere}
+#private-backup-status .private-backup-summary{font-size:.9rem;font-weight:650}
+#private-backup-status [data-tone="ok"]{color:var(--green)}
+#private-backup-status [data-tone="warn"]{color:var(--warning)}
+#private-backup-status [data-tone="error"]{color:var(--error)}
+#private-backup-status .private-interface-open{min-height:44px;display:grid;place-items:center}
 .private-interface-actions{display:flex;flex-wrap:wrap;gap:.4rem}
 .private-interface-actions a{font-size:.82rem;text-decoration:none;border:1px solid var(--control-line);border-radius:var(--button-radius);padding:.4rem .72rem;background:var(--surface);color:var(--ink)}
 .private-interface-actions .private-interface-open{color:var(--accent);background:var(--selected);border-color:#b5c3fa;font-weight:650}
 @media(max-width:650px){.private-interface-actions{flex-basis:100%}.private-interface-actions a{flex:1 0 auto;text-align:center}}
 
 @keyframes mobile-nav-arrive{from{transform:translateX(12px);opacity:.84}to{transform:translateX(0);opacity:1}}
+
+.continuity-card{margin-top:.65rem;padding:1rem;min-width:0}
+.continuity-card h3{margin:0}
+.continuity-card>p{font-size:.85rem;color:var(--muted);margin:.35rem 0;overflow-wrap:anywhere}
+.continuity-card .continuity-summary{font-weight:650;color:var(--ink)}
+.continuity-card dl{margin:.7rem 0}
+.continuity-card dl div{gap:.5rem;align-items:baseline}
+.continuity-card dt,.continuity-card dd{min-width:0;overflow-wrap:anywhere}
+.continuity-card dd[data-tone="ok"]{color:var(--green)}
+.continuity-card dd[data-tone="warn"]{color:var(--warning)}
+.continuity-card dd[data-tone="error"]{color:var(--error)}
+.continuity-card button{margin-top:.55rem;min-height:44px}
+@media(max-width:650px){.continuity-card button{width:100%}}

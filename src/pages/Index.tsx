@@ -1,8 +1,9 @@
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Github, Linkedin, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Github, Linkedin, X, Search, Copy } from "lucide-react";
 import SiteMenuIcon from "@/components/SiteMenuIcon";
 import portrait from "@/assets/profile-photo.jpeg";
 import SelectedWork from "@/components/SelectedWork";
+import TroubleshootingLab from "@/components/TroubleshootingLab";
 import Experience from "@/components/Experience";
 import Education from "@/components/Education";
 import CommandPalette from "@/components/CommandPalette";
@@ -20,11 +21,31 @@ const capabilities = [
 
 function ContactPanel() {
   const [prepared, setPrepared] = useState(false);
+  const [messageLength, setMessageLength] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText("shalev@osher.cc");
+      setCopied(true); setCopyFailed(false);
+    } catch { setCopied(false); setCopyFailed(true); }
+  }
   function draft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const subject = encodeURIComponent(`Portfolio enquiry from ${data.get("name")}`);
-    const body = encodeURIComponent(`${data.get("message")}\n\nFrom: ${data.get("name")} <${data.get("email")}>`);
+    const name = String(data.get("name") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
+    const message = String(data.get("message") ?? "").trim();
+    const invalid = !name ? "name" : !message ? "message" : !email ? "email" : null;
+    if (invalid) {
+      const field = event.currentTarget.elements.namedItem(invalid) as HTMLInputElement;
+      field.setCustomValidity("Please enter a value, not just spaces.");
+      field.reportValidity();
+      field.focus();
+      return;
+    }
+    const subject = encodeURIComponent(`Portfolio enquiry from ${name}`);
+    const body = encodeURIComponent(`${message}\n\nFrom: ${name} <${email}>`);
     setPrepared(true);
     window.location.href = `mailto:shalev@osher.cc?subject=${subject}&body=${body}`;
   }
@@ -32,12 +53,19 @@ function ContactPanel() {
     <div className="so-wrap so-contact-grid">
       <div><p className="so-label">Get in touch</p><h2>Let’s talk<br />systems.</h2><p>Have a role or project in technical support, infrastructure or DevOps? I’d like to hear what you’re working on.</p>
         <a className="so-email" href="mailto:shalev@osher.cc">shalev@osher.cc <ArrowUpRight size={21} /></a>
+        <button type="button" className="so-copy" onClick={copyEmail}><Copy size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy email"}</button>
+        <span role="status" className="so-copy-note">{copied ? "Email copied to clipboard." : copyFailed ? "Copy unavailable; select the email address above." : ""}</span>
         <p className="so-phone"><a href="tel:+972507223763">+972-50-722-3763</a></p>
       </div>
-      <form className="so-form" onSubmit={draft} onInput={() => setPrepared(false)}>
+      <form className="so-form" onSubmit={draft} onInput={event => {
+        setPrepared(false);
+        const field = event.target as HTMLInputElement;
+        field.setCustomValidity?.("");
+      }}>
         <label>Your name<input name="name" autoComplete="name" required maxLength={100} /></label>
         <label>Your email<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-        <label>What’s on your mind?<textarea name="message" required maxLength={2000} rows={4} /></label>
+        <label>What’s on your mind?<textarea name="message" required maxLength={2000} rows={4} aria-describedby="message-count" onChange={event => setMessageLength(event.target.value.length)} /></label>
+        <p id="message-count">{messageLength}/2000 characters</p>
         <button className="so-button" type="submit">Open email draft <ArrowUpRight size={17} /></button>
         <p role="status">{prepared ? "Finish sending in your email app. This site has not sent or saved your message." : "Opens your email app so you can review and send the draft."}</p>
       </form>
@@ -48,7 +76,7 @@ function ContactPanel() {
 export default function Index() {
   const [menu, setMenu] = useState(false);
   const theme = siteTheme(window);
-  const themeChoice = useSyncExternalStore(theme.subscribe, theme.get, () => "light" as const);
+  const themeChoice = useSyncExternalStore(theme.subscribe, theme.get, () => "system" as const);
   return <div className="so-site" onKeyDown={event => { if (event.key !== "Escape") return;
     const appearance = document.querySelector<HTMLDetailsElement>(".so-appearance[open]");
     if (appearance && (appearance.contains(event.target as Node) || !menu)) {
@@ -75,15 +103,18 @@ export default function Index() {
         </details>
       </nav>
       <button id="so-menu-toggle" type="button" className="so-menu-toggle" aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="so-navigation" onClick={() => setMenu(!menu)}>{menu ? <X /> : <SiteMenuIcon />}</button>
+      <button className="so-search-button" type="button" aria-label="Search" title="Search actions (Ctrl or Command + K)" onClick={() => { setMenu(false); window.dispatchEvent(new Event("open-command-palette")); }}><Search size={18} aria-hidden="true" /><span>Search</span></button>
       <a className="so-header-github" href="https://github.com/shalev-os" aria-label="Shalev on GitHub"><Github size={18} /> <ArrowUpRight size={13} /></a>
     </div></header>
     <main id="main-content" tabIndex={-1}>
       <section className="so-hero so-wrap" id="hero" aria-labelledby="so-title">
         <div className="so-hero-copy">
-          <p className="so-label"><span className="so-dot" /> Shalev Osher · Technical support & infrastructure</p>
+          <p className="so-label"><span className="so-dot" /> Shalev Osher · Technical support · IT · Infrastructure</p>
           <h1 id="so-title">I make complex<br className="so-desktop-break" /> systems easier<br className="so-desktop-break" /> <em>to support.</em></h1>
           <p className="so-intro">From a failed call to a production release, I trace what happened, make it understandable, and help get things working again.</p>
-          <div className="so-actions"><a className="so-button" href="#projects">Explore my work <ArrowDown size={17} /></a><Resume /></div>
+          <div className="so-actions"><a className="so-button" href="#contact">Get in touch <ArrowUpRight size={17} aria-hidden="true" /></a><Resume /><a className="so-secondary" href="#projects">Explore my work <ArrowDown size={17} aria-hidden="true" /></a></div>
+          <div className="so-quick-resume" aria-label="Quick résumé downloads"><span>Download PDF:</span><a href="/cv/shalev-osher.pdf" download>English</a><a href="/cv/shalev-osher-he.pdf" download>Hebrew</a></div>
+          <p className="so-recruiter-facts">5 years at Voicenter · Tier 2 technical support · MCSA &amp; Linux Essentials</p>
         </div>
         <figure className="so-portrait">
           <div className="so-portrait-top"><span>OSHER / FIELD NOTES</span><span>01</span></div>
@@ -93,6 +124,7 @@ export default function Index() {
         <div className="so-hero-rail"><span>01 / THE PORTFOLIO</span><span>QA → TIER 2 → INFRASTRUCTURE</span><a href="#projects">Scroll to explore <ArrowDown size={14} /></a></div>
       </section>
       <SelectedWork />
+      <TroubleshootingLab />
       <section id="about" className="so-about"><div className="so-wrap so-about-grid">
         <div><p className="so-label">Behind the work</p><h2>Follow the evidence.<br /><em>Make it useful.</em></h2></div>
         <div><p>I started in QA, learning to reproduce issues and describe them clearly. In VoIP support, that habit became a way to investigate incidents across servers, networks and cloud services.</p><p>What I enjoy most is turning a difficult investigation into something the next person can use: a clearer ticket, a troubleshooting guide, or a tool that makes the next incident easier to handle.</p><a className="so-text-link" href="#experience">See my career path <ArrowRight size={16} /></a></div>
