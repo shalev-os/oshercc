@@ -110,3 +110,27 @@ substitute the next fallback timer for time remaining.
   revert to unverified while the last observation remains available. Recovery
   to a fresh response restores the current cards. Independent terminal and AI
   evidence follows its own freshness rules.
+
+### Operations Insights (private only)
+
+The workbench is mounted only on the authenticated dashboard host, consumes
+the existing status and retained-event snapshots, and makes no additional network
+or AI calls. Its scope controls are browser-local; save, restore or reset only
+filter preferences. It never copies raw messages, request data, client IPs,
+credentials or casebook notes. Exports are local aggregate JSON and CSV.
+
+Ten analytical views distinguish status/log freshness; invalid, duplicate, unknown
+and out-of-window rows; equal UTC time buckets; source/category/severity breakdown;
+comparable preceding windows; HTTP response/latency evidence; grouped retained
+warning/error observations; current exact serving release versus historical
+publication proof; session-only host resource samples; and evidence-aware review
+suggestions. No retained records is not proof of normal operation. HTTP 5xx share
+is not uptime. Incident grouping is not causal attribution. Host trends are
+observations rather than forecasts. Standby/restore/failover remain covered by
+the separate continuity assessment.
+
+The 100 numbered acceptance checks run via
+`node scripts/check-operations-insights.mjs` and also through the production-mode
+fixture in `node scripts/check-deployment-console.mjs --live`. They test the model,
+privacy-safe output, native scope controls, DOM mounting and local export
+operations; the existing demo test continues to verify separation from production.

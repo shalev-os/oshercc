@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import "./career.css";
 
@@ -48,6 +49,10 @@ const experiencesData = [
 ];
 
 export default function Experience() {
+  const [company,setCompany]=useState("All");
+  const [expanded,setExpanded]=useState<string[]>(["Technical Support Specialist Tier 2"]);
+  const filtered=experiencesData.filter(item=>company==="All"||item.company===company);
+  function toggle(role:string){setExpanded(previous=>previous.includes(role)?previous.filter(item=>item!==role):[...previous,role]);}
   return (
     <section id="experience" className="career-section" aria-labelledby="experience-heading">
       <div className="career-inner career-split">
@@ -56,11 +61,11 @@ export default function Experience() {
           <h2 id="experience-heading">Where I’ve worked.</h2>
           <p>From hands-on quality assurance to cloud telephony and production support at Voicenter (2021–2026).</p>
         </header>
-        <ol className="career-timeline">
-          {experiencesData.map(({ company, role, period, description }) => (
+        <div className="career-experience-browser"><div className="career-experience-controls"><label>Filter employer<select value={company} onChange={event=>setCompany(event.target.value)}>{["All",...new Set(experiencesData.map(item=>item.company))].map(item=><option key={item}>{item}</option>)}</select></label><button type="button" onClick={()=>setExpanded(filtered.map(item=>item.role))}>Expand visible</button><button type="button" onClick={()=>setExpanded([])}>Collapse all</button><p aria-live="polite">{filtered.length} roles</p></div><ol className="career-timeline">
+          {filtered.map(({ company, role, period, description }) => (
             <li key={role}>
-              <details className="career-role">
-                <summary>
+              <details className="career-role" open={expanded.includes(role)}>
+                <summary onClick={event=>{event.preventDefault();toggle(role);}}>
                   <span className="career-role-period">{period.replace(" - ", " – ")}</span>
                   <span>
                     <span className="career-company">{company}</span>
@@ -74,7 +79,7 @@ export default function Experience() {
               </details>
             </li>
           ))}
-        </ol>
+        </ol></div>
       </div>
     </section>
   );

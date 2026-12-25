@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowUpRight, Check, GitBranch, PackageCheck, Server, Terminal, MessageSquare } from "lucide-react";
 import consolePreview from "@/assets/deployment-console-preview";
 import mazonPreview from "@/assets/mazonhaosher-project.jpg";
@@ -30,7 +31,18 @@ const projects = [
   },
 ];
 
+const catalog = [
+  {id:"portfolio",title:"osher.cc",group:"Web",keywords:"React GitHub Actions Linux Nginx Cloudflare infrastructure"},
+  {id:"mazon",title:"Mazon HaOsher",group:"Web",keywords:"Hebrew RTL TypeScript storefront catalogue"},
+  {id:"dashboard",title:"Deployment Console",group:"Infrastructure",keywords:"JavaScript Python systemd Cloudflare observability monitoring"},
+  {id:"terminal",title:"Osher Terminal",group:"Infrastructure",keywords:"WebSocket tmux Bash Cloudflare keyboard reconnect"},
+  {id:"ai",title:"Osher AI",group:"AI",keywords:"Ollama JavaScript Linux local cloud models"},
+] as const;
 export default function SelectedWork() {
+  const [group,setGroup]=useState("All");
+  const [search,setSearch]=useState("");
+  const matching=catalog.filter(item=>(group==="All"||item.group===group)&&search.toLowerCase().trim().split(/\s+/).every(word=>(item.title+" "+item.keywords).toLowerCase().includes(word)));
+  const show=(id:string)=>matching.some(item=>item.id===id);
   return (
     <section id="projects" className="selected-work" aria-labelledby="selected-work-title">
       <header className="selected-work__intro">
@@ -39,8 +51,15 @@ export default function SelectedWork() {
         <p>Two live websites, a deployment dashboard, a browser terminal and a private AI chat project.</p>
       </header>
 
+      <div className="so-project-filters">
+        <div role="group" aria-label="Filter projects">{["All","Web","Infrastructure","AI"].map(choice=><button key={choice} type="button" aria-pressed={group===choice} onClick={()=>setGroup(choice)}>{choice}</button>)}</div>
+        <label>Find a project<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search technology or name"/></label>
+        <p aria-live="polite">{matching.length} of {catalog.length} projects</p>
+        {(group!=="All"||search)&&<button type="button" onClick={()=>{setGroup("All");setSearch("");}}>Clear project filters</button>}
+      </div>
+      {matching.length===0&&<p className="so-empty">No projects match. Try another name or technology.</p>}
       <div className="selected-work__grid">
-        {projects.map((project) => (
+        {projects.filter(project=>show(project.id)).map((project) => (
           <article className="selected-work__project" key={project.id}>
             {project.id === "portfolio" ? (
               <div className="selected-work__visual selected-work__pipeline">
@@ -76,7 +95,7 @@ export default function SelectedWork() {
             </div>
           </article>
         ))}
-        <article className="selected-work__project selected-work__feature">
+        {show("dashboard")&&<article className="selected-work__project selected-work__feature">
           <a className="selected-work__visual selected-work__console-preview" href="/deployment-console/" aria-label="Open the interactive Deployment Console demo">
             <img src={consolePreview} alt="Deployment Console demo with site health metrics and scenario controls" loading="lazy" decoding="async" width={1200} height={675} />
           </a>
@@ -92,8 +111,8 @@ export default function SelectedWork() {
               <a href="https://github.com/shalev-os/oshercc/tree/main/deployment-console" target="_blank" rel="noopener noreferrer">GitHub source <ArrowUpRight size={16} aria-hidden="true" /></a>
             </div>
           </div>
-        </article>
-        <article className="selected-work__project selected-work__feature">
+        </article>}
+        {show("terminal")&&<article className="selected-work__project selected-work__feature">
           <div className="selected-work__visual selected-work__terminal-preview" aria-hidden="true">
             <div className="selected-work__terminal-window">
               <div className="selected-work__terminal-bar">
@@ -118,8 +137,8 @@ export default function SelectedWork() {
               <a href="https://github.com/shalev-os/osher-terminal" target="_blank" rel="noopener noreferrer" aria-label="View Osher Terminal source on GitHub (opens in a new tab)">GitHub source <ArrowUpRight size={16} aria-hidden="true" /></a>
             </div>
           </div>
-        </article>
-        <article className="selected-work__project selected-work__feature">
+        </article>}
+        {show("ai")&&<article className="selected-work__project selected-work__feature">
           <div className="selected-work__visual selected-work__pipeline selected-work__ai-preview" aria-hidden="true">
             <MessageSquare size={28} />
             <strong>Osher AI · model selection</strong>
@@ -133,7 +152,7 @@ export default function SelectedWork() {
             <ul className="selected-work__stack" aria-label="Osher AI technologies">{["Ollama", "JavaScript", "Linux"].map(technology => <li key={technology}>{technology}</li>)}</ul>
             <div className="selected-work__links"><a href="https://github.com/shalev-os/osher-ai-community" target="_blank" rel="noopener noreferrer" aria-label="View Osher AI community source on GitHub (opens in a new tab)">GitHub community source <ArrowUpRight size={16} aria-hidden="true" /></a></div>
           </div>
-        </article>
+        </article>}
       </div>
     </section>
   );

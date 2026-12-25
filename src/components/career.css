@@ -280,3 +280,10 @@
     height: 9.5rem;
   }
 }
+
+.career-experience-browser{min-width:0}
+.career-experience-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:16px}
+.career-experience-controls label{display:grid;gap:3px;flex:1 1 150px;font-size:13px;font-weight:650}
+.career-experience-controls select{background:var(--career-paper);color:var(--career-ink);border:1px solid var(--career-rule);border-radius:4px;min-height:44px;font-size:16px;padding:8px}
+.career-experience-controls button{border:1px solid var(--career-rule);border-radius:4px;min-height:44px;padding:8px;font-weight:650}
+.career-experience-controls p{font-size:12px;align-self:center}

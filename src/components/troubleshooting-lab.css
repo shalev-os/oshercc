@@ -18,3 +18,9 @@
 .so-lab-feedback svg{flex:none;color:var(--blue)}
 :root[data-theme="dark"] .so-lab-evidence{background:#1c2638}
 @media(max-width:760px){.so-lab-layout{grid-template-columns:1fr}.so-lab-stages button{font-size:13px}}
+
+.so-lab-progress{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;padding:12px;border:1px solid var(--line);border-radius:4px;margin:18px 0}
+.so-lab-progress progress{grid-column:1/-1;width:100%;accent-color:var(--blue)}
+.so-lab-stage-count{font:600 12px/1.4 ui-monospace,monospace}
+.so-lab-seen{color:var(--blue)}
+.so-lab fieldset label:has(input:disabled){opacity:.68}

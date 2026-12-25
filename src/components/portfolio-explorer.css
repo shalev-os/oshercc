@@ -1,0 +1,52 @@
+.so-explorer{padding:clamp(52px,8vw,104px) 0;background:var(--paper);color:var(--ink);border-block:1px solid var(--line)}
+.so-explorer-heading{max-width:760px}
+.so-explorer h2,.so-method h2,.so-faq h2{font-size:clamp(42px,5.8vw,78px);line-height:1.04;letter-spacing:-.07em;font-weight:750;margin:0 0 16px}
+.so-role-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-block:28px 14px}
+.so-role-options button,.so-evidence-tools button,.so-brief-actions button{border:1px solid var(--line);border-radius:4px;min-height:44px;padding:10px 14px;font-weight:650}
+.so-role-options button{display:flex;align-items:center;justify-content:space-between;text-align:start;gap:8px}
+.so-role-options button svg{flex:none}
+.so-role-options button[aria-pressed=true]{border-color:var(--blue);color:var(--blue);box-shadow:inset 0 -3px var(--blue)}
+.so-role-summary{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#eae8df;padding:18px;border-radius:4px}
+.so-role-summary h3,.so-recruiter-brief h3{font-size:24px;font-weight:700;letter-spacing:-.04em}
+.so-evidence-tools{display:flex;align-items:end;gap:10px 16px;flex-wrap:wrap;margin-top:26px}
+.so-evidence-tools label{display:grid;gap:4px;font-size:13px;font-weight:650}
+.so-evidence-tools label:first-child{flex:1 1 220px}
+.so-evidence-tools :is(input[type=search],select){min-height:44px;border-radius:4px;border:1px solid var(--line);padding:10px 12px;background:var(--paper);color:var(--ink);width:100%;font-size:16px}
+.so-evidence-tools .so-check{display:flex;align-items:center;align-self:center;gap:8px;min-height:44px}
+.so-evidence-tools input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px}
+.so-result-count{font:600 12px/1.5 ui-monospace,monospace;margin:14px 0;color:var(--ink)}
+.so-evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.so-evidence-grid article{padding:18px;border:1px solid var(--line);border-radius:4px;display:flex;flex-direction:column;align-items:start;gap:8px;min-width:0}
+.so-evidence-top{display:flex;align-items:center;justify-content:space-between;width:100%;font:600 11px/1.3 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+.so-evidence-top button{border:1px solid var(--line);width:44px;height:44px;display:grid;place-items:center;border-radius:4px}
+.so-evidence-top button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+.so-evidence-grid h3{font-size:20px;font-weight:710;letter-spacing:-.03em}
+.so-evidence-grid p{font-size:15px;line-height:1.65}
+.so-evidence-grid small{font:600 12px/1.5 ui-monospace,monospace}
+.so-evidence-match{border:1px solid var(--blue);color:var(--blue);font-size:11px;line-height:1.3;padding:4px 8px;border-radius:4px}
+.so-evidence-grid a,.so-recruiter-brief>a{margin-top:auto;min-height:44px;display:inline-flex;align-items:center;gap:5px;text-decoration:underline;color:var(--blue);font-size:14px;font-weight:650}
+.so-empty{padding:36px;border:1px dashed var(--line)}
+.so-recruiter-brief{margin-top:24px;border:1px solid var(--line);padding:clamp(16px,3vw,30px);display:grid;gap:14px;border-radius:4px}
+.so-brief-actions{display:flex;gap:8px;flex-wrap:wrap}
+.so-brief-actions button{display:inline-flex;align-items:center;gap:7px}
+.so-recruiter-brief details{border-top:1px solid var(--line);padding-top:14px}
+.so-recruiter-brief summary{cursor:pointer;font-weight:650;min-height:44px}
+.so-recruiter-brief pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.so-recruiter-brief [role=status]:empty{display:none}
+:root[data-theme=dark] .so-role-summary{background:#1c2638}
+@media(max-width:900px){.so-role-options,.so-evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.so-role-options,.so-evidence-grid{grid-template-columns:1fr}.so-role-summary{align-items:start;flex-direction:column}.so-evidence-tools{align-items:stretch}.so-evidence-tools label:first-child{flex:1 0 100%}.so-evidence-tools label:not(.so-check){flex:1 0 100%}.so-brief-actions button{flex:1 0 100%;justify-content:center}}
+@media print{.so-header,.so-search-button,.so-menu-toggle,.so-form,.so-copy,.so-role-options,.so-evidence-tools,.so-brief-actions,.so-evidence-top button,.so-lab,.so-faq,.so-contact,.so-footer,.so-skip{display:none!important}.so-site{background:white!important;color:black!important}.so-wrap{width:100%!important;max-width:none!important}.so-explorer{padding:12pt 0}.so-evidence-grid{display:block}.so-evidence-grid article,.so-role-summary,.so-recruiter-brief{break-inside:avoid;border-color:#999;background:transparent!important;color:black!important}.so-evidence-grid article{margin:8pt 0}.so-site a{color:#111!important}.so-portrait{width:140px;break-inside:avoid}.so-hero h1{font-size:32pt}.so-hero{padding:0;display:block}.so-recruiter-brief details{display:none}.selected-work__visual{display:none}.selected-work__grid{display:block}.so-about,.career-section{padding:18pt 0!important;background:white!important;color:black!important}.so-site h2{font-size:24pt!important}}
+.so-method,.so-faq{padding:clamp(48px,8vw,96px) 0;border-bottom:1px solid var(--line)}
+.so-method-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:14px;margin-top:26px}
+.so-method-grid ol{display:grid;gap:6px;list-style:none;padding:0}
+.so-method-grid button{min-height:48px;border:1px solid var(--line);padding:10px;text-align:start;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border-radius:4px;font-weight:650}
+.so-method-grid button[aria-current=step]{color:var(--blue);border-color:var(--blue)}
+.so-method-grid article{border:1px solid var(--line);padding:clamp(16px,3vw,28px);border-radius:4px;display:grid;align-content:start;gap:10px}
+.so-method-grid h3{font-size:24px;font-weight:700}
+.so-method-output{border-inline-start:3px solid var(--blue);padding-inline-start:12px}
+.so-faq-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
+.so-faq-grid details{border:1px solid var(--line);padding:14px;border-radius:4px}
+.so-faq-grid summary{cursor:pointer;font-weight:650;min-height:44px}
+.so-faq-grid p{margin-top:8px}
+@media(max-width:680px){.so-method-grid,.so-faq-grid{grid-template-columns:1fr}}

@@ -53,7 +53,7 @@ const CommandPalette = () => {
       window.history.replaceState(null, "", "#" + id);
       el.setAttribute("tabindex", "-1");
       el.focus({ preventScroll: true });
-      el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+      el.scrollIntoView({ behavior: (document.documentElement.dataset.portfolioMotion === "reduced" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) ? "instant" : "smooth", block: "start" });
     });
   }, []);
 
@@ -81,6 +81,9 @@ const CommandPalette = () => {
             <Home className="me-2 h-4 w-4" />
             <span>Home</span>
           </CommandItem>
+          <CommandItem onSelect={() => go("role-fit")}><Briefcase className="me-2 h-4 w-4" /><span>Recruiter role fit and evidence</span></CommandItem>
+          <CommandItem onSelect={() => go("method")}><Wrench className="me-2 h-4 w-4" /><span>Troubleshooting method</span></CommandItem>
+          <CommandItem onSelect={() => go("faq")}><User className="me-2 h-4 w-4" /><span>Recruiter questions</span></CommandItem>
           <CommandItem onSelect={() => go("projects")}>
             <Layers className="me-2 h-4 w-4" />
             <span>Selected work</span>

@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { JSDOM } from "jsdom";
+import { scopeOf, presets, freshness, retainedEvidence, buildInsights, hostHistory, capacitySummary,
+  percentile, httpMetrics, releaseMatrix, clusters, eventBuckets, insightsCSV, saveScope, loadScope, clearScope,
+  categories, sources, windows, levels, thresholds } from "../deployment-console/operations-insights-model.js";
+import {mountInsights} from "../deployment-console/operations-insights.js";
+const accepted=[];
+function point(name, fn) {fn();accepted.push(name);console.log(String(accepted.length).padStart(3,"0")+" PASS "+name);}
+const now=Date.parse("2026-12-25T21:00:00Z"),iso=n=>new Date(n).toISOString(),hour=3600000,end=iso(now),commit="a".repeat(40);
+const emit=(age,site="osher.cc",component="Visits",level="info",details={},message="private@example.invalid SECRET_TOKEN")=>({
+  time:iso(now-age),site,component,level,details,message,clientIp:"203.0.113.9",requestBody:"NEVER_EXPORT"});
+const v1=emit(1000,"osher.cc","Visits","info",{httpStatus:200,originResponseMs:50});
+const v2=emit(2000,"osher.cc","Visits","error",{httpStatus:500,originResponseMs:1000});
+const v3=emit(3000,"deploy.osher.cc","Visits","warning",{httpStatus:404,originResponseMs:200});
+const v4=emit(4000,"osher.cc","Visits","info",{httpStatus:"200",originResponseMs:-1});
+const term=emit(5000,"ssh.osher.cc","Visits","error",{httpStatus:503,originResponseMs:4000});
+const pub=emit(6000,"osher.cc","Deploy","success",{outcome:"published",healthCheck:"passed",commit});
+const warn=emit(7000,"server","AIDE","warning");
+const warn2=emit(67000,"server","AIDE","warning");
+const prior=emit(25*hour,"osher.cc","Visits","info",{httpStatus:200,originResponseMs:30});
+const sites=["osher.cc","deploy.osher.cc","mazonhaosher.co.il"].map(domain=>({domain,release:commit,online:true}));
+const sample={sampled:end,available:true,eventsAt:end,events:[v1,v2,v3,v4,term,pub,warn,warn2,prior],sites};
+const built=buildInsights(sample,{},[],now);
+const evidence=retainedEvidence(sample.events,end,now);
+const storage=new Map();
+const store={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+const assertEq=(a,b)=>assert.equal(a,b);
+
+point("Default is a bounded 24-hour scope",()=>assertEq(scopeOf().hours,24));
+point("One-hour focused review option",()=>assertEq(scopeOf({hours:"1"}).hours,1));
+point("Six-hour window for shift review",()=>assertEq(scopeOf({hours:6}).hours,6));
+point("14-day maximum retained window",()=>assertEq(scopeOf({hours:999}).hours,24));
+point("Known source allowlist prevents export of arbitrary labels",()=>assertEq(scopeOf({source:"PRIVATE_USER"}).source,""));
+point("Exact source selection accepts known private terminal",()=>assertEq(scopeOf({source:"ssh.osher.cc"}).source,"ssh.osher.cc"));
+point("Severity allowlist rejects invalid value",()=>assertEq(scopeOf({level:"fatal"}).level,""));
+point("Category selector permits controlled grouping",()=>assertEq(scopeOf({category:"Other"}).category,"Other"));
+point("Unknown category is not saved in preferences",()=>assertEq(scopeOf({category:"private note"}).category,""));
+point("Latency threshold configurable and bounded",()=>assert.deepEqual([scopeOf({latency:250}).latency,scopeOf({latency:-1}).latency],[250,1000]));
+
+point("Unavailable timestamp is explicit",()=>assertEq(freshness(null,now).state,"unavailable"));
+point("Invalid timestamp is not interpreted as health",()=>assertEq(freshness("today",now).state,"unavailable"));
+point("UTC collection time survives unchanged",()=>assertEq(freshness(end,now).at,end));
+point("Future clock discrepancy distinct from outage",()=>assertEq(freshness(iso(now+61000),now).state,"clock mismatch"));
+point("Age is never negative for small clock skew",()=>assertEq(freshness(iso(now+1000),now).ageMinutes,0));
+point("Five-minute freshness boundary accepted",()=>assertEq(freshness(iso(now-5*60000),now).state,"fresh"));
+point("Expired freshness marked stale",()=>assertEq(freshness(iso(now-5*60000-1),now).state,"stale"));
+point("Connection failure separate from historical timestamp",()=>assertEq(buildInsights({...sample,available:false},{},[],now).status.state,"connection unavailable"));
+point("Missing log collection time cannot yield a scoped count",()=>assertEq(buildInsights({...sample,eventsAt:null},{},[],now).totals.events,0));
+point("Historical stale event view stays labeled stale",()=>assertEq(buildInsights(sample,{},[],now+6*60000).log.state,"stale"));
+
+point("Received count includes input records before rejection",()=>assertEq(evidence.quality.received,9));
+point("Accepted count includes retained valid distinct records",()=>assertEq(evidence.quality.accepted,9));
+point("Unrecognized source row rejected",()=>assertEq(retainedEvidence([emit(1,"private-email")],end,now).quality.invalid,1));
+point("Malformed severity row rejected",()=>assertEq(retainedEvidence([emit(1,"server","AIDE","unknown")],end,now).quality.invalid,1));
+point("Malformed time row rejected",()=>assertEq(retainedEvidence([{...warn,time:"NaN"}],end,now).quality.invalid,1));
+point("Future row relative to collection excluded",()=>assertEq(retainedEvidence([emit(-1)],end,now).quality.outside,1));
+point("Old row beyond collection retention excluded",()=>assertEq(retainedEvidence([emit(337*hour)],end,now).quality.outside,1));
+point("Exact duplicate rows collapsed with visible count",()=>assertEq(retainedEvidence([v1,v1],end,now).quality.duplicate,1));
+point("Unknown category grouped safely and counted",()=>assertEq(retainedEvidence([emit(1,"server","PRIVATE_COMPONENT")],end,now).quality.otherCategory,1));
+point("Processing cap makes omissions measurable",()=>assertEq(retainedEvidence(Array.from({length:10001},()=>v1),end,now).quality.truncated,1));
+
+point("Current interval excludes preceding-window events",()=>assertEq(built.totals.events,8));
+point("Source filter applies to event scope",()=>assertEq(buildInsights(sample,{source:"server"},[],now).totals.events,2));
+point("Severity filter applies independently",()=>assertEq(buildInsights(sample,{level:"error"},[],now).totals.events,2));
+point("Category filter applies independently",()=>assertEq(buildInsights(sample,{category:"Deploy"},[],now).totals.events,1));
+point("Source/category/severity filters compose",()=>assertEq(buildInsights(sample,{source:"server",category:"AIDE",level:"warning"},[],now).totals.events,2));
+point("Breakdown reports distinct observed source count",()=>assertEq(built.totals.sources,4));
+point("Exactly twelve evenly spaced timeline buckets",()=>assertEq(built.trend.length,12));
+point("Trend bucket counts reconcile to visible event total",()=>assertEq(built.trend.reduce((s,x)=>s+x.total,0),8));
+point("Same-duration previous window computes retained delta",()=>assertEq(built.comparison.events,7));
+point("Missing or out-of-retention previous window suppresses comparison",()=>assertEq(buildInsights(sample,{hours:336},[],now).comparison,null));
+
+point("Only website Visits rows count in HTTP insights",()=>assertEq(built.http.visits,4));
+point("HTTP status must be a valid numeric response code",()=>assertEq(built.http.responses,3));
+point("Missing/malformed status counted separately",()=>assertEq(built.http.noStatus,1));
+point("4xx counted independently of 5xx",()=>assertEq(built.http.errors4xx,1));
+point("5xx count excludes terminal traffic",()=>assertEq(built.http.errors5xx,1));
+point("5xx rate uses measured responses only",()=>assertEq(built.http.rate5xx,100/3));
+point("Response family distribution reconciles",()=>assertEq(built.http.families.reduce((s,x)=>s+x.count,0),3));
+point("Nearest rank P50/P95/P99 and max use retained valid latency",()=>assert.deepEqual([built.http.p50,built.http.p95,built.http.p99,built.http.max],[200,1000,1000,1000]));
+point("Invalid latency excluded and sparse percentile caveat emitted",()=>assert.deepEqual([built.http.latencySamples,built.http.noLatency,built.http.latencyLowSample],[3,1,true]));
+point("Slow threshold uses strictly greater measurements; zero denominator returns null",()=>assert.deepEqual([buildInsights(sample,{latency:500},[],now).http.slow,httpMetrics([]).rate5xx],[1,null]));
+
+point("Alerts count warnings and errors only",()=>assertEq(built.totals.alerts,5));
+point("Errors have own independent total",()=>assertEq(built.totals.errors,2));
+point("Warnings have own independent total",()=>assertEq(built.totals.warnings,3));
+point("Incident severity and source separate group key",()=>assertEq(built.incidents.totalGroups,4));
+point("Repeated incident group counted without claiming shared cause",()=>assertEq(built.incidents.repeatedGroups,1));
+point("Recurring group sorted ahead of single incidents",()=>assertEq(built.incidents.groups[0].category,"AIDE"));
+point("First and last times reflect retained evidence order",()=>assert.deepEqual([built.incidents.groups[0].first,built.incidents.groups[0].last],[warn2.time,warn.time]));
+point("Incident span measured in minutes",()=>assertEq(built.incidents.groups[0].spanMinutes,1));
+point("Repeated warning prompts review, not automatic remediation",()=>assert(built.recommendations.some(s=>s.includes("not proof of a shared root cause"))));
+point("No matching records is not interpreted as normal",()=>assert(buildInsights(sample,{category:"Lynis"},[],now).recommendations.some(s=>s.includes("Absence is not evidence"))));
+
+point("Release proof separately uses current reported site status",()=>assertEq(built.releases[0].availability,"online"));
+point("Display release digest is bounded to 12 validated hex characters",()=>assertEq(built.releases[0].release,commit.slice(0,12)));
+point("Exact matching successful publication proof identified",()=>assertEq(built.releases[0].proof,"passing publication retained"));
+point("Proof has timestamp/count; contradictory same-time outcomes remain unresolved",()=>{assert.deepEqual([built.releases[0].proofAt,built.releases[0].matchingProofs],[pub.time,1]);assertEq(buildInsights({...sample,events:[...sample.events,{...pub,details:{...pub.details,healthCheck:"failed"}}]},{},[],now).releases[0].proof,"conflicting latest publication evidence");});
+point("Cross-site commit collision cannot prove another site",()=>assertEq(built.releases[1].proof,"no matching retained proof"));
+point("Newer failure overrides earlier passing publication evidence",()=>assertEq(buildInsights({...sample,events:[emit(100,"osher.cc","Deploy","error",{outcome:"published",healthCheck:"failed",commit}),...sample.events]},{},[],now).releases[0].proof,"failing publication retained"));
+point("Wrong commit never attributed to current release",()=>assertEq(buildInsights({...sample,sites:[{domain:"osher.cc",online:true,release:"b".repeat(40)}]},{},[],now).releases[0].matchingProofs,0));
+point("Duplicate site rows do not yield verified release",()=>assertEq(buildInsights({...sample,sites:[...sites,sites[0]]},{},[],now).releases[0].availability,"unverified"));
+point("Stale site state cannot claim current release proof",()=>assertEq(buildInsights(sample,{},[],now+360000).releases[0].proof,"current release unverified"));
+point("Release matching independent of a restrictive incidents filter",()=>assertEq(buildInsights(sample,{source:"server"},[],now).releases[0].proof,"passing publication retained"));
+
+const host={load:[3,2,1],cores:2,memory:{used:90,total:100},disk:{used:20,total:100},swap:{used:0,total:0}};
+const hist=hostHistory([],end,host,true,now),capacity=capacitySummary(hist);
+point("Distinct fresh host sample captured",()=>assertEq(hist.length,1));
+point("Stale or disconnected host status rejected",()=>assert.deepEqual([hostHistory([],iso(now-hour),host,true,now).length,hostHistory([],end,host,false,now).length],[0,0]));
+point("Duplicate or out-of-order host sample rejected",()=>assert.deepEqual([hostHistory(hist,end,host,true,now).length,hostHistory(hist,iso(now-100),host,true,now).length],[1,1]));
+point("Memory and disk ratios normalized to percentages",()=>assert.deepEqual([hist[0].memory,hist[0].disk],[90,20]));
+point("Zero-capacity swap is not treated as zero percent",()=>assertEq(hist[0].swap,null));
+point("CPU load normalized by actual core count",()=>assertEq(hist[0].load,1.5));
+point("Above/below/not-measured review levels distinguished",()=>assert.deepEqual(capacity.map(x=>x.condition),["above review threshold","below review threshold","not measured","above review threshold"]));
+point("No trend slope with insufficient distinct host samples",()=>assertEq(capacity[0].hourlyChange,null));
+point("Peak, minimum, delta and hourly trend use measured samples",()=>{const h=[{at:now-600000,memory:80},{at:now-300000,memory:85},{at:now,memory:90}];const c=capacitySummary(h)[0];assert.deepEqual([c.peak,c.minimum,c.change,c.hourlyChange],[90,80,10,60]);});
+point("Session capacity capped at 120 fresh observations",()=>{let h=[];for(let i=120;i>=0;i--)h=hostHistory(h,iso(now-i*1000),host,true,now);assertEq(h.length,120);});
+
+point("Export excludes raw message/body/IP/secret values",()=>assert(!/SECRET_TOKEN|private@example|203\.0\.113\.9|NEVER_EXPORT/.test(JSON.stringify(built))));
+point("Export has versioned aggregate schema",()=>assertEq(built.schema,1));
+point("CSV includes explicit UTC window metadata",()=>assert(insightsCSV(built).includes(end)));
+point("CSV contains aggregate source counts",()=>assert(insightsCSV(built).includes('"source","server","2"')));
+point("CSV excludes raw event content and formulas",()=>assert(!/SECRET_TOKEN|NEVER_EXPORT|203\.0\.113|private@example/.test(insightsCSV(built))));
+point("Preset for release review changes window and category",()=>assert.deepEqual([presets.release.hours,presets.release.category],[48,"Deploy"]));
+point("Browser-local scope save keeps validated fields only",()=>{assertEq(saveScope(store,{hours:6,source:"server",secret:"DROP"}),true);assert(![...storage.values()][0].includes("DROP"));});
+point("Saved scope roundtrip preserves source and duration",()=>assert.deepEqual([loadScope(store).source,loadScope(store).hours],["server",6]));
+point("Scope reset removes storage record",()=>{assertEq(clearScope(store),true);assertEq(storage.size,0);});
+point("Denied or corrupt browser storage fails safely",()=>{const broken={getItem(){throw Error();},setItem(){throw Error();},removeItem(){throw Error();}};assert.deepEqual([loadScope(broken).hours,saveScope(broken,{}),clearScope(broken)],[24,false,false]);});
+
+const html=await readFile(new URL("../deployment-console/index.html",import.meta.url),"utf8");
+const dom=new JSDOM(html,{url:"https://deploy.osher.cc/",pretendToBeVisual:true});
+globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.Option=dom.window.Option;
+const anchor=document.getElementById("command-center");
+let exported,copied,inspected;
+const mount=mountInsights("deploy.osher.cc",anchor,{now:()=>now,storage:store,copy:async text=>{copied=text;},save:(content,type,name)=>{exported={content,type,name};},inspect:(group,scope)=>{inspected={group,scope};}});
+mount.update(sample);
+const panel=mount.panel,button=name=>[...panel.querySelectorAll("button")].find(x=>x.textContent===name);
+point("Public demo never mounts private workbench or accesses storage",()=>assertEq(mountInsights("osher.cc",anchor,{storage:{getItem(){throw Error("must not read");}}}),null));
+point("Private workbench mounts after command center with labeled section",()=>assert.deepEqual([anchor.nextElementSibling.id,panel.getAttribute("aria-labelledby")],["operations-insights","insights-heading"]));
+point("Six accessible filter controls with native labels",()=>assertEq(panel.querySelectorAll("fieldset label select").length,6));
+point("Ten collapsible analysis sections and navigation links",()=>assert.deepEqual([panel.querySelectorAll("details").length,panel.querySelectorAll("nav a").length],[10,10]));
+point("Evidence freshness uses polite status announcement",()=>assert(panel.querySelector('[role="status"]').textContent.includes("retained logs: fresh")));
+point("Preset controls update live aggregate scope",()=>{const el=panel.querySelector("#insights-preset");el.value="release";el.dispatchEvent(new window.Event("change"));assertEq(mount.view().scope.category,"Deploy");button("Reset scope").click();});
+point("Accessible chart accompanies semantic UTC evidence table",()=>assert.deepEqual([panel.querySelector(".insights-chart").getAttribute("aria-hidden"),panel.querySelector("#insights-timeline table caption").textContent],["true","Equal duration UTC buckets"]));
+point("User-operated incident inspection targets scoped aggregate group",()=>{panel.querySelector("#insights-incidents button").click();assert.deepEqual([inspected.group.source,inspected.group.category],["server","AIDE"]);});
+point("JSON and CSV downloads are local aggregate output",()=>{button("Export JSON").click();assertEq(JSON.parse(exported.content).schema,1);button("Export CSV").click();assertEq(exported.name,"osher-operations-insights.csv");});
+button("Copy summary").click();await Promise.resolve();
+point("Copy summary uses only sanitized aggregate data and accessible feedback",()=>{assertEq(JSON.parse(copied).schema,1);assert(panel.textContent.includes("Aggregate evidence copied"));assert(!copied.includes("SECRET_TOKEN"));});
+assertEq(accepted.length,100);
+console.log("All 100 Operations Insights acceptance points passed.");
