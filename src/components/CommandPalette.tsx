@@ -19,7 +19,7 @@ import {
   Linkedin,
   Download,
   Home,
-  Sparkles,
+  Layers,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -49,7 +49,11 @@ const CommandPalette = () => {
     setOpen(false);
     requestAnimationFrame(() => {
       const el = document.getElementById(id);
-      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!el) return;
+      window.history.replaceState(null, "", "#" + id);
+      el.setAttribute("tabindex", "-1");
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
     });
   }, []);
 
@@ -58,16 +62,11 @@ const CommandPalette = () => {
     window.open(url, "_blank", "noopener,noreferrer");
   }, []);
 
-  const navigate = useCallback((url: string) => {
-    setOpen(false);
-    window.location.href = url;
-  }, []);
-
-  const downloadCV = useCallback(() => {
+  const downloadCV = useCallback((language: "en" | "he" = "en") => {
     setOpen(false);
     const a = document.createElement("a");
-    a.href = "/cv/shalev-osher.pdf";
-    a.download = "shalev-osher.pdf";
+    a.href = language === "he" ? "/cv/shalev-osher-he.pdf" : "/cv/shalev-osher.pdf";
+    a.download = a.href.split("/").at(-1)!;
     a.click();
   }, []);
 
@@ -82,6 +81,11 @@ const CommandPalette = () => {
             <Home className="me-2 h-4 w-4" />
             <span>Home</span>
           </CommandItem>
+          <CommandItem onSelect={() => go("projects")}>
+            <Layers className="me-2 h-4 w-4" />
+            <span>Selected work</span>
+          </CommandItem>
+          <CommandItem onSelect={() => go("lab")}><Wrench className="me-2 h-4 w-4" /><span>Interactive troubleshooting lab</span></CommandItem>
           <CommandItem onSelect={() => go("about")}>
             <User className="me-2 h-4 w-4" />
             <span>{t("nav.about")}</span>
@@ -107,11 +111,12 @@ const CommandPalette = () => {
         <CommandSeparator />
 
         <CommandGroup heading="Actions">
-          <CommandItem onSelect={downloadCV}>
+          <CommandItem onSelect={() => downloadCV("en")}>
             <Download className="me-2 h-4 w-4" />
-            <span>{t("hero.downloadCV")}</span>
+            <span>Download English résumé</span>
             <CommandShortcut>PDF</CommandShortcut>
           </CommandItem>
+          <CommandItem onSelect={() => downloadCV("he")}><Download className="me-2 h-4 w-4" /><span>Download Hebrew résumé</span><CommandShortcut>PDF</CommandShortcut></CommandItem>
         </CommandGroup>
 
         <CommandSeparator />
@@ -125,24 +130,13 @@ const CommandPalette = () => {
             <Linkedin className="me-2 h-4 w-4" />
             <span>LinkedIn</span>
           </CommandItem>
-          <CommandItem onSelect={() => external("mailto:shalev@osher.cc")}>
+          <CommandItem onSelect={() => { setOpen(false); window.location.href = "mailto:shalev@osher.cc"; }}>
             <Mail className="me-2 h-4 w-4" />
             <span>shalev@osher.cc</span>
           </CommandItem>
         </CommandGroup>
 
-        <CommandSeparator />
 
-        <CommandGroup heading="Easter Eggs 🥚">
-          <CommandItem onSelect={() => { setOpen(false); window.dispatchEvent(new CustomEvent("trigger-snake")); }}>
-            <Sparkles className="me-2 h-4 w-4" />
-            <span>Play Snake 🐍</span>
-          </CommandItem>
-          <CommandItem onSelect={() => { setOpen(false); window.dispatchEvent(new CustomEvent("trigger-matrix")); }}>
-            <Sparkles className="me-2 h-4 w-4" />
-            <span>Golden Matrix Rain</span>
-          </CommandItem>
-        </CommandGroup>
       </CommandList>
     </CommandDialog>
   );

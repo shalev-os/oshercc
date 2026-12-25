@@ -99,3 +99,23 @@
     .so-nav{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
   }
 }
+
+/* Recruiter shortcuts and accessible search. */
+.so-search-button,.so-copy{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;font-size:14px;padding:6px 8px;border:1px solid var(--line)}
+.so-search-button{flex-shrink:0}
+.so-copy{color:inherit;margin-inline-start:8px}
+.so-copy-note{display:block;font-size:13px;color:#d2d9ed}
+.so-quick-resume{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:14px}
+.so-quick-resume a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px;color:var(--blue)}
+.so-recruiter-facts{margin-top:4px;font-size:13px;line-height:1.6}
+.so-form #message-count{margin:0;text-align:end}
+@media(max-width:680px){.so-search-button{width:44px;justify-content:center}.so-search-button span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.so-copy{margin-inline-start:0;margin-top:8px}.so-actions{gap:12px}}
+@media(max-width:960px) and (min-width:681px){
+.so-header-inner{gap:10px}
+.so-nav{display:none;position:absolute;top:100%;left:0;right:0;background:var(--paper);border-bottom:1px solid var(--line);padding:12px 24px;max-height:calc(100dvh - 72px);overflow:auto}
+.so-nav.is-open{display:grid;gap:0;justify-items:center}
+.so-nav a{display:flex;align-items:center;min-height:44px}
+.so-appearance-panel{position:static;box-shadow:none;margin-top:6px}
+.so-menu-toggle{display:inline-grid;place-items:center;width:44px;height:44px}
+.so-header-github{display:none}
+}

@@ -1,3 +1,4 @@
+import { mountContinuity } from "./continuity.js";
 import { mountPrivateBackup, privateBackupHost } from "./private-backup-status.js";
 import { mountPrivateAi, privateAiHost } from "./private-ai-status.js";
 import { formatTrafficP95, renderTerminalTrafficDetails } from "./terminal-traffic.js";
@@ -60,6 +61,13 @@ function updatePrivateFallbackHeadline(next = terminalTimerNext) {
 }
 
 let commandSnapshot = null;
+let standbySnapshot, continuity;
+function updateContinuity() {
+  continuity?.update({
+    sites: commandSnapshot?.sites, sampled: commandSnapshot?.sampled,
+    available: byId("connection").dataset.stale === "false", standby: standbySnapshot,
+  });
+}
 let paintGitHubBuilds;
 function updateCommandCenter() {
   if (!liveMode) return;
@@ -1102,7 +1110,7 @@ export function renderStatus(data) {
     trackDeployObservations(sites, data.sampled);
     commandSnapshot = { sites, security, host: data.host, sampled: data.sampled };
   }
-  if (liveMode) updatePrivateOnlineHeadline();
+  if (liveMode) { updatePrivateOnlineHeadline(); updateContinuity(); }
   else {
     const onlineCount = sites.filter(site => site.online).length;
     byId("live").textContent = sites.length ? onlineCount + "/" + sites.length : "–";
@@ -1180,6 +1188,7 @@ function renderEventSnapshot(events) {
   eventsUpdated = events.updated;
   updateCommandCenter();
   updateDeploymentProgress();
+  updateContinuity();
   renderImprovement();
   renderReadiness();
   renderIntegrityAttention();
@@ -1206,6 +1215,18 @@ let refreshing = false;
 let consecutivePollFailures = 0;
 let nextPollAt = 0;
 const headerSampleTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const statusMaxAge = 5 * 60_000;
+function markStaleSiteCards() {
+  for (const child of byId("sites").children) {
+    if (child === terminalSiteCard?.card || child === aiSiteCard?.card) continue;
+    const badge = child.querySelector(".badge");
+    if (!badge || badge.dataset.stale === "true") continue;
+    badge.title = "Last reported: " + badge.textContent;
+    badge.textContent = "Status unverified";
+    badge.dataset.tone = "warn";
+    badge.dataset.stale = "true";
+  }
+}
 
 function paintConnection(state, label) {
   const connection = byId("connection");
@@ -1215,6 +1236,10 @@ function paintConnection(state, label) {
 }
 function markStatusUnavailable(state, label) {
   paintConnection(state, label);
+  markStaleSiteCards();
+  updatePrivateOnlineHeadline();
+  updatePrivateFallbackHeadline();
+  byId("building").textContent = "–";
   updateCommandCenter();
   updateDeploymentProgress();
   renderImprovement();
@@ -1246,9 +1271,10 @@ async function refresh(force = false) {
     sample.textContent = headerSampleTime.format(new Date(time));
     sample.title = "Most recent server sample: " + timestamp(data.sampled);
     sample.hidden = false;
-    const delayed = Date.now() - time > 5 * 60_000;
+    const delayed = Date.now() - time > statusMaxAge;
     paintConnection(delayed ? "delayed" : "live", delayed ? "Data delayed" : "Live");
     renderStatus(data);
+    if (delayed) markStatusUnavailable("delayed", "Data delayed");
     consecutivePollFailures = 0;
   } catch {
     consecutivePollFailures += 1;
@@ -1425,6 +1451,11 @@ byId("copy-json").addEventListener("click", async () => {
 export function startRefresh(update) {
   setInterval(() => {
     if (document.hidden) return;
+    const sample = Date.parse(commandSnapshot?.sampled);
+    if (liveMode && byId("connection").dataset.state === "live"
+        && Number.isFinite(sample) && Date.now() - sample > statusMaxAge) {
+      markStatusUnavailable("delayed", "Data delayed");
+    }
     updateBuildCountdowns();
     updateCommandCenter();
     updateDeploymentProgress();
@@ -1506,6 +1537,7 @@ export function startLive() {
   });
   byId("sites").append(terminalSiteCard.card, aiSiteCard.card);
   const backupCard = mountPrivateBackup(privateBackupHost(location.hostname), byId("private-interfaces"));
+  continuity = mountContinuity(location.hostname, byId("private-interfaces"));
   renderReadiness();
   byId("metrics-availability-label").textContent = "Services verified online";
   byId("terminal-availability-headline").hidden = false;
@@ -1521,7 +1553,11 @@ export function startLive() {
     () => byId("connection").dataset.stale === "false" ? improvementSites : [], {
       terminalCard: byId("private-terminal-release"),
       onAiEvidence: aiSiteCard.update,
-      onBackupEvidence: backupCard?.update,
+      onBackupEvidence: (sample, now) => {
+        standbySnapshot = sample;
+        backupCard?.update(sample, now);
+        updateContinuity();
+      },
       onTerminalAvailability: updatePrivateOnlineHeadline,
       onTerminalTimer: updatePrivateFallbackHeadline,
       onTerminalEvidence: view => {

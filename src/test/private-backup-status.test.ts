@@ -28,6 +28,14 @@ describe("private standby status", () => {
       tunnel: "unverified", terminal: "unverified", syncState: "unverified",
     });
   });
+  it("summarizes only independently fresh checks, not failover", () => {
+    const allOnline = {...sample, terminal: {...sample.terminal, state: "online"}};
+    expect(backupStatus(allOnline, now)).toMatchObject({summary:"checks-confirmed", tunnelAt:now-5_000, terminalAt:now-5_000});
+    expect(backupStatus(sample, now).summary).toBe("attention");
+    expect(backupStatus(allOnline, now + 3600_000)).toMatchObject({summary:"unverified", tunnelAt:now-5_000});
+    expect(backupStatus(allOnline, now + 8*86400_000)).toMatchObject({summary:"unverified", tunnelAt:null, terminalAt:null});
+    expect(backupStatus({...allOnline, sync:{...sample.sync, completed:3}}, now).summary).toBe("attention");
+  });
   it("rejects malformed or absent provenance", () => {
     expect(backupStatus(null, now).syncState).toBe("unverified");
     expect(backupStatus({...sample, source: "unknown"}, now).tunnel).toBe("unverified");

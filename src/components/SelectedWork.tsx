@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, GitBranch, PackageCheck, Server, Terminal } from "lucide-react";
+import { ArrowUpRight, Check, GitBranch, PackageCheck, Server, Terminal, MessageSquare } from "lucide-react";
 import consolePreview from "@/assets/deployment-console-preview";
 import mazonPreview from "@/assets/mazonhaosher-project.jpg";
 import "./selected-work.css";
@@ -36,7 +36,7 @@ export default function SelectedWork() {
       <header className="selected-work__intro">
         <p className="selected-work__label">Selected work</p>
         <h2 id="selected-work-title">From idea to live site.</h2>
-        <p>Two live websites, their deployment console, and a browser-based terminal.</p>
+        <p>Two live websites, a deployment dashboard, a browser terminal and a private AI chat project.</p>
       </header>
 
       <div className="selected-work__grid">
@@ -112,11 +112,26 @@ export default function SelectedWork() {
             <h3>Osher Terminal</h3>
             <p className="selected-work__description">A browser terminal with a full on-screen keyboard, scrollback search, and reconnect support. The public GitHub repository documents the project; the live terminal is private.</p>
             <ul className="selected-work__stack" aria-label="Osher Terminal technologies">
-              {["WebSocket", "tmux", "Zsh", "Cloudflare Access"].map((technology) => <li key={technology}>{technology}</li>)}
+              {["WebSocket", "tmux", "Bash", "Cloudflare Access"].map((technology) => <li key={technology}>{technology}</li>)}
             </ul>
             <div className="selected-work__links">
               <a href="https://github.com/shalev-os/osher-terminal" target="_blank" rel="noopener noreferrer" aria-label="View Osher Terminal source on GitHub (opens in a new tab)">GitHub source <ArrowUpRight size={16} aria-hidden="true" /></a>
             </div>
+          </div>
+        </article>
+        <article className="selected-work__project selected-work__feature">
+          <div className="selected-work__visual selected-work__pipeline selected-work__ai-preview" aria-hidden="true">
+            <MessageSquare size={28} />
+            <strong>Osher AI · model selection</strong>
+            <div><span>Local model</span><span>Cloud model</span></div>
+            <p>Illustration · no live chat data</p>
+          </div>
+          <div className="selected-work__feature-copy">
+            <p className="selected-work__label selected-work__kind">Infrastructure · AI application</p>
+            <h3>Osher AI</h3>
+            <p className="selected-work__description">A browser chat application with local and cloud model options. The community repository is separate from the private service; the live deployment and conversation data are not public.</p>
+            <ul className="selected-work__stack" aria-label="Osher AI technologies">{["Ollama", "JavaScript", "Linux"].map(technology => <li key={technology}>{technology}</li>)}</ul>
+            <div className="selected-work__links"><a href="https://github.com/shalev-os/osher-ai-community" target="_blank" rel="noopener noreferrer" aria-label="View Osher AI community source on GitHub (opens in a new tab)">GitHub community source <ArrowUpRight size={16} aria-hidden="true" /></a></div>
           </div>
         </article>
       </div>

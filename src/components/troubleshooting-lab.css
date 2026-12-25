@@ -1,0 +1,20 @@
+.so-lab{padding:clamp(48px,8vw,100px) 0;background:var(--paper);color:var(--ink)}
+.so-lab-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(30px,6vw,72px)}
+.so-lab h2{font-size:clamp(40px,5.7vw,72px);line-height:1.05;letter-spacing:-.07em;font-weight:750;margin-bottom:18px}
+.so-lab-note{font-size:13px;opacity:.82;margin-top:18px}
+.so-lab-card{display:grid;align-content:start;gap:18px;padding:clamp(16px,3vw,30px);border:1px solid var(--line);border-radius:4px;min-width:0}
+.so-lab-card-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.so-lab-card-title button{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 9px;border:1px solid var(--line)}
+.so-lab-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:6px}
+.so-lab-stages button{border:1px solid var(--line);padding:8px;width:100%;min-height:44px;text-align:left;font-weight:600}
+.so-lab-stages button[aria-current="step"]{border-color:var(--blue);color:var(--blue)}
+.so-lab-evidence{min-height:120px;padding:18px;background:#eae8df;border-radius:4px}
+.so-lab-evidence h3{font-weight:700;margin:0 0 8px}
+.so-lab fieldset{display:grid;gap:10px}
+.so-lab legend{font-weight:700;margin-bottom:8px}
+.so-lab fieldset label{display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:8px;border:1px solid var(--line)}
+.so-lab fieldset input{margin-top:5px;accent-color:var(--blue)}
+.so-lab-feedback{display:flex;gap:8px;color:var(--ink);padding:12px;border-inline-start:3px solid var(--blue)}
+.so-lab-feedback svg{flex:none;color:var(--blue)}
+:root[data-theme="dark"] .so-lab-evidence{background:#1c2638}
+@media(max-width:760px){.so-lab-layout{grid-template-columns:1fr}.so-lab-stages button{font-size:13px}}

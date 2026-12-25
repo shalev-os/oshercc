@@ -4,13 +4,18 @@ export const privateBackupHost = hostname => hostname === "deploy.osher.cc"
 
 const fresh = (time, now, ttl) => Number.isSafeInteger(time) && time > 0
   && time <= now && now - time <= ttl;
-const check = (sample, now) => fresh(sample?.observed_at, now, 5 * 60_000)
-  && ["online", "offline"].includes(sample.state) ? sample.state : "unverified";
+const observation = (sample, now) => {
+  const at = fresh(sample?.observed_at, now, 7 * 86400_000)
+    && ["online", "offline"].includes(sample.state) ? sample.observed_at : null;
+  return { at, state: fresh(at, now, 5 * 60_000) ? sample.state : "unverified" };
+};
 
 export function backupStatus(sample, now = Date.now()) {
   const trusted = sample?.source === "standby-monitor" ? sample : {};
-  const tunnel = check(trusted.tunnel, now);
-  const terminal = check(trusted.terminal, now);
+  const tunnelCheck = observation(trusted.tunnel, now);
+  const terminalCheck = observation(trusted.terminal, now);
+  const { state: tunnel, at: tunnelAt } = tunnelCheck;
+  const { state: terminal, at: terminalAt } = terminalCheck;
   const sync = trusted.sync;
   const validSync = fresh(sync?.observed_at, now, 7 * 86400_000)
     && Number.isSafeInteger(sync.completed) && Number.isSafeInteger(sync.total)
@@ -18,8 +23,11 @@ export function backupStatus(sample, now = Date.now()) {
     && sync.completed <= sync.total;
   const syncState = !validSync ? "unverified" : !fresh(sync.observed_at, now, 30 * 60_000)
     ? "stale" : sync.completed === sync.total ? "complete" : "incomplete";
+  const summary = tunnel === "offline" || terminal === "offline" || syncState === "incomplete"
+    ? "attention" : tunnel === "online" && terminal === "online" && syncState === "complete"
+      ? "checks-confirmed" : "unverified";
   return {
-    tunnel, terminal, syncState,
+    tunnel, terminal, tunnelAt, terminalAt, syncState, summary,
     syncAt: validSync ? sync.observed_at : null,
     count: validSync ? sync.completed + "/" + sync.total : null,
     role: "Standby · automatic failover not verified",
@@ -41,6 +49,8 @@ export function mountPrivateBackup(host, container) {
   icon.setAttribute("aria-hidden", "true");
   const info = make("div", "", card, "private-interface-info");
   make("h3", "Backup machine", info);
+  const summary = make("p", "", info, "private-backup-summary");
+  summary.setAttribute("role", "status");
   const role = make("p", "", info);
   const tunnel = make("p", "", info);
   const terminal = make("p", "", info);
@@ -50,15 +60,25 @@ export function mountPrivateBackup(host, container) {
   link.href = `https://${host}/`;
   link.rel = "noopener noreferrer";
   link.referrerPolicy = "no-referrer";
+  const stamp = value => new Date(value).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
+  const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const update = (sample, now) => {
     const view = backupStatus(sample, now);
-    role.textContent = view.role;
+    setText(role, view.role);
+    setText(summary, ({
+      "checks-confirmed": "Standby checks confirmed",
+      attention: "Standby needs attention",
+      unverified: "Standby readiness unverified",
+    })[view.summary]);
+    summary.dataset.tone = view.summary === "checks-confirmed" ? "ok" : "warn";
     const state = s => ({online: "Verified online", offline: "Verified offline", unverified: "Unverified"})[s];
-    tunnel.textContent = "Tunnel: " + state(view.tunnel);
-    terminal.textContent = "Terminal: " + state(view.terminal);
-    sync.textContent = view.syncAt
-      ? "Source sync: " + view.syncState + " · " + view.count + " · " + new Date(view.syncAt).toLocaleString()
-      : "Source sync: not collected or unverified";
+    const detail = (name, value, at) => name + ": " + state(value)
+      + (at === null ? "" : " · " + (value === "unverified" ? "Last observation " : "") + stamp(at));
+    setText(tunnel, detail("Tunnel", view.tunnel, view.tunnelAt));
+    setText(terminal, detail("Terminal", view.terminal, view.terminalAt));
+    setText(sync, view.syncAt
+      ? "Source sync: " + view.syncState + " · " + view.count + " · " + stamp(view.syncAt)
+      : "Source sync: not collected or unverified");
     tunnel.dataset.tone = view.tunnel === "online" ? "ok" : view.tunnel === "offline" ? "error" : "warn";
     terminal.dataset.tone = view.terminal === "online" ? "ok" : view.terminal === "offline" ? "error" : "warn";
     sync.dataset.tone = view.syncState === "complete" ? "ok" : "warn";

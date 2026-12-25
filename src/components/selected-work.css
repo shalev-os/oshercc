@@ -320,3 +320,8 @@
   border: 1px solid #2449e8;
   vertical-align: -.15em;
 }
+
+.selected-work__ai-preview{justify-content:center;align-items:flex-start;font-size:clamp(.8rem,2vw,1.2rem)}
+.selected-work__ai-preview div{display:flex;gap:.5rem;flex-wrap:wrap}
+.selected-work__ai-preview span{border:1px solid #b4c5ff88;padding:.4rem .7rem;border-radius:4px}
+.selected-work__ai-preview p{font-size:.8rem;color:#d7e0ff}

@@ -91,3 +91,22 @@ systemd units and the private status snapshot receives current lifecycle events.
 Keep the existing service identity, job schedule and Cloudflare Access rules.
 The frontend can show limited status with the older collector; it will not
 substitute the next fallback timer for time remaining.
+
+### Continuity assessment (private dashboard only)
+
+- The backup card shows independent authenticated tunnel, terminal and source
+  synchronization observations with UTC timestamps. An expired observation
+  is explicitly historical, not verified online/offline.
+- Continuity assessment identifies which of the three monitored websites have
+  fresh observations; missing, duplicate or stale data remains unverified.
+  It distinguishes these primary checks from standby checks.
+- Archive recovery, controlled restore and automatic failover are always shown
+  as unverified until separate evidence is available; source synchronization
+  alone proves none of them.
+- Export the evidence only as a compact local JSON assessment, containing no
+  traffic logs, credentials or raw event payloads. No additional network or
+  AI calls, commands, or routing changes occur.
+- If the live status API fails or its sample ages out, primary site badges
+  revert to unverified while the last observation remains available. Recovery
+  to a fresh response restores the current cards. Independent terminal and AI
+  evidence follows its own freshness rules.
