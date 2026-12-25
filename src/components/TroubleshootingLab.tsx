@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, ChevronRight, RotateCcw } from "lucide-react";
+import { CheckCircle2, ChevronRight, ChevronLeft, RotateCcw, BookOpen } from "lucide-react";
 import "./troubleshooting-lab.css";
 
 const voiceEvidence = [
@@ -46,6 +46,13 @@ export default function TroubleshootingLab() {
   const [scenarioIndex,setScenarioIndex] = useState(0);
   const [stage, setStage] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
+  const [visited,setVisited]=useState<number[]>([0]);
+  const [completed,setCompleted]=useState<number[]>([]);
+  const [attempts,setAttempts]=useState(0);
+  const [showHint,setShowHint]=useState(false);
+  function move(index:number){setStage(index);setChoice(null);setVisited(previous=>previous.includes(index)?previous:[...previous,index]);}
+  function reset(){setStage(0);setChoice(null);setVisited([0]);setAttempts(0);setShowHint(false);}
+  function answer(index:number){setChoice(index);setAttempts(previous=>previous+1);if(options[index].valid)setCompleted(previous=>previous.includes(scenarioIndex)?previous:[...previous,scenarioIndex]);}
   const { title, evidence, options } = scenarios[scenarioIndex];
   const current = evidence[stage];
   return <section id="lab" className="so-lab" aria-labelledby="lab-title">
@@ -55,16 +62,24 @@ export default function TroubleshootingLab() {
         <h2 id="lab-title">Follow the incident.</h2>
         <p>Work through simulated voice, integration and database support incidents. Inspect the evidence and choose a proportionate resolution.</p>
         <p className="so-lab-note">Illustrative exercise only. No customer information or live infrastructure access.</p>
+        <div className="so-lab-progress"><BookOpen size={20} aria-hidden="true"/><p>Scenarios completed: <strong>{completed.length}/{scenarios.length}</strong></p><progress value={completed.length} max={scenarios.length} aria-label="Scenarios completed"/></div>
+        <button type="button" className="so-secondary" onClick={()=>{setCompleted([]);setScenarioIndex(0);reset();}}>Clear all lab progress</button>
       </header>
       <div className="so-lab-card">
-        <div className="so-lab-card-title"><span>Scenario {title}</span><button type="button" onClick={() => { setStage(0); setChoice(null); }}><RotateCcw size={16} aria-hidden="true" /> Reset</button></div>
-        <label>Choose an incident <select aria-label="Choose an incident" value={scenarioIndex} onChange={event => { setScenarioIndex(Number(event.target.value)); setStage(0); setChoice(null); }} style={{display:"block",width:"100%",padding:"8px",minHeight:44,background:"var(--paper)",border:"1px solid var(--line)",borderRadius:4}}>{scenarios.map((scenario,index) => <option key={scenario.title} value={index}>{scenario.title}</option>)}</select></label>
-        <ol className="so-lab-stages" aria-label="Investigation steps">{evidence.map((item, index) => <li key={item.label}><button type="button" aria-current={index === stage ? "step" : undefined} onClick={() => { setStage(index); setChoice(null); }}>{index + 1}. {item.label}</button></li>)}</ol>
-        <div className="so-lab-evidence" aria-live="polite"><h3>{current.label}</h3><p>{current.detail}</p></div>
-        {stage < evidence.length - 1 ? <button type="button" className="so-button" onClick={() => setStage(stage + 1)}>Next evidence <ChevronRight size={18} aria-hidden="true" /></button> : <fieldset>
+        <div className="so-lab-card-title"><span>Scenario {title}</span><button type="button" onClick={reset}><RotateCcw size={16} aria-hidden="true" /> Reset</button></div>
+        <label>Choose an incident <select aria-label="Choose an incident" value={scenarioIndex} onChange={event => { setScenarioIndex(Number(event.target.value)); reset(); }} style={{display:"block",width:"100%",padding:"8px",minHeight:44,background:"var(--paper)",border:"1px solid var(--line)",borderRadius:4}}>{scenarios.map((scenario,index) => <option key={scenario.title} value={index}>{scenario.title}</option>)}</select></label>
+        <ol className="so-lab-stages" aria-label="Investigation steps">{evidence.map((item, index) => <li key={item.label}><button type="button" aria-current={index === stage ? "step" : undefined} onClick={() => move(index)}>{index + 1}. {item.label}{visited.includes(index)&&<span className="so-lab-seen" aria-label="Reviewed"> ✓</span>}</button></li>)}</ol>
+        <p className="so-lab-stage-count">Evidence {stage+1} of {evidence.length} · {visited.length} reviewed</p><div className="so-lab-evidence" aria-live="polite"><h3>{current.label}</h3><p>{current.detail}</p></div>
+        {stage>0&&<button type="button" className="so-secondary" onClick={()=>move(stage-1)}><ChevronLeft size={18} aria-hidden="true"/> Previous evidence</button>}
+        {stage < evidence.length - 1 ? <button type="button" className="so-button" onClick={() => move(stage + 1)}>Next evidence <ChevronRight size={18} aria-hidden="true" /></button> : <fieldset>
           <legend>What is the best next action?</legend>
-          {options.map((option,index) => <label key={option.label}><input type="radio" name="lab-action" checked={choice === index} onChange={() => setChoice(index)} /> {option.label}</label>)}
+          {visited.length<evidence.length&&<p className="so-lab-note">Review every evidence step before choosing an action.</p>}
+          <button type="button" className="so-secondary" aria-expanded={showHint} onClick={()=>setShowHint(!showHint)}>{showHint?"Hide hint":"Show hint"}</button>
+          {showHint&&<p>Match the remedy to the observed scope and evidence. Prefer a targeted, reversible action to a broad or destructive one.</p>}
+          {options.map((option,index) => <label key={option.label}><input type="radio" name="lab-action" checked={choice === index} onChange={() => answer(index)} disabled={visited.length<evidence.length} /> {option.label}</label>)}
+          {attempts>0&&<p className="so-lab-stage-count">Attempts in this run: {attempts}</p>}
           {choice !== null && <p className="so-lab-feedback" role="status">{options[choice].valid && <CheckCircle2 size={19} aria-hidden="true" />} {options[choice].feedback}</p>}
+          {choice!==null&&options[choice].valid&&<button type="button" className="so-button" onClick={()=>{setScenarioIndex((scenarioIndex+1)%scenarios.length);reset();}}>Next scenario <ChevronRight size={18} aria-hidden="true"/></button>}
         </fieldset>}
       </div>
     </div>

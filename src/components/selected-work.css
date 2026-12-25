@@ -325,3 +325,12 @@
 .selected-work__ai-preview div{display:flex;gap:.5rem;flex-wrap:wrap}
 .selected-work__ai-preview span{border:1px solid #b4c5ff88;padding:.4rem .7rem;border-radius:4px}
 .selected-work__ai-preview p{font-size:.8rem;color:#d7e0ff}
+
+.so-project-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.so-project-filters>div{display:flex;gap:6px;flex-wrap:wrap}
+.so-project-filters button{min-height:44px;border:1px solid var(--line);padding:8px 12px;border-radius:4px;font-weight:650}
+.so-project-filters button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+.so-project-filters label{display:grid;gap:3px;font-size:13px;font-weight:650;flex:1 1 180px}
+.so-project-filters input{min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);padding:8px;font-size:16px}
+.so-project-filters p{align-self:center;font:600 12px/1.4 ui-monospace,monospace}
+@media(max-width:540px){.so-project-filters label{flex-basis:100%}}

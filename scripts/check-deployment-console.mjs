@@ -1,6 +1,8 @@
 import { privateAiHost, privateAiStatus } from "../deployment-console/private-ai-status.js";
 import { terminalTrafficView } from "../deployment-console/terminal-traffic.js";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { terminalDeploymentStatus, terminalPackagingIncidents, terminalServingEvidence, terminalLiveStatus, terminalAvailability, privateOnlineSummary, privateFallbackSummary, terminalFallbackTimer } from "../deployment-console/terminal-release-status.js";
@@ -258,6 +260,12 @@ try {
   await new Promise(setImmediate);
   assert.equal(Boolean(byId("private-backup-status")), live);
   assert.equal(Boolean(byId("continuity-assessment")), live);
+  assert.equal(Boolean(byId("operations-insights")), live);
+  if(live){
+    assert.match(byId("operations-insights").textContent,/Private retained-evidence workbench/);
+    assert.match(byId("operations-insights").textContent,/retained logs: fresh/);
+    assert.ok(document.querySelector('.command-quick a[href="#operations-insights"]'));
+  }
   if (live) {
     const continuity = byId("continuity-assessment");
     assert.match(continuity.textContent, /Primary websites: 1\/3 verified online · 1\/3 observed/);
@@ -468,6 +476,7 @@ if (live) {
   window.dispatchEvent(new window.Event("online"));
   await new Promise(setImmediate);
   assert.equal(byId("connection").textContent, "Reconnecting");
+  assert.match(byId("operations-insights").textContent,/Status: connection unavailable/);
   assert.equal(byId("connection-sample").dateTime, time, "the last valid sample stays visible");
   assert.equal(byId("building").textContent, "–");
   assert.match(byId("continuity-assessment").textContent, /Primary websites: 0\/3 verified online · 0\/3 observed/);
@@ -480,6 +489,7 @@ if (live) {
   window.dispatchEvent(new window.Event("online"));
   await new Promise(setImmediate);
   assert.equal(byId("connection").textContent, "Live");
+  assert.match(byId("operations-insights").textContent,/Status: fresh/);
   for (const card of [...byId("sites").children].filter(c => !["terminal-production-site", "ai-production-site"].includes(c.id))) {
     assert.notEqual(card.querySelector(".badge").textContent, "Status unverified");
   }
@@ -1263,4 +1273,10 @@ if (live) {
   assert.equal(downloaded.filename,"osher-continuity-assessment.json");
   assert.equal(JSON.parse(downloaded.content).automatic_failover,"unverified");
   assert.equal(JSON.parse(downloaded.content).primary_summary.online,3);
+}
+
+// Run all new private-workbench acceptance points in an independent DOM process.
+if (live) {
+  const result=spawnSync(process.execPath,[fileURLToPath(new URL("check-operations-insights.mjs",import.meta.url))],{stdio:"inherit"});
+  assert.equal(result.status,0,"Operations insights acceptance checks failed");
 }

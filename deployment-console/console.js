@@ -1,3 +1,4 @@
+import { mountInsights } from "./operations-insights.js";
 import { mountContinuity } from "./continuity.js";
 import { mountPrivateBackup, privateBackupHost } from "./private-backup-status.js";
 import { mountPrivateAi, privateAiHost } from "./private-ai-status.js";
@@ -61,6 +62,13 @@ function updatePrivateFallbackHeadline(next = terminalTimerNext) {
 }
 
 let commandSnapshot = null;
+let insights;
+function updateInsights() {
+  insights?.update({
+    sites: commandSnapshot?.sites, sampled: commandSnapshot?.sampled, host:commandSnapshot?.host,
+    available: byId("connection").dataset.stale === "false", events: eventEntries, eventsAt: eventsUpdated,
+  });
+}
 let standbySnapshot, continuity;
 function updateContinuity() {
   continuity?.update({
@@ -1169,6 +1177,7 @@ export function renderStatus(data) {
 function renderEventSnapshot(events) {
   if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated))) {
     updateOperationsEvents({ updated: eventsUpdated, entries: eventEntries });
+    updateInsights();
     updateCommandCenter();
     updateDeploymentProgress();
     renderImprovement();
@@ -1186,6 +1195,7 @@ function renderEventSnapshot(events) {
     if (!knownSources.has(source)) sourceSelect.add(new Option(source, source));
   }
   eventsUpdated = events.updated;
+  updateInsights();
   updateCommandCenter();
   updateDeploymentProgress();
   updateContinuity();
@@ -1236,6 +1246,7 @@ function paintConnection(state, label) {
 }
 function markStatusUnavailable(state, label) {
   paintConnection(state, label);
+  updateInsights();
   markStaleSiteCards();
   updatePrivateOnlineHeadline();
   updatePrivateFallbackHeadline();
@@ -1514,6 +1525,30 @@ export function startLive() {
     if (target?.tagName === "DETAILS") target.open = true;
   });
   liveMode = true;
+  insights=mountInsights(location.hostname,commandPanel,{
+    storage:{
+      getItem:key=>window.localStorage.getItem(key),
+      setItem:(key,value)=>window.localStorage.setItem(key,value),
+      removeItem:key=>window.localStorage.removeItem(key),
+    },
+    copy:text=>window.navigator.clipboard.writeText(text),
+    inspect:(group,scope)=>{
+      clearEventFilters();
+      const source=byId("event-site"),category=byId("event-category"),range=byId("event-range");
+      if([...source.options].some(o=>o.value===group.source)) source.value=group.source;
+      if(group.category!=="Other"&&[...category.options].some(o=>o.value===group.category))category.value=group.category;
+      if(![...range.options].some(o=>o.value===String(scope.hours)))range.add(new Option("Last "+scope.hours+" hours",String(scope.hours)));
+      range.value=String(scope.hours);
+      severities.add(group.level);
+      visibleCount=pageSize();
+      renderEvents();
+      byId("activity-heading").focus();byId("activity-heading").scrollIntoView?.();
+    },
+  });
+  if(insights){
+    const link=document.createElement("a");link.href="#operations-insights";link.textContent="Operations insights";
+    commandPanel.querySelector(".command-quick").append(link);
+  }
   terminalSiteCard = buildTerminalSiteCard();
   byId("sites").classList.add("has-private-terminal");
   const eventSource = byId("event-site");
