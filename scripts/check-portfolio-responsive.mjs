@@ -67,6 +67,11 @@ try{
       const r=hero.getBoundingClientRect(), style=getComputedStyle(h);
       return {viewport:innerWidth,body:document.documentElement.scrollWidth,heroWidth:hero.clientWidth,heroScroll:hero.scrollWidth,headingWidth:h.clientWidth,headingScroll:h.scrollWidth,fontSize:parseFloat(style.fontSize),tracking:parseFloat(style.letterSpacing),lineHeight:parseFloat(style.lineHeight),weight:style.fontWeight,controls:[...actions.children].map(e=>{const b=e.getBoundingClientRect();return {label:e.textContent.trim(),x:b.x,y:b.y,width:b.width,height:b.height,right:b.right,heroRight:r.right,heroLeft:r.left}}),heroPDF:hero.querySelectorAll('a[href$=".pdf"]').length,downloadTitle:downloads.querySelector('h3').textContent,downloadLinks:[...downloads.querySelectorAll('a')].map(a=>({text:a.textContent.trim(),href:a.getAttribute('href'),download:a.hasAttribute('download')})),theme:document.documentElement.dataset.theme};
     })()`);
+    const name=width+"-"+theme;
+    results.push({width,height,theme,model});
+    console.log("MEASURE "+name+": "+JSON.stringify(model));
+    await writeFile(join(outputs,name+"-hero.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));
+    await writeFile(join(outputs,"layout-results.json"),JSON.stringify(results,null,2)+"\n");
     assert.equal(model.viewport,width);
     assert.equal(model.theme,theme);
     assert(model.heroScroll<=model.heroWidth+1,"Hero horizontal overflow");
@@ -80,11 +85,8 @@ try{
     assert.equal(model.heroPDF,0);
     assert.equal(model.downloadTitle,"Résumé downloads");
     assert.deepEqual(model.downloadLinks,[{text:"English PDF",href:"/cv/shalev-osher.pdf",download:true},{text:"Hebrew PDF",href:"/cv/shalev-osher-he.pdf",download:true}]);
-    const name=width+"-"+theme;
-    await writeFile(join(outputs,name+"-hero.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));
     if(width===390){await evaluate("document.querySelector('.career-resume-downloads').scrollIntoView({block:'center',behavior:'instant'})");await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");await writeFile(join(outputs,name+"-resume.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
-    results.push({width,height,theme,model});
-    console.log("PASS "+name+": "+JSON.stringify(model));
+    console.log("PASS "+name);
   }
   await writeFile(join(outputs,"layout-results.json"),JSON.stringify(results,null,2)+"\n");
 }finally{
