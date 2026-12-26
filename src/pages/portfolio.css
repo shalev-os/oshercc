@@ -210,4 +210,5 @@
   .so-action-label-full{display:none}
   .so-action-label-compact{display:inline}
   .so-role-options button,.so-brief-actions button,.so-method-grid button,.so-contact-actions>button{padding-inline:8px;gap:5px}
+  .so-method-grid button svg{display:none}
 }
