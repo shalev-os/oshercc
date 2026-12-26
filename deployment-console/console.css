@@ -591,7 +591,7 @@ body:has(.mobile-navigation[open]){overflow:hidden}
 @media (max-width:650px), (max-device-width:650px) and (hover:none) and (pointer:coarse), (max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse){
   main button,main select,main summary{min-height:44px}
   main button{min-width:44px}
-  .site-card .mobile-site-details{min-height:44px}
+  .site-card .mobile-site-details,.log-controls select{min-height:44px}
   .activity-chart button{min-width:44px}
   .event-inspect{max-width:100%}
   .private-interface-actions a,.console-footer nav a{display:inline-flex;align-items:center;min-height:44px}
