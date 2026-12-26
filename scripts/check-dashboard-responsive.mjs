@@ -76,6 +76,49 @@ try{
     const visibility=e=>!!e.getClientRects().length&&!e.closest("[hidden]");
     document.querySelectorAll("main details:not([open]) > summary").forEach(e=>{if(visibility(e))e.click();});
   })()`);
+  // Measure private-only action styling with sample markup, never production data.
+  const addPrivateActionFixture=()=>evaluate(`(()=>{
+    const el=document.createElement("section");
+    el.id="compact-action-fixture";
+    el.innerHTML='<article class="card private-interface"><div class="private-interface-info"><h3>Example interface</h3><p>Sample evidence only</p></div><div class="private-interface-actions"><a href="#compact-action-fixture">GitHub project</a><a href="#compact-action-fixture" class="private-interface-open">Open terminal</a></div></article><section class="card continuity-card"><button type="button">Export assessment (JSON)</button></section><section class="insights-panel"><nav class="insights-jumps"><a href="#compact-action-fixture">Evidence quality</a><a href="#compact-action-fixture">Time distribution</a><a href="#compact-action-fixture">HTTP evidence</a></nav><div class="insights-actions"><button type="button">Save scope</button><button type="button">Restore saved</button><button type="button">Reset scope</button><button type="button">Copy summary</button><button type="button">Export JSON</button><button type="button">Export CSV</button></div></section>';
+    document.querySelector("main").append(el);
+  })()`);
+  const compactMeasure=()=>evaluate(`(()=>{
+    const visible=e=>!e.closest("[hidden]")&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility==="visible";
+    const contentWidth=e=>{const s=getComputedStyle(e);return e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)};
+    const size=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {
+      name:e.textContent.trim().slice(0,50),width:r.width,height:r.height,top:r.top,bottom:r.bottom,left:r.left,right:r.right,grow:parseFloat(s.flexGrow),
+      clip:e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1,
+    }};
+    const groups=[...document.querySelectorAll(".site-actions,.private-interface-actions,.insights-actions,.insights-jumps,.scenario-options")].filter(e=>visible(e)&&getComputedStyle(e).display==="flex").map(e=>{
+      const s=getComputedStyle(e),r=e.getBoundingClientRect(),width=contentWidth(e),gap=parseFloat(s.columnGap)||0;
+      const actions=[...e.querySelectorAll("button,a.workflow,a.private-interface-open,a[href]")].filter(visible).map(size);
+      return {className:e.className,width,gap,wrap:s.flexWrap,actions,clipped:actions.filter(a=>a.clip||a.left<r.left-1||a.right>r.right+1||a.width>width+1).map(a=>a.name),nextRowDespiteRoom:actions.slice(0,-1).some((a,i)=>{
+        // If the first two actions fit together, they must share a line. For
+        // later rows allow preceding items to have already consumed the space.
+        if(i!==0)return false; const b=actions[1];return a.width+b.width+gap<=width+1&&(b.top>=a.bottom||a.top>=b.bottom);
+      })};
+    }).filter(g=>g.actions.length);
+    const singles=[...document.querySelectorAll(".soc-overview .security-card button,.continuity-card button")].filter(visible).map(e=>({...size(e),parentWidth:contentWidth(e.parentElement)}));
+    return {groups,singles};
+  })()`);
+  function assertCompact(report,mobile,label){
+    assert(report.groups.some(g=>g.className==="site-actions"),"No visible site action groups");
+    assert(report.groups.some(g=>g.className==="insights-actions"),"No sample private insight actions");
+    for(const group of report.groups){
+      assert.equal(group.wrap,"wrap","Action group must wrap rather than stretch: "+label+" "+group.className);
+      assert.deepEqual(group.clipped,[],"Clipped actions: "+label+" "+group.className);
+      assert.equal(group.nextRowDespiteRoom,false,"First two actions should share a line when they fit: "+label+" "+group.className);
+      for(const action of group.actions){
+        assert.equal(action.grow,0,"Action consumes unused row space: "+label+" "+action.name);
+        if(mobile)assert(action.height>=43.99&&action.width>=43.99,"Undersized action: "+label+" "+action.name);
+      }
+    }
+    for(const button of report.singles){
+      assert(button.width<button.parentWidth-4&&!button.clip,"Standalone action stretched or clipped: "+label+" "+button.name);
+      if(mobile)assert(button.height>=43.99&&button.width>=43.99,"Undersized standalone action: "+label+" "+button.name);
+    }
+  }
   for(const {width,height,mobile,theme} of viewports){
     await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
     await cdp("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:mobile?5:1});
@@ -89,7 +132,7 @@ try{
     if(!ready){console.error("DEMO READY STATE",await evaluate('JSON.stringify({href:location.href,theme:document.documentElement.dataset.theme,status:document.readyState,events:document.querySelectorAll("#events .event-inspect").length,body:document.body?.innerText?.slice(0,180)})').catch(String));}
     assert(ready,"Demo did not render "+width+" "+theme);
     assert.equal(await evaluate('document.querySelector("#environment-label").textContent'),"DEMO","Review must only use sample data");
-    await settle();
+    await addPrivateActionFixture();await settle();
     for(const scenario of ["healthy","deploying","rollback","integrity","reliability"]){
       await evaluate(`document.querySelector('[data-scenario="${scenario}"]').click()`);
       await expandSections();await settle();
@@ -98,6 +141,9 @@ try{
       await evaluate(`(()=>{const e=document.querySelector("#events .event-inspect");if(e&&e.getAttribute("aria-expanded")!=="true")e.click();})()`);
       await settle();
       const report=await measure();
+      const compact=await compactMeasure();
+      console.log("COMPACT "+width+" "+theme+" "+scenario+" "+JSON.stringify({groups:compact.groups.length,actions:compact.groups.reduce((n,g)=>n+g.actions.length,0),singles:compact.singles.length}));
+      assertCompact(compact,mobile,width+" "+theme+" "+scenario);
       console.log("MEASURE "+width+" "+theme+" "+scenario+" "+JSON.stringify(report));
       assert(report.count>35,"Too few demo controls mounted");
       assert.equal(report.viewport,width,"Responsive viewport changed unexpectedly");
