@@ -52,6 +52,7 @@ try{
   await cdp("Page.enable");
   const viewports=["dark","light"].flatMap(theme=>[
     {width:320,height:780,mobile:true,theme},
+    {width:375,height:812,mobile:true,theme},
     {width:390,height:844,mobile:true,theme},
     {width:393,height:852,mobile:true,theme},
     {width:1440,height:900,mobile:false,theme},
@@ -90,7 +91,7 @@ try{
       name:e.textContent.trim().slice(0,50),width:r.width,height:r.height,top:r.top,bottom:r.bottom,left:r.left,right:r.right,grow:parseFloat(s.flexGrow),
       clip:e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1,
     }};
-    const groups=[...document.querySelectorAll(".site-actions,.private-interface-actions,.insights-actions,.insights-jumps,.scenario-options")].filter(e=>visible(e)&&getComputedStyle(e).display==="flex").map(e=>{
+    const groups=[...document.querySelectorAll(".site-actions,.private-interface-actions,.insights-actions,.insights-jumps,.scenario-options,.event-row-actions")].filter(e=>visible(e)&&getComputedStyle(e).display==="flex").map(e=>{
       const s=getComputedStyle(e),r=e.getBoundingClientRect(),width=contentWidth(e),gap=parseFloat(s.columnGap)||0;
       const actions=[...e.querySelectorAll("button,a.workflow,a.private-interface-open,a[href]")].filter(visible).map(size);
       return {className:e.className,width,gap,wrap:s.flexWrap,actions,clipped:actions.filter(a=>a.clip||a.left<r.left-1||a.right>r.right+1||a.width>width+1).map(a=>a.name),nextRowDespiteRoom:actions.slice(0,-1).some((a,i)=>{
@@ -119,6 +120,27 @@ try{
       if(mobile)assert(button.height>=43.99&&button.width>=43.99,"Undersized standalone action: "+label+" "+button.name);
     }
   }
+  const measureEventActions=()=>evaluate(`(()=>{
+    const row=document.querySelector("#events .event-row-actions");
+    if(!row)return null;
+    const buttons=[...row.querySelectorAll("button")].map(e=>{
+      const r=e.getBoundingClientRect();
+      return { name:e.getAttribute("aria-label")||e.innerText.trim(), visibleLabel:e.innerText.trim(),
+        width:r.width,height:r.height,top:r.top,left:r.left,right:r.right,
+        clip:e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1 };
+    });
+    return {width:row.clientWidth,buttons,rows:new Set(buttons.map(b=>Math.round(b.top))).size,focused:document.activeElement?.className};
+  })()`);
+  const assertEventActions=(report,mobile,label)=>{
+    assert(report,"Expanded event action row missing: "+label);
+    assert.equal(report.buttons.length,4,"Expected each event action: "+label);
+    assert.equal(report.rows,1,"Event action buttons wrap onto separate lines: "+label+" "+JSON.stringify(report));
+    assert(report.buttons.every(b=>!b.clip),"Event action label clipped: "+label);
+    assert.deepEqual(report.buttons.map(b=>b.name.replace(/^Unpin/,"Pin")),["Investigate around this event","Pin event","Download event JSON","Copy summary"]);
+    if(mobile){
+      assert(report.buttons.every(b=>b.width>=43.99&&b.height>=43.99),"Undersized touch target: "+label);
+    }
+  };
   for(const {width,height,mobile,theme} of viewports){
     await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
     await cdp("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:mobile?5:1});
@@ -140,6 +162,20 @@ try{
       await evaluate(`document.querySelectorAll('.mobile-site-details[aria-expanded="false"]').forEach(e=>{if(e.getClientRects().length)e.click();})`);
       await evaluate(`(()=>{const e=document.querySelector("#events .event-inspect");if(e&&e.getAttribute("aria-expanded")!=="true")e.click();})()`);
       await settle();
+      const eventLabel=width+" "+theme+" "+scenario;
+      const originalEventActions=await measureEventActions();
+      assertEventActions(originalEventActions,mobile,eventLabel);
+      await evaluate('(()=>{const pin=document.querySelector("#events .event-pin");pin.focus();pin.click()})()');
+      await settle();
+      const toggledEventActions=await measureEventActions();
+      assertEventActions(toggledEventActions,mobile,eventLabel+" toggled");
+      assert.notEqual(toggledEventActions.buttons[1].name,originalEventActions.buttons[1].name,"Pin action did not toggle");
+      assert.equal(toggledEventActions.focused,"event-pin","Pin rerender lost keyboard focus");
+      await evaluate('document.querySelector("#events .event-pin").click()');
+      await settle();
+      const restoredEventActions=await measureEventActions();
+      assert.equal(restoredEventActions.buttons[1].name,originalEventActions.buttons[1].name,"Pin action did not restore");
+      console.log("EVENT-ACTIONS "+eventLabel+" "+JSON.stringify({original:originalEventActions,toggled:toggledEventActions}));
       const report=await measure();
       const compact=await compactMeasure();
       console.log("COMPACT "+width+" "+theme+" "+scenario+" "+JSON.stringify({groups:compact.groups.length,actions:compact.groups.reduce((n,g)=>n+g.actions.length,0),singles:compact.singles.length}));
@@ -164,7 +200,7 @@ try{
     assert.equal(await evaluate('document.querySelector("#mobile-navigation").open'),false);
     assert.equal(await evaluate('document.activeElement.classList.contains("mobile-menu-toggle")'),true);
   }
-  console.log("Dashboard touch review passed in 8 viewport/theme combinations and 5 scenarios each.");
+  console.log("Dashboard touch review passed in 10 viewport/theme combinations and 5 scenarios each.");
 }finally{
   const exited=browser.exitCode!==null ? Promise.resolve() : new Promise(r=>browser.once("exit",r));
   browser.kill();await exited;await new Promise(r=>server.close(r));
