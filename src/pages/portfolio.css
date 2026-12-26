@@ -1,4 +1,4 @@
-.so-site,.so-command-dialog{--paper:#f5f3ed;--ink:#151820;--blue:#2449e8;--line:#d4d3ca}
+.so-site,.so-command-dialog,.so-resume,.career-certificate-dialog{--paper:#f5f3ed;--ink:#151820;--blue:#2449e8;--line:#d4d3ca}
 .so-site{background:var(--paper);color:var(--ink);font:400 16px/1.65 "Inter",system-ui,sans-serif;min-height:100vh}
 .so-site :is(h1,h2,h3){font-family:"Inter",system-ui,sans-serif}
 .so-site :is(a,button,input,textarea):focus-visible{outline:3px solid #4367f5;outline-offset:4px}
@@ -182,3 +182,15 @@
 .so-command-dialog[role="dialog"]>button:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue)}
 .so-command-dialog :is(button,input,[cmdk-item]):focus-visible{outline:2px solid var(--blue);outline-offset:-2px;box-shadow:none}
 @media(max-width:680px){.so-command-dialog[role="dialog"]{top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);max-height:calc(100dvh - 24px);max-width:calc(100% - 24px)}}
+
+/* Keep isolated actions comfortably tappable without enlarging the text itself. */
+.so-site :is(.so-brand,.so-header-github,.so-text-link,.so-email,.so-hero-rail a,.so-footer div div a){min-height:44px;min-width:44px}
+.so-phone a,.so-nav a{display:inline-flex;align-items:center;min-height:44px}
+.so-site .so-theme-picker,.so-appearance summary{min-height:44px}
+/* Portal dialogs: reserve an independent close target and safe viewport gutters. */
+:is(.so-resume,.career-certificate-dialog)[role="dialog"]{max-width:none;max-height:calc(100dvh - 24px);overflow:auto;border-radius:8px;overscroll-behavior:contain}
+.career-certificate-dialog[role="dialog"]{width:min(512px,calc(100% - 24px));background:var(--paper);color:var(--ink);border-color:var(--line)}
+:is(.so-resume,.career-certificate-dialog)[role="dialog"] h2{max-width:calc(100% - 44px);overflow-wrap:anywhere;line-height:1.35}
+:is(.so-resume,.career-certificate-dialog)[role="dialog"]>button{top:8px;right:8px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);background:transparent;opacity:1;border:1px solid var(--line);border-radius:4px}
+:is(.so-resume,.career-certificate-dialog)[role="dialog"]>button:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue)}
+:is(.so-resume,.career-certificate-dialog)[role="dialog"]>button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;box-shadow:none}

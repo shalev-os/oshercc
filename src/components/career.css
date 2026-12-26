@@ -209,7 +209,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 2rem;
+  min-height: 44px;
+  min-width: 44px;
   color: #2449e8;
   font-size: 0.8rem;
   font-weight: 600;

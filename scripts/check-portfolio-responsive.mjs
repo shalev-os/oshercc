@@ -80,6 +80,116 @@ try{
     assert(p.listScroll<=p.listWidth+1,"Search list has horizontal clipping");
     if(p.viewport.width<=680)assert(p.bounds.x>=10&&p.bounds.right<=p.viewport.width-10,"Mobile Search needs side margins");
   }
+  const auditResults=[];
+  async function scrollTo(selector){await evaluate("document.querySelector("+JSON.stringify(selector)+").scrollIntoView({block:'start',behavior:'instant'})");await settle();}
+  async function click(selector){await evaluate("document.querySelector("+JSON.stringify(selector)+").click()");await settle();}
+  async function select(selector,value){await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await settle();}
+  async function enter(selector,value){await evaluate("document.querySelector("+JSON.stringify(selector)+").focus()");await cdp("Input.insertText",{text:value});await settle();}
+  async function shot(filename){await writeFile(join(outputs,filename+".png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
+  async function inspectModal(selector){
+    return evaluate(`(()=>{
+      const d=document.querySelector(${JSON.stringify(selector)}), site=document.querySelector(".so-site"), close=d.querySelector(':scope > button'), title=d.querySelector('h2');
+      const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
+      const style=getComputedStyle(d), cs=getComputedStyle(close), box=rect(d), cb=rect(close), tb=rect(title);
+      return {bounds:box,scrollWidth:d.scrollWidth,clientWidth:d.clientWidth,scrollHeight:d.scrollHeight,clientHeight:d.clientHeight,background:style.backgroundColor,foreground:style.color,siteBackground:getComputedStyle(site).backgroundColor,siteForeground:getComputedStyle(site).color,closeBackground:cs.backgroundColor,closeForeground:cs.color,close:cb,title:tb,titleOverlapsClose:tb.x<cb.right&&tb.right>cb.x&&tb.y<cb.bottom&&tb.bottom>cb.y,viewport:{width:innerWidth,height:innerHeight}};
+    })()`);
+  }
+  async function auditPortfolio({width,height,mobile,theme},name){
+    const entry={width,height,theme,sections:[],interactions:[],modals:[]};
+    // Measure each visible public section, and every rendered interactive target.
+    const sections=["#hero","#role-fit","#projects","#lab","#about","#method","#faq","#experience","#education","#contact",".so-footer"];
+    for(const selector of sections){
+      await scrollTo(selector);
+      if(mobile||width===1440)await shot(name+"-audit-"+selector.replace(/^[#.]/,""));
+      const section=await evaluate(`(()=>{
+        const node=document.querySelector(${JSON.stringify(selector)}),r=node.getBoundingClientRect();
+        const targets=[...node.querySelectorAll('a[href],button,input,select,textarea,summary')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&!e.disabled&&!(e.matches('input[type=checkbox],input[type=radio]')&&e.closest('label'))).map(e=>{
+          const b=e.getBoundingClientRect();return {tag:e.tagName,text:(e.getAttribute('aria-label')||e.textContent||e.getAttribute('placeholder')||e.name||'').trim().slice(0,90),height:+b.height.toFixed(2),width:+b.width.toFixed(2),left:+b.x.toFixed(2),right:+b.right.toFixed(2)};
+        });
+        return {selector:node.id||node.className,viewport:innerWidth,pageScroll:document.documentElement.scrollWidth,width:node.clientWidth,scroll:node.scrollWidth,lowTargets:targets.filter(e=>e.height<43.5||e.width<43.5),outside:targets.filter(e=>e.left<-1||e.right>innerWidth+1)};
+      })()`);
+      entry.sections.push(section);
+      assert(section.pageScroll<=width+1 && section.scroll<=section.width+1 && !section.outside.length, name+" overflow in "+selector+": "+JSON.stringify(section));
+      assert(!section.lowTargets.length,name+" undersized targets in "+selector+": "+JSON.stringify(section.lowTargets));
+    }
+    // Recruiter role/filter/save path, using the page’s actual controls (no network).
+    await scrollTo("#role-fit");
+    await click('[aria-label="Target role"] button:nth-child(2)');
+    await click('.so-evidence-tools input[type="checkbox"]');
+    assert(await evaluate("document.querySelector('.so-result-count').textContent.includes('6 of 12')"),"Role relevance filter failed");
+    await enter('.so-evidence-tools input[type="search"]',"Windows");
+    assert.equal(await evaluate("document.querySelectorAll('.so-evidence-grid article').length"),1,"Evidence search failed");
+    await click(".so-evidence-top button");
+    assert(await evaluate("document.querySelector('.so-recruiter-brief').textContent.includes('Selected evidence')"));
+    await shot(name+"-audit-evidence");
+    await evaluate("[...document.querySelectorAll('.so-evidence-tools button')].find(b=>b.textContent.includes('Reset filters')).click()");
+    await settle();
+    await evaluate("[...document.querySelectorAll('.so-brief-actions button')].find(b=>b.textContent.includes('Clear saved')).click()");
+    await settle();
+    entry.interactions.push("Recruiter role, search, save and reset");
+    await scrollTo("#projects");
+    await evaluate("[...document.querySelectorAll('.so-project-filters button')].find(b=>b.textContent==='AI').click()");await settle();
+    assert.equal(await evaluate("document.querySelectorAll('#projects article').length"),1);
+    await evaluate("[...document.querySelectorAll('.so-project-filters button')].find(b=>b.textContent.includes('Clear project filters')).click()");await settle();
+    assert.equal(await evaluate("document.querySelectorAll('#projects article').length"),5);
+    entry.interactions.push("Project category and clear");
+    await scrollTo("#method");await click(".so-method-grid li:nth-child(3) button");
+    assert(await evaluate("document.querySelector('.so-method-output').textContent.includes('reviewable change')"));
+    await scrollTo("#faq");await click(".so-faq-grid details:first-child summary");
+    assert(await evaluate("document.querySelector('.so-faq-grid details:first-child').open"));
+    await click(".so-faq-grid details:first-child summary");
+    entry.interactions.push("Method and FAQ");
+    await scrollTo("#experience");await select("#experience select","Voicenter");
+    assert.equal(await evaluate("document.querySelectorAll('#experience .career-role').length"),3);
+    await evaluate("[...document.querySelectorAll('#experience button')].find(b=>b.textContent.includes('Expand visible')).click()");await settle();
+    assert.equal(await evaluate("document.querySelectorAll('#experience .career-role[open]').length"),3);
+    await evaluate("[...document.querySelectorAll('#experience button')].find(b=>b.textContent.includes('Collapse all')).click()");await settle();
+    assert.equal(await evaluate("document.querySelectorAll('#experience .career-role[open]').length"),0);
+    await select("#experience select","All");
+    entry.interactions.push("Career filter and expansion");
+    await scrollTo("#contact");
+    await enter('#contact input[name="name"]',"QA Tester");await enter('#contact input[name="email"]',"qa@example.invalid");await enter('#contact textarea',"Synthetic portfolio QA enquiry");
+    await evaluate("[...document.querySelectorAll('#contact button')].find(b=>b.textContent==='Preview draft').click()");await settle();
+    assert(await evaluate("document.querySelector('.so-draft-preview').textContent.includes('Synthetic portfolio QA enquiry')"));
+    await shot(name+"-audit-contact-preview");
+    await evaluate("[...document.querySelectorAll('#contact button')].find(b=>b.textContent==='Clear form').click()");await settle();
+    assert.equal(await evaluate("document.querySelector('#contact input[name=name]').value"),"");
+    entry.interactions.push("Contact draft preview/reset (no send)");
+    // Menu and appearance: System must follow emulated theme, explicit switch must return.
+    if(mobile){await click("#so-menu-toggle");assert(await evaluate("document.querySelector('#so-navigation').classList.contains('is-open')"));await shot(name+"-audit-menu");}
+    await click(".so-appearance summary");await shot(name+"-audit-appearance");
+    const other=theme==="dark"?"light":"dark";
+    await select("#so-theme-picker",other);assert.equal(await evaluate("document.documentElement.dataset.theme"),other);
+    await select("#so-theme-picker","system");assert.equal(await evaluate("document.documentElement.dataset.theme"),theme);
+    await click(".so-appearance summary");
+    if(mobile){await click("#so-menu-toggle");assert(!await evaluate("document.querySelector('#so-navigation').classList.contains('is-open')"));}
+    entry.interactions.push("Mobile navigation and explicit/System theme");
+    // Resume and credentials, both portal dialogs — inspect rather than assume global theme.
+    await scrollTo("#hero");await click(".so-hero-actions button");await sleep(250);await settle();
+    const assertModal=(m,label)=>{
+      assert(m.close.width>=44&&m.close.height>=44,label+" undersized close target");
+      assert(!m.titleOverlapsClose,label+" title intersects close");
+      assert(m.bounds.x>=10&&m.bounds.right<=width-10,label+" viewport gutters missing");
+      assert(m.scrollWidth<=m.clientWidth+1,label+" horizontal overflow");
+      assert.equal(m.closeForeground,m.siteForeground,label+" close does not use site foreground");
+    };
+    const resume=await inspectModal(".so-resume");entry.modals.push({name:"resume",...resume});assertModal(resume,"Résumé");await shot(name+"-audit-resume-en");
+    assert.equal(await evaluate("document.querySelector('.so-resume a[href$=\".pdf\"]').getAttribute('href')"),"/cv/shalev-osher.pdf");
+    await click(".so-resume-languages button[lang=he]");await shot(name+"-audit-resume-he");
+    assert.equal(await evaluate("document.querySelector('.so-resume a[href$=\".pdf\"]').getAttribute('href')"),"/cv/shalev-osher-he.pdf");
+    assert(await evaluate("document.querySelector('.so-resume a[href*=\".docx\"]').hasAttribute('download')"));
+    await click(".so-resume-languages button[lang=en]");
+    await key("Escape",27);await sleep(250);
+    assert(!await evaluate("document.querySelector('.so-resume')"));
+    await scrollTo("#education");await click(".career-certificate-preview");await sleep(250);await settle();
+    const cert=await inspectModal(".career-certificate-dialog");entry.modals.push({name:"credential",...cert});assertModal(cert,"Certificate");await shot(name+"-audit-certificate");
+    assert(await evaluate("document.querySelector('.career-certificate-dialog img').getAttribute('alt').length>0"));
+    await key("Escape",27);await sleep(250);
+    assert(!await evaluate("document.querySelector('.career-certificate-dialog')"));
+    entry.interactions.push("Bilingual résumé and credential dialogs/Escape");
+    auditResults.push(entry);await writeFile(join(outputs,"full-audit-results.json"),JSON.stringify(auditResults,null,2)+"\n");
+    console.log("FULL AUDIT "+name+": "+JSON.stringify(entry));
+  }
   for(const {width,height,mobile,theme} of viewports){
     await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:theme}]});
@@ -178,6 +288,7 @@ try{
     await key("Escape",27);await sleep(250);
     assert(await evaluate("!document.querySelector('.so-command-dialog')"),"Search Escape did not close the dialog");
     console.log("PALETTE PASS "+name);
+    await auditPortfolio({width,height,mobile,theme},name);
   }
   await writeFile(join(outputs,"layout-results.json"),JSON.stringify(results,null,2)+"\n");
 }finally{
