@@ -162,8 +162,8 @@
 @media(max-width:760px), (max-height:550px) and (hover:none) and (pointer:coarse){.so-back-top{position:static;display:inline-flex;justify-content:center;align-items:center;min-height:44px;box-shadow:none;margin-top:4px}}
 
 /* Command palette is rendered in a portal: bind only that dialog to the portfolio palette. */
-.so-command-overlay{background:rgb(21 24 32 / .64)}
-.so-command-dialog{color:var(--ink);background:var(--paper);border-color:var(--line);border-radius:8px;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 32px);gap:0;font:400 16px/1.5 "Inter",system-ui,sans-serif;box-shadow:0 20px 60px #10152255}
+.so-command-overlay[data-state]{background:rgb(21 24 32 / .64)}
+.so-command-dialog[role="dialog"]{color:var(--ink);background:var(--paper);border-color:var(--line);border-radius:8px;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 32px);gap:0;font:400 16px/1.5 "Inter",system-ui,sans-serif;box-shadow:0 20px 60px #10152255}
 .so-command-dialog [cmdk-root],.so-command-dialog [cmdk-group]{color:var(--ink);background:var(--paper)}
 .so-command-dialog [cmdk-root]{min-height:0;max-height:inherit;border-radius:7px}
 .so-command-dialog [cmdk-input-wrapper]{border-color:var(--line);padding-inline:12px 55px;min-height:56px}
@@ -178,7 +178,7 @@
 .so-command-dialog [cmdk-item] svg{color:var(--blue);flex:none}
 .so-command-dialog [cmdk-item][data-selected=true],.so-command-dialog [cmdk-item]:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue);color:var(--ink)}
 .so-command-dialog [cmdk-item] [class*="text-muted"]{color:color-mix(in srgb,var(--ink) 76%,var(--paper))}
-.so-command-dialog>button{top:6px;right:6px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);background:transparent;opacity:1;border:1px solid var(--line);border-radius:4px}
-.so-command-dialog>button:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue)}
+.so-command-dialog[role="dialog"]>button{top:6px;right:6px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);background:transparent;opacity:1;border:1px solid var(--line);border-radius:4px}
+.so-command-dialog[role="dialog"]>button:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue)}
 .so-command-dialog :is(button,input,[cmdk-item]):focus-visible{outline:2px solid var(--blue);outline-offset:-2px;box-shadow:none}
-@media(max-width:680px){.so-command-dialog{top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);max-height:calc(100dvh - 24px);max-width:calc(100% - 24px)}}
+@media(max-width:680px){.so-command-dialog[role="dialog"]{top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);max-height:calc(100dvh - 24px);max-width:calc(100% - 24px)}}

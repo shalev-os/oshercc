@@ -66,7 +66,7 @@ try{
     const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);};
     const lum=color=>rgb(color).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
     const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
-    return {selected:selected.textContent.trim(),background:css.backgroundColor,expectedBackground:siteStyle.backgroundColor,foreground:css.color,expectedForeground:siteStyle.color,selectedBackground:st.backgroundColor,expectedSelected:expected,selectedText:st.color,selectedBorder:st.borderTopColor,expectedBorder:siteStyle.getPropertyValue('--blue').trim(),contrast:ratio(st.color,st.backgroundColor),inputSize:parseFloat(getComputedStyle(input).fontSize),bounds:{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height},viewport:{width:innerWidth,height:innerHeight},listScroll:list.scrollWidth,listWidth:list.clientWidth};
+    return {selected:selected.textContent.trim(),background:css.backgroundColor,expectedBackground:siteStyle.backgroundColor,foreground:css.color,expectedForeground:siteStyle.color,selectedBackground:st.backgroundColor,expectedSelected:expected,selectedText:st.color,selectedBorder:st.borderTopColor,expectedBorder:siteStyle.getPropertyValue('--blue').trim(),contrast:ratio(st.color,st.backgroundColor),inputSize:parseFloat(getComputedStyle(input).fontSize),closeBackground:getComputedStyle(d.querySelector(":scope > button")).backgroundColor,bounds:{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height},viewport:{width:innerWidth,height:innerHeight},listScroll:list.scrollWidth,listWidth:list.clientWidth};
   })()`;}
   function checkPalette(p){
     assert.equal(p.background,p.expectedBackground,"Search dialog does not use the site background");
@@ -75,8 +75,10 @@ try{
     assert.equal(p.selectedText,p.expectedForeground,"Search selection text does not use site foreground");
     assert(p.contrast>=4.5,"Search selection text fails contrast");
     assert(p.inputSize>=16,"Mobile input text too small");
+    assert.equal(p.closeBackground,"rgba(0, 0, 0, 0)","Search close button uses a foreign theme accent");
     assert(p.bounds.x>=-1&&p.bounds.right<=p.viewport.width+1&&p.bounds.y>=-1&&p.bounds.bottom<=p.viewport.height+1,"Search dialog exceeds the viewport");
     assert(p.listScroll<=p.listWidth+1,"Search list has horizontal clipping");
+    if(p.viewport.width<=680)assert(p.bounds.x>=10&&p.bounds.right<=p.viewport.width-10,"Mobile Search needs side margins");
   }
   for(const {width,height,mobile,theme} of viewports){
     await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});

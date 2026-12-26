@@ -96,4 +96,4 @@
   border-color: #61718f;
 }
 
-:root[data-theme="dark"] .so-command-overlay{background:rgb(8 13 24 / .74)}
+:root[data-theme="dark"] .so-command-overlay[data-state]{background:rgb(8 13 24 / .74)}
