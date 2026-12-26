@@ -109,6 +109,8 @@ try{
         return {selector:node.id||node.className,viewport:innerWidth,pageScroll:document.documentElement.scrollWidth,width:node.clientWidth,scroll:node.scrollWidth,lowTargets:targets.filter(e=>e.height<43.5||e.width<43.5),outside:targets.filter(e=>e.left<-1||e.right>innerWidth+1)};
       })()`);
       entry.sections.push(section);
+      assert(section.pageScroll<=width+1 && section.scroll<=section.width+1 && !section.outside.length, name+" overflow in "+selector+": "+JSON.stringify(section));
+      assert(!section.lowTargets.length,name+" undersized targets in "+selector+": "+JSON.stringify(section.lowTargets));
     }
     // Recruiter role/filter/save path, using the page’s actual controls (no network).
     await scrollTo("#role-fit");
@@ -164,7 +166,14 @@ try{
     entry.interactions.push("Mobile navigation and explicit/System theme");
     // Resume and credentials, both portal dialogs — inspect rather than assume global theme.
     await scrollTo("#hero");await click(".so-hero-actions button");await sleep(250);await settle();
-    const resume=await inspectModal(".so-resume");entry.modals.push({name:"resume",...resume});await shot(name+"-audit-resume-en");
+    const assertModal=(m,label)=>{
+      assert(m.close.width>=44&&m.close.height>=44,label+" undersized close target");
+      assert(!m.titleOverlapsClose,label+" title intersects close");
+      assert(m.bounds.x>=10&&m.bounds.right<=width-10,label+" viewport gutters missing");
+      assert(m.scrollWidth<=m.clientWidth+1,label+" horizontal overflow");
+      assert.equal(m.closeForeground,m.siteForeground,label+" close does not use site foreground");
+    };
+    const resume=await inspectModal(".so-resume");entry.modals.push({name:"resume",...resume});assertModal(resume,"Résumé");await shot(name+"-audit-resume-en");
     assert.equal(await evaluate("document.querySelector('.so-resume a[href$=\".pdf\"]').getAttribute('href')"),"/cv/shalev-osher.pdf");
     await click(".so-resume-languages button[lang=he]");await shot(name+"-audit-resume-he");
     assert.equal(await evaluate("document.querySelector('.so-resume a[href$=\".pdf\"]').getAttribute('href')"),"/cv/shalev-osher-he.pdf");
@@ -173,7 +182,7 @@ try{
     await key("Escape",27);await sleep(250);
     assert(!await evaluate("document.querySelector('.so-resume')"));
     await scrollTo("#education");await click(".career-certificate-preview");await sleep(250);await settle();
-    const cert=await inspectModal(".career-certificate-dialog");entry.modals.push({name:"credential",...cert});await shot(name+"-audit-certificate");
+    const cert=await inspectModal(".career-certificate-dialog");entry.modals.push({name:"credential",...cert});assertModal(cert,"Certificate");await shot(name+"-audit-certificate");
     assert(await evaluate("document.querySelector('.career-certificate-dialog img').getAttribute('alt').length>0"));
     await key("Escape",27);await sleep(250);
     assert(!await evaluate("document.querySelector('.career-certificate-dialog')"));
