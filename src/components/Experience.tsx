@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import "./career.css";
 
 const experiencesData = [
@@ -60,6 +60,11 @@ export default function Experience() {
           <p className="career-eyebrow">Career history</p>
           <h2 id="experience-heading">Where I’ve worked.</h2>
           <p>From hands-on quality assurance to cloud telephony and production support at Voicenter (2021–2026).</p>
+          <aside className="career-resume-downloads" aria-labelledby="career-resume-title">
+            <h3 id="career-resume-title">Résumé downloads</h3>
+            <p>Choose your preferred language for a PDF copy of my résumé.</p>
+            <div><a href="/cv/shalev-osher.pdf" download><Download size={15} aria-hidden="true" /> English PDF</a><a href="/cv/shalev-osher-he.pdf" download><Download size={15} aria-hidden="true" /> Hebrew PDF</a></div>
+          </aside>
         </header>
         <div className="career-experience-browser"><div className="career-experience-controls"><label>Filter employer<select value={company} onChange={event=>setCompany(event.target.value)}>{["All",...new Set(experiencesData.map(item=>item.company))].map(item=><option key={item}>{item}</option>)}</select></label><button type="button" onClick={()=>setExpanded(filtered.map(item=>item.role))}>Expand visible</button><button type="button" onClick={()=>setExpanded([])}>Collapse all</button><p aria-live="polite">{filtered.length} roles</p></div><ol className="career-timeline">
           {filtered.map(({ company, role, period, description }) => (
