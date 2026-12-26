@@ -99,6 +99,15 @@ for (const patch of [{event:"pull_request"}, {head_branch:"dev"}, {path:"another
 const live = process.argv.includes("--live");
 const pilotPreview = process.argv.includes("--pilot-preview");
 const root = new URL("../deployment-console/", import.meta.url);
+// Keep the touch-target rules under the existing mobile-only breakpoint.
+const responsiveCss = await readFile(new URL("console.css", root), "utf8");
+const touchRules = responsiveCss.match(/\/\* Keep compact desktop controls;[\s\S]*?\*\/\s*@media([^{}]+)\{([\s\S]+?)\n\}/);
+assert.ok(touchRules, "Mobile touch-target rules are present");
+assert.match(touchRules[1], /max-width:650px/);
+assert.match(touchRules[1], /pointer:coarse/);
+assert.match(touchRules[2], /main button,main select,main summary\{min-height:44px\}/);
+assert.match(touchRules[2], /main button\{min-width:44px\}/);
+assert.match(touchRules[2], /\.site-card \.mobile-site-details\{min-height:44px\}/);
 const html = await readFile(new URL("index.html", root), "utf8");
 const dom = new JSDOM(html, {
   pretendToBeVisual: true,
