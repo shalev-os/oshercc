@@ -22,22 +22,34 @@ const server=createServer(async(req,res)=>{
 await new Promise((resolve,reject)=>server.once("error",reject).listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const profile=await mkdtemp(join(tmpdir(),"osher-responsive-"));
-const browser=spawn(chrome,["--headless=new","--no-sandbox","--disable-gpu","--no-first-run","--disable-dev-shm-usage","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
-let socket;
+const browser=spawn(chrome,["--headless=new","--no-sandbox","--disable-gpu","--no-first-run","--disable-dev-shm-usage","--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let diagnostics="";
+browser.stderr.on("data",chunk=>{diagnostics=(diagnostics+chunk.toString()).slice(-2500);});
 try{
-  let debugPort;
-  for(let i=0;i<100;i++){try{debugPort=Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]);if(debugPort)break;}catch{}await sleep(100);}
-  assert(debugPort,"Chrome did not start its local debug endpoint");
-  const tab=await fetch("http://127.0.0.1:"+debugPort+"/json/new?"+encodeURIComponent(origin),{method:"PUT"}).then(r=>r.json());
-  socket=new WebSocket(tab.webSocketDebuggerUrl);
-  await new Promise((resolve,reject)=>{socket.addEventListener("open",resolve,{once:true});socket.addEventListener("error",reject,{once:true});});
-  let next=0;
+  let next=0, sessionId, buffer="";
   const pending=new Map();
-  socket.addEventListener("message",ev=>{const m=JSON.parse(ev.data);if(!m.id)return;const handler=pending.get(m.id);if(!handler)return;pending.delete(m.id);clearTimeout(handler.timeout);m.error?handler.reject(new Error(m.error.message)):handler.resolve(m.result);});
-  function cdp(method,params={}){
-    return new Promise((resolve,reject)=>{const id=++next;const timeout=setTimeout(()=>{pending.delete(id);reject(new Error("CDP timeout "+method));},15000);pending.set(id,{resolve,reject,timeout});socket.send(JSON.stringify({id,method,params}));});
+  browser.stdio[4].on("data",chunk=>{
+    buffer+=chunk.toString();
+    let boundary;
+    while((boundary=buffer.indexOf("\0"))!==-1){
+      const frame=buffer.slice(0,boundary);buffer=buffer.slice(boundary+1);
+      const m=JSON.parse(frame);
+      if(!m.id)continue;
+      const handler=pending.get(m.id);
+      if(!handler)continue;
+      pending.delete(m.id);clearTimeout(handler.timeout);
+      m.error?handler.reject(new Error(m.error.message)):handler.resolve(m.result);
+    }
+  });
+  browser.on("exit",(code,signal)=>{for(const handler of pending.values()){clearTimeout(handler.timeout);handler.reject(new Error("Chrome exited: "+code+"/"+signal+" "+diagnostics));}pending.clear();});
+  function cdp(method,params={},attach=true){
+    return new Promise((resolve,reject)=>{const id=++next;const timeout=setTimeout(()=>{pending.delete(id);reject(new Error("CDP timeout "+method+" "+diagnostics));},30000);pending.set(id,{resolve,reject,timeout});browser.stdio[3].write(JSON.stringify({id,method,params,...(attach&&sessionId?{sessionId}:{})})+"\0");});
   }
+  // Pipe transport avoids opening a browser-debug network endpoint.
+  await cdp("Browser.getVersion",{},false);
+  const {targetId}=await cdp("Target.createTarget",{url:"about:blank"},false);
+  ({sessionId}=await cdp("Target.attachToTarget",{targetId,flatten:true},false));
   async function evaluate(expression){const result=await cdp("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(result.exceptionDetails)throw new Error(result.exceptionDetails.text);return result.result.value;}
   await cdp("Page.enable");
   const viewports=[{width:320,height:780,mobile:true,theme:"dark"},{width:390,height:844,mobile:true,theme:"dark"},{width:393,height:852,mobile:true,theme:"dark"},{width:1440,height:900,mobile:false,theme:"dark"},{width:1440,height:900,mobile:false,theme:"light"}];
@@ -76,7 +88,6 @@ try{
   }
   await writeFile(join(outputs,"layout-results.json"),JSON.stringify(results,null,2)+"\n");
 }finally{
-  socket?.close();
   browser.kill("SIGTERM");
   server.close();
   await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:250}).catch(()=>{});
