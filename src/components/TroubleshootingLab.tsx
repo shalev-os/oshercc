@@ -81,6 +81,7 @@ export default function TroubleshootingLab() {
             title={item.label} onClick={() => move(index)}>
             <span className="so-step-full" aria-hidden="true">{index+1}. {item.label}</span>
             <span className="so-step-compact" aria-hidden="true">{index+1}. {shortStepLabels[item.label]??item.label}</span>
+            <span className="so-step-tiny" aria-hidden="true">{index+1}. {item.label==="SIP trace"?"SIP":item.label==="Monitoring"?"Mon.":shortStepLabels[item.label]??item.label}</span>
             {reviewed&&<span className="so-lab-seen" aria-hidden="true">✓</span>}
           </button></li>;
         })}</ol>

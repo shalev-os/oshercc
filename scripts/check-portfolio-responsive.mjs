@@ -119,7 +119,7 @@ try{
       const measureLab=()=>evaluate(`(()=>{
         const lab=document.querySelector('#lab .so-lab-card'),top=document.querySelector('.so-back-top'),next=[...lab.querySelectorAll('button')].find(b=>b.textContent.includes('Next evidence'));
         const rect=e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
-        return {viewport:innerWidth,cardWidth:lab.clientWidth,cardScroll:lab.scrollWidth,topPosition:top?getComputedStyle(top).position:null,topInFooter:Boolean(top?.closest('footer')),next:next?rect(next):null,steps:[...lab.querySelectorAll('.so-lab-stages button')].map(b=>{const label=[...b.querySelectorAll('.so-step-full,.so-step-compact')].find(e=>getComputedStyle(e).display!=='none');const range=document.createRange();range.selectNodeContents(label);const reviewed=b.querySelector('.so-lab-seen');return {name:b.getAttribute('aria-label'),label:label.textContent.trim(),rect:rect(b),labelRect:rect(label),lineBoxes:range.getClientRects().length,client:b.clientWidth,scroll:b.scrollWidth,reviewed:reviewed?rect(reviewed):null}})};
+        return {viewport:innerWidth,cardWidth:lab.clientWidth,cardScroll:lab.scrollWidth,topPosition:top?getComputedStyle(top).position:null,topInFooter:Boolean(top?.closest('footer')),next:next?rect(next):null,steps:[...lab.querySelectorAll('.so-lab-stages button')].map(b=>{const label=[...b.querySelectorAll('.so-step-full,.so-step-compact,.so-step-tiny')].find(e=>getComputedStyle(e).display!=='none');const range=document.createRange();range.selectNodeContents(label);const reviewed=b.querySelector('.so-lab-seen');return {name:b.getAttribute('aria-label'),label:label.textContent.trim(),rect:rect(b),labelRect:rect(label),lineHeight:parseFloat(getComputedStyle(label).lineHeight),client:b.clientWidth,scroll:b.scrollWidth,reviewed:reviewed?rect(reviewed):null}})};
       })()`);
       const initial=await measureLab();
       if(mobile){await writeFile(join(outputs,name+"-lab-"+(scenario+1)+".png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
@@ -132,7 +132,7 @@ try{
           assert.equal(b.name,(n+1)+". "+stepNames[scenario][n]+(reviewedAll||n===0?", reviewed":""));
           assert(b.rect.height>=44,"Lab tap target below 44px");
           assert(Math.abs(b.rect.height-first.rect.height)<1&&Math.abs(b.rect.y-first.rect.y)<1&&Math.abs(b.rect.width-first.rect.width)<1,"Lab buttons unequal");
-          assert(b.lineBoxes===1,"Lab label wraps");
+          assert(b.labelRect.height<=b.lineHeight+1,"Lab label wraps");
           assert(b.scroll<=b.client+1&&b.labelRect.x>=b.rect.x-1&&b.labelRect.right<=b.rect.right+1,"Lab label clipped");
           if(b.reviewed)assert(b.reviewed.right<=b.rect.right+1,"Reviewed mark clipped");
         }
