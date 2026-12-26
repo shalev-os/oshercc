@@ -111,7 +111,7 @@ try{
       }
     }
     // Use dialog controls and verify close restores the trigger.
-    await evaluate('document.querySelector(".mobile-menu-toggle").click()');await settle();
+    await evaluate('(()=>{const trigger=document.querySelector(".mobile-menu-toggle");trigger.focus();trigger.click();})()');await settle();
     assert.equal(await evaluate('document.querySelector("#mobile-navigation").open'),true);
     if(mobile)assert.deepEqual((await measure()).tooSmall,[],"Undersized mobile dialog controls");
     await evaluate('document.querySelector("[data-close-mobile-nav]").click()');await settle();
