@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'public/certificates/**'
       - 'index.html'
       - 'scripts/check-portfolio-responsive.mjs'
       - '.github/workflows/portfolio-responsive-review.yml'
