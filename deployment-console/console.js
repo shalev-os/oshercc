@@ -890,10 +890,23 @@ function renderEvents() {
       json.textContent = JSON.stringify(event, null, 2);
       const actions = document.createElement("div");
       actions.className = "event-row-actions";
+      // Keep the complete labels available to assistive technology while using
+      // equivalent concise labels where the phone viewport is constrained.
+      const labelAction = (button, fullLabel, shortLabel) => {
+        button.setAttribute("aria-label", fullLabel);
+        button.title = fullLabel;
+        const full = document.createElement("span");
+        full.className = "event-action-full";
+        full.textContent = fullLabel;
+        const short = document.createElement("span");
+        short.className = "event-action-short";
+        short.textContent = shortLabel;
+        button.append(full, short);
+      };
       const pin = document.createElement("button");
       pin.type = "button";
       pin.className = "event-pin";
-      pin.textContent = pinned ? "Unpin event" : "Pin event";
+      labelAction(pin, pinned ? "Unpin event" : "Pin event", pinned ? "Unpin" : "Pin");
       pin.addEventListener("click", () => {
         if (pinned) pinnedEvents.delete(key);
         else pinnedEvents.set(key, event);
@@ -903,12 +916,12 @@ function renderEvents() {
       const download = document.createElement("button");
       download.type = "button";
       download.className = "event-download";
-      download.textContent = "Download event JSON";
+      labelAction(download, "Download event JSON", "JSON");
       download.addEventListener("click", () => downloadFile(json.textContent, "application/json", "deployment-event.json"));
       const copy = document.createElement("button");
       copy.type = "button";
       copy.className = "event-copy-summary";
-      copy.textContent = "Copy summary";
+      labelAction(copy, "Copy summary", "Copy");
       const copyStatus = document.createElement("span");
       copyStatus.setAttribute("role", "status");
       copy.addEventListener("click", async () => {
@@ -924,7 +937,7 @@ function renderEvents() {
       const investigate = document.createElement("button");
       investigate.type = "button";
       investigate.className = "event-investigate";
-      investigate.textContent = "Investigate around this event";
+      labelAction(investigate, "Investigate around this event", "Investigate");
       investigate.addEventListener("click", () => openInvestigation(event));
       actions.append(investigate, pin, download, copy, copyStatus);
       item.append(eventExplanationPanel(event, eventEntries, { live: liveMode,
