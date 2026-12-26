@@ -131,10 +131,50 @@ try{
     console.log("BUTTON AUDIT "+name+" "+state+": "+JSON.stringify(inspected));
   }
   async function scrollTo(selector){await evaluate("document.querySelector("+JSON.stringify(selector)+").scrollIntoView({block:'start',behavior:'instant'})");await settle();}
-  async function click(selector){await evaluate("document.querySelector("+JSON.stringify(selector)+").click()");await settle();}
+  async function click(selector){
+    await evaluate("document.querySelector("+JSON.stringify(selector)+").scrollIntoView({block:'center',behavior:'instant'})");await settle();
+    const point=await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,hit:e.contains(document.elementFromPoint(x,y))}})()`);
+    assert(point.hit,"Control hit target obstructed: "+selector);
+    await cdp("Input.dispatchMouseEvent",{type:"mouseMoved",x:point.x,y:point.y});
+    await cdp("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,x:point.x,y:point.y});
+    await cdp("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,x:point.x,y:point.y});
+    await settle();
+  }
   async function select(selector,value){await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await settle();}
   async function enter(selector,value){await evaluate("document.querySelector("+JSON.stringify(selector)+").focus()");await cdp("Input.insertText",{text:value});await settle();}
   async function shot(filename){await writeFile(join(outputs,filename+".png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
+  const compactResults=[];
+  async function compactGroup(name,group,selector,expectedCount,minSharing=false){
+    const result=await evaluate(`(()=> {
+      const root=document.querySelector(${JSON.stringify(group)}),cs=getComputedStyle(root);
+      const nodes=[...root.querySelectorAll(${JSON.stringify(selector)})];
+      const r=root.getBoundingClientRect(),gap=parseFloat(cs.columnGap)||0;
+      const sizes=nodes.map(e=>{
+        const b=e.getBoundingClientRect(),style=getComputedStyle(e),scroll=e.scrollWidth,client=e.clientWidth,grow=style.flexGrow;
+        const clone=e.cloneNode(true);
+        clone.removeAttribute('id');clone.setAttribute('aria-hidden','true');
+        Object.assign(clone.style,{position:'absolute',width:'max-content',maxWidth:'none',minWidth:'0',visibility:'hidden',flex:'none'});
+        e.parentElement.append(clone);const intrinsic=clone.getBoundingClientRect().width;clone.remove();
+        return {label:(e.getAttribute('aria-label')||e.innerText).trim(),x:b.x,y:b.y,right:b.right,bottom:b.bottom,w:b.width,h:b.height,intrinsic,scroll,client,grow};
+      });
+      const rows=[];
+      for(const b of sizes){let row=rows.find(row=>Math.abs(row.y-b.y)<2);if(!row){row={y:b.y,count:0};rows.push(row)}row.count++}
+      return {display:cs.display,wrap:cs.flexWrap,groupWidth:r.width,left:r.left,right:r.right,scroll:root.scrollWidth,client:root.clientWidth,gap,rows,sizes};
+    })()`);
+    assert.equal(result.sizes.length,expectedCount,group+" control count");
+    assert(["flex","inline-flex"].includes(result.display)&&result.wrap==="wrap",group+" must wrap intrinsic actions");
+    assert(result.scroll<=result.client+2,group+" group scroll overflow");
+    for(const b of result.sizes){
+      assert(b.w>=43.5&&b.h>=43.5,group+" undersized "+b.label);
+      assert(b.x>=result.left-1&&b.right<=result.right+1,group+" out of bounds "+b.label);
+      assert(b.scroll<=b.client+2,group+" clipped label "+b.label);
+      assert(b.w<=Math.max(44,b.intrinsic)+1.5,group+" stretched "+b.label+" "+b.w+" vs "+b.intrinsic);
+    }
+    if(minSharing&&expectedCount>1)assert(result.rows.some(r=>r.count>1),group+" did not share row");
+    compactResults.push({name,group,...result});
+    await writeFile(join(outputs,"compact-groups.json"),JSON.stringify(compactResults,null,2)+"\n");
+    console.log("COMPACT GROUP "+name+" "+group+": "+JSON.stringify(result));
+  }
   async function inspectModal(selector){
     return evaluate(`(()=>{
       const d=document.querySelector(${JSON.stringify(selector)}), site=document.querySelector(".so-site"), close=d.querySelector(':scope > button'), title=d.querySelector('h2');
@@ -161,6 +201,13 @@ try{
       assert(section.pageScroll<=width+1 && section.scroll<=section.width+1 && !section.outside.length, name+" overflow in "+selector+": "+JSON.stringify(section));
       assert(!section.lowTargets.length,name+" undersized targets in "+selector+": "+JSON.stringify(section.lowTargets));
     }
+    await compactGroup(name,".so-hero-actions",":scope > a,:scope > button",3,true);
+    await compactGroup(name,".so-role-options",":scope > button",4,width>=390);
+    await compactGroup(name,".so-brief-actions",":scope > button",3,true);
+    await compactGroup(name,".so-method-grid ol","li>button",4,false);
+    await compactGroup(name,".career-experience-actions",":scope > button",2,true);
+    await compactGroup(name,".career-resume-downloads>div",":scope > a",2,true);
+    await compactGroup(name,".so-contact-actions",":scope > button",3,true);
     await auditControls(name,"page-header",".so-header");
     await auditControls(name,"page-main",".so-site main");
     await auditControls(name,"page-footer",".so-footer");
@@ -174,6 +221,7 @@ try{
     await click(".so-evidence-top button");
     assert(await evaluate("document.querySelector('.so-recruiter-brief').textContent.includes('Selected evidence')"));
     await shot(name+"-audit-evidence");
+    await compactGroup(name,".so-brief-actions",":scope > button",4,true);
     await auditControls(name,"recruiter brief",".so-recruiter-brief");
     await evaluate("[...document.querySelectorAll('.so-evidence-tools button')].find(b=>b.textContent.includes('Reset filters')).click()");
     await settle();
@@ -212,6 +260,7 @@ try{
     // Menu and appearance: System must follow emulated theme, explicit switch must return.
     if(mobile){await click("#so-menu-toggle");assert(await evaluate("document.querySelector('#so-navigation').classList.contains('is-open')"));await shot(name+"-audit-menu");}
     await click(".so-appearance summary");await shot(name+"-audit-appearance");
+    if(mobile)await compactGroup(name,".so-nav.is-open",":scope > a",5,true);
     await auditControls(name,"expanded navigation and appearance","#so-navigation");
     const other=theme==="dark"?"light":"dark";
     await select("#so-theme-picker",other);assert.equal(await evaluate("document.documentElement.dataset.theme"),other);
@@ -273,7 +322,7 @@ try{
     assert(model.lineHeight/model.fontSize>=1.1,"Heading line height too compact");
     assert.equal(model.controls.length,3);
     for(const control of model.controls){assert(control.height>=47);assert(control.x>=control.heroLeft-1&&control.right<=control.heroRight+1,"Hero action exceeds card");}
-    if(mobile){assert(Math.abs(model.controls[1].width-model.controls[2].width)<1,"Uneven secondary actions");assert(Math.abs(model.controls[1].height-model.controls[2].height)<1);assert(Math.abs(model.controls[1].y-model.controls[2].y)<1,"Secondary actions do not share a row");}
+    if(mobile){assert(model.controls.some((a,i)=>model.controls.some((b,j)=>i!==j&&Math.abs(a.y-b.y)<2)),"No hero actions share a row");}
     else{assert(model.controls.every(c=>Math.abs(c.y-model.controls[0].y)<1),"Desktop controls did not align");}
     assert.equal(model.heroPDF,0);
     assert.equal(model.downloadTitle,"Résumé downloads");
@@ -300,7 +349,7 @@ try{
           const b=model.steps[n],first=model.steps[0];
           assert.equal(b.name,(n+1)+". "+stepNames[scenario][n]+(reviewedAll||n===0?", reviewed":""));
           assert(b.rect.height>=44,"Lab tap target below 44px");
-          assert(Math.abs(b.rect.height-first.rect.height)<1&&Math.abs(b.rect.y-first.rect.y)<1&&Math.abs(b.rect.width-first.rect.width)<1,"Lab buttons unequal");
+          assert(Math.abs(b.rect.height-first.rect.height)<1&&Math.abs(b.rect.y-first.rect.y)<1,"Lab controls must be aligned on one row");
           assert(b.labelRect.height<=b.lineHeight+1,"Lab label wraps");
           assert(b.scroll<=b.client+1&&b.labelRect.x>=b.rect.x-1&&b.labelRect.right<=b.rect.right+1,"Lab label clipped");
           if(b.reviewed)assert(b.reviewed.right<=b.rect.right+1,"Reviewed mark clipped");
@@ -309,13 +358,22 @@ try{
       labResults.push({width,theme,scenario,initial});
       console.log("LAB MEASURE "+name+" scenario "+(scenario+1)+": "+JSON.stringify(initial));
       checkLab(initial,false);
+      await compactGroup(name,".so-lab-stages","li>button",3,true);
+      await compactGroup(name,".so-lab-navigation",":scope > button",1,false);
       // Verify the Next evidence target is actually hit-testable, not covered by Top or the header.
       await evaluate(`(()=>{const b=[...document.querySelectorAll('#lab button')].find(b=>b.textContent.includes('Next evidence'));b.scrollIntoView({block:'center',behavior:'instant'});})()`);
       await settle();
       const nextHit=await evaluate(`(()=>{const b=[...document.querySelectorAll('#lab button')].find(b=>b.textContent.includes('Next evidence'));const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()`);
       assert(nextHit,"Next evidence is obstructed");
-      for(let index=1;index<=2;index++){await evaluate(`document.querySelectorAll('.so-lab-stages button')[${index}].click()`);await settle();}
+      await click('#lab button[aria-label="Next evidence"]');
+      assert(await evaluate("document.querySelector('#lab .so-lab-stage-count').textContent.includes('Evidence 2 of 3')"));
+      await compactGroup(name,".so-lab-navigation",":scope > button",2,true);
+      await click('#lab button[aria-label="Previous evidence"]');
+      assert(await evaluate("document.querySelector('#lab .so-lab-stage-count').textContent.includes('Evidence 1 of 3')"));
+      await click('.so-lab-stages li:nth-child(2) button');
+      await click('.so-lab-stages li:nth-child(3) button');
       const reviewed=await measureLab();checkLab(reviewed,true);labResults.at(-1).reviewed=reviewed;
+      assert(reviewed.steps.every((b,i)=>Math.abs(b.rect.width-initial.steps[i].rect.width)<1),"Reviewed mark shifted compact stage width");
       await auditControls(name,"lab reviewed scenario "+(scenario+1),".so-lab-card");
       await writeFile(join(outputs,"lab-results.json"),JSON.stringify(labResults,null,2)+"\n");
       console.log("LAB PASS "+name+" scenario "+(scenario+1));

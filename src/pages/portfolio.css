@@ -23,16 +23,15 @@
 .so-hero h1{font-size:clamp(44px,5.7vw,80px);font-weight:730;line-height:1.12;letter-spacing:-.035em;margin:0;text-wrap:balance}
 .so-hero h1>span,.so-hero h1>em{display:block}
 .so-hero-copy{min-width:0}
-.so-hero-actions{display:grid;align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:510px;margin:0 0 14px}
-.so-hero .so-hero-actions>*{min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;gap:7px;padding:9px 12px;line-height:1.35}
+.so-hero-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;width:100%;margin:0 0 14px}
+.so-hero .so-hero-actions>*{flex:0 0 auto;min-width:44px;max-width:100%;min-height:48px;display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:6px;padding:8px 10px;line-height:1.35}
 .so-hero-actions>svg,.so-hero-actions>* svg{flex:0 0 auto}
-.so-hero-actions>.so-button{grid-column:1/-1}
 .so-hero-actions>.so-secondary{border:1px solid var(--line);padding:9px 8px;color:var(--ink);border-radius:4px}
 .so-hero-actions>.so-secondary:hover{border-color:var(--blue);color:var(--blue)}
-@media(min-width:1200px){.so-hero-actions{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}.so-hero-actions>.so-button{grid-column:auto}}
 .so-site em{font-style:normal;color:var(--blue)}
 .so-intro{font-size:clamp(16px,1.6vw,20px);max-width:470px;color:#4e5663;line-height:1.6;margin:26px 0}
 .so-actions{flex-wrap:wrap;gap:16px 22px}
+.so-actions.so-hero-actions{gap:8px}
 .so-button{background:#2449e8;color:white;padding:11px 17px;font-size:14px;font-weight:650;min-height:46px;justify-content:center}
 .so-button:hover{background:#1734b9;color:white}
 .so-secondary{min-height:46px;border-bottom:1px solid #a7abb1;padding:8px 0;font-size:14px;font-weight:650}
@@ -131,19 +130,20 @@
 .so-nav a[aria-current=location]{color:var(--blue);text-decoration:underline;text-underline-offset:6px}
 .so-back-top{position:fixed;z-index:20;bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));border:1px solid var(--line);background:var(--paper);padding:10px 15px;min-height:44px;border-radius:4px;font-weight:650;box-shadow:0 4px 16px #0002}
 .so-form select{color:var(--ink);background:var(--paper);border:1px solid #a6b1d6;min-height:44px;padding:8px 12px;font-size:16px;border-radius:4px}
-.so-contact-actions{display:flex;flex-wrap:wrap;gap:10px}
+.so-contact-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.so-contact-actions>*{flex:0 0 auto;min-width:44px;max-width:100%;width:auto;padding-inline:10px;justify-content:center}
 .so-draft-preview{padding:14px;border:1px solid #7788c0;border-radius:4px;min-width:0}
 .so-draft-preview h3{font-weight:700;margin-bottom:8px}
 .so-draft-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6;margin-top:8px}
 .so-form :is(input,textarea){font-size:16px}
 .so-contact-privacy{border-top:1px solid #7788c0;padding-top:10px}
-@media(max-width:540px){.so-contact-actions>*{width:100%;justify-content:center}.so-back-top{position:static;display:inline-flex;justify-content:center;align-items:center;min-height:44px;box-shadow:none;margin-top:4px}}
+@media(max-width:540px){.so-back-top{position:static;display:inline-flex;justify-content:center;align-items:center;min-height:44px;box-shadow:none;margin-top:4px}}
 .so-preferences{display:grid;gap:8px;min-width:210px}
 .so-preferences fieldset{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:6px}
 .so-preferences legend{font-size:12px;font-weight:650}
 .so-preferences label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px}
 .so-preferences input{height:18px;width:18px;accent-color:var(--blue)}
-.so-preferences button{display:flex;align-items:center;gap:6px;min-height:44px;border:1px solid var(--line);padding:6px 8px;font-size:13px}
+.so-preferences button{display:inline-flex;justify-self:start;max-width:100%;min-width:44px;align-items:center;gap:6px;min-height:44px;border:1px solid var(--line);padding:6px 8px;font-size:13px}
 .so-preferences [role=status]{display:flex;gap:5px;align-items:center;font-size:12px;overflow-wrap:anywhere}
 :root[data-portfolio-text=large] .so-site :is(p,li,label,summary,.selected-work__description,.so-evidence-grid p){font-size:1.12rem;line-height:1.75}
 :root[data-portfolio-contrast=high] .so-site{--paper:#fff;--ink:#111;--blue:#1029b5;--line:#333}
@@ -155,7 +155,7 @@
 :root[data-portfolio-contrast=high] .so-site :focus-visible{outline-width:4px;outline-color:var(--blue)}
 @media print{.so-preferences,.so-project-filters,.career-experience-controls,.so-back-top{display:none!important}}
 
-/* Keep all hero controls equal and legible on a narrow iPhone. */
+/* Compact text and spacing on a narrow iPhone without reducing tap targets. */
 @media(max-width:360px){.so-hero-actions>*{font-size:13px;gap:5px;padding-inline:6px}.so-hero-actions>* svg{width:14px;height:14px}}
 
 /* The footer link remains available on phones without obscuring lab or form controls. */
@@ -195,3 +195,11 @@
 :is(.so-resume,.career-certificate-dialog)[role="dialog"]>button{top:8px;right:8px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);background:transparent;opacity:1;border:1px solid var(--line);border-radius:4px}
 :is(.so-resume,.career-certificate-dialog)[role="dialog"]>button:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue)}
 :is(.so-resume,.career-certificate-dialog)[role="dialog"]>button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;box-shadow:none}
+
+/* Navigation actions use intrinsic widths; the Appearance disclosure stays a
+   separate panel so its inputs and reading options remain legible. */
+.so-nav.is-open{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-start;gap:6px 8px}
+.so-nav.is-open>a{flex:0 0 auto;min-width:44px;max-width:100%;padding:8px 10px;text-align:center;justify-content:center}
+.so-nav.is-open>.so-appearance{flex:0 0 100%;margin-top:0}
+.so-nav.is-open .so-appearance summary{width:max-content;max-width:100%;justify-content:flex-start}
+.so-nav.is-open .so-appearance-panel{width:max-content;max-width:100%}
