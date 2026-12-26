@@ -80,7 +80,56 @@ try{
     assert(p.listScroll<=p.listWidth+1,"Search list has horizontal clipping");
     if(p.viewport.width<=680)assert(p.bounds.x>=10&&p.bounds.right<=p.viewport.width-10,"Mobile Search needs side margins");
   }
-  const auditResults=[];
+  const auditResults=[],controlAudits=[];
+  // Additional read-only controls audit: inspect current state without activating
+  // any external links, form submissions or production actions. Focus is moved
+  // using keyboard modality and native focus; all state is local to the test.
+  async function auditControls(name,state,scope){
+    await key("Tab",9);
+    const inspected=await evaluate(`(()=> {
+      const root=document.querySelector(${JSON.stringify(scope)});
+      if(!root)return {controls:[],missingScope:true};
+      const selector='button,summary,a[href],[role=button],[role=option],input[type=checkbox],input[type=radio],select';
+      const controls=[...root.querySelectorAll(selector)].filter(e=>{
+        const r=e.getBoundingClientRect();const cs=getComputedStyle(e);
+        const closed=e.closest('details:not([open])');
+        if(closed&&e!==closed.querySelector(':scope > summary')&&!closed.querySelector(':scope > summary')?.contains(e))return false;
+        return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none'&&
+          !e.closest('[inert],[aria-hidden=true]')&&!e.matches('.so-skip');
+      });
+      const results=[];
+      for(const e of controls){
+        const hitTarget=e.matches('input[type=radio],input[type=checkbox]')&&e.closest('label')?e.closest('label'):e;
+        hitTarget.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+        const r=hitTarget.getBoundingClientRect(),b=e.getBoundingClientRect();
+        const original=getComputedStyle(e);const before={outline:original.outline,boxShadow:original.boxShadow,border:original.borderColor};
+        const disabled=e.disabled||e.getAttribute('aria-disabled')==='true';let focus=null;
+        if(!disabled&&e.tabIndex>=0){
+          e.focus({preventScroll:true});
+          const cs=getComputedStyle(e);
+          focus={active:document.activeElement===e,focusVisible:e.matches(':focus-visible'),
+            outlineWidth:parseFloat(cs.outlineWidth),outlineStyle:cs.outlineStyle,
+            indicatorChanged:before.outline!==cs.outline||before.boxShadow!==cs.boxShadow||before.border!==cs.borderColor};
+        }
+        const centerInViewport=r.x+r.width/2>=0&&r.x+r.width/2<innerWidth&&r.y+r.height/2>=0&&r.y+r.height/2<innerHeight;
+        const h=centerInViewport?document.elementFromPoint(r.x+r.width/2,r.y+r.height/2):null;
+        const hitsCenter=h===hitTarget||hitTarget.contains(h);
+        const label=(e.getAttribute('aria-label')||e.innerText||e.getAttribute('title')||e.name||e.tagName).trim().replace(/\s+/g,' ').slice(0,90);
+        results.push({label,tag:e.tagName,disabled,role:e.getAttribute('role'),width:+r.width.toFixed(2),height:+r.height.toFixed(2),left:+r.left.toFixed(2),right:+r.right.toFixed(2),scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,focus,centerInViewport,hitsCenter});
+      }
+      return {controls:results,viewportWidth:innerWidth};
+    })()`);
+    if(state==="page-header"||state==="expanded navigation and appearance"){
+      for(const c of inspected.controls.filter(c=>["Work","Appearance"].includes(c.label))){
+        assert(c.width>=43.5&&c.height>=43.5,"Header target below 44px: "+name+" "+c.label+" "+c.width+"×"+c.height);
+        assert(c.left>=-1&&c.right<=inspected.viewportWidth+1,"Header target outside viewport");
+        assert(c.hitsCenter&&c.centerInViewport,"Header target obscured: "+name+" "+c.label);
+      }
+    }
+    controlAudits.push({name,state,...inspected});
+    await writeFile(join(outputs,"button-audit-results.json"),JSON.stringify(controlAudits,null,2)+"\n");
+    console.log("BUTTON AUDIT "+name+" "+state+": "+JSON.stringify(inspected));
+  }
   async function scrollTo(selector){await evaluate("document.querySelector("+JSON.stringify(selector)+").scrollIntoView({block:'start',behavior:'instant'})");await settle();}
   async function click(selector){await evaluate("document.querySelector("+JSON.stringify(selector)+").click()");await settle();}
   async function select(selector,value){await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await settle();}
@@ -112,6 +161,9 @@ try{
       assert(section.pageScroll<=width+1 && section.scroll<=section.width+1 && !section.outside.length, name+" overflow in "+selector+": "+JSON.stringify(section));
       assert(!section.lowTargets.length,name+" undersized targets in "+selector+": "+JSON.stringify(section.lowTargets));
     }
+    await auditControls(name,"page-header",".so-header");
+    await auditControls(name,"page-main",".so-site main");
+    await auditControls(name,"page-footer",".so-footer");
     // Recruiter role/filter/save path, using the page’s actual controls (no network).
     await scrollTo("#role-fit");
     await click('[aria-label="Target role"] button:nth-child(2)');
@@ -122,6 +174,7 @@ try{
     await click(".so-evidence-top button");
     assert(await evaluate("document.querySelector('.so-recruiter-brief').textContent.includes('Selected evidence')"));
     await shot(name+"-audit-evidence");
+    await auditControls(name,"recruiter brief",".so-recruiter-brief");
     await evaluate("[...document.querySelectorAll('.so-evidence-tools button')].find(b=>b.textContent.includes('Reset filters')).click()");
     await settle();
     await evaluate("[...document.querySelectorAll('.so-brief-actions button')].find(b=>b.textContent.includes('Clear saved')).click()");
@@ -152,12 +205,14 @@ try{
     await evaluate("[...document.querySelectorAll('#contact button')].find(b=>b.textContent==='Preview draft').click()");await settle();
     assert(await evaluate("document.querySelector('.so-draft-preview').textContent.includes('Synthetic portfolio QA enquiry')"));
     await shot(name+"-audit-contact-preview");
+    await auditControls(name,"contact preview",".so-draft-preview");
     await evaluate("[...document.querySelectorAll('#contact button')].find(b=>b.textContent==='Clear form').click()");await settle();
     assert.equal(await evaluate("document.querySelector('#contact input[name=name]').value"),"");
     entry.interactions.push("Contact draft preview/reset (no send)");
     // Menu and appearance: System must follow emulated theme, explicit switch must return.
     if(mobile){await click("#so-menu-toggle");assert(await evaluate("document.querySelector('#so-navigation').classList.contains('is-open')"));await shot(name+"-audit-menu");}
     await click(".so-appearance summary");await shot(name+"-audit-appearance");
+    await auditControls(name,"expanded navigation and appearance","#so-navigation");
     const other=theme==="dark"?"light":"dark";
     await select("#so-theme-picker",other);assert.equal(await evaluate("document.documentElement.dataset.theme"),other);
     await select("#so-theme-picker","system");assert.equal(await evaluate("document.documentElement.dataset.theme"),theme);
@@ -178,12 +233,14 @@ try{
     await click(".so-resume-languages button[lang=he]");await shot(name+"-audit-resume-he");
     assert.equal(await evaluate("document.querySelector('.so-resume a[href$=\".pdf\"]').getAttribute('href')"),"/cv/shalev-osher-he.pdf");
     assert(await evaluate("document.querySelector('.so-resume a[href*=\".docx\"]').hasAttribute('download')"));
+    await auditControls(name,"resume dialog",".so-resume");
     await click(".so-resume-languages button[lang=en]");
     await key("Escape",27);await sleep(250);
     assert(!await evaluate("document.querySelector('.so-resume')"));
     await scrollTo("#education");await click(".career-certificate-preview");await sleep(250);await settle();
     const cert=await inspectModal(".career-certificate-dialog");entry.modals.push({name:"credential",...cert});assertModal(cert,"Certificate");await shot(name+"-audit-certificate");
     assert(await evaluate("document.querySelector('.career-certificate-dialog img').getAttribute('alt').length>0"));
+    await auditControls(name,"certificate dialog",".career-certificate-dialog");
     await key("Escape",27);await sleep(250);
     assert(!await evaluate("document.querySelector('.career-certificate-dialog')"));
     entry.interactions.push("Bilingual résumé and credential dialogs/Escape");
@@ -259,6 +316,7 @@ try{
       assert(nextHit,"Next evidence is obstructed");
       for(let index=1;index<=2;index++){await evaluate(`document.querySelectorAll('.so-lab-stages button')[${index}].click()`);await settle();}
       const reviewed=await measureLab();checkLab(reviewed,true);labResults.at(-1).reviewed=reviewed;
+      await auditControls(name,"lab reviewed scenario "+(scenario+1),".so-lab-card");
       await writeFile(join(outputs,"lab-results.json"),JSON.stringify(labResults,null,2)+"\n");
       console.log("LAB PASS "+name+" scenario "+(scenario+1));
     }
@@ -276,6 +334,7 @@ try{
     console.log("PALETTE MEASURE "+name+": "+JSON.stringify(palette));
     await writeFile(join(outputs,name+"-search.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));
     checkPalette(palette);
+    await auditControls(name,"search palette",".so-command-dialog");
     if(width===390){
       // Simulate a short iPhone viewport (e.g. keyboard present), with the dialog still open.
       await cdp("Emulation.setDeviceMetricsOverride",{width,height:430,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});await settle();
