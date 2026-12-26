@@ -174,8 +174,7 @@ export default function Index() {
       <Education />
       <ContactPanel />
     </main>
-    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div></div></footer>
-    {scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}
+    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
     <CommandPalette />
   </div>;
 }

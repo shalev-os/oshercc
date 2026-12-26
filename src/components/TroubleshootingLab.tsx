@@ -42,6 +42,12 @@ const scenarios = [
     ],
   }
 ] as const;
+const shortStepLabels:Record<string,string> = {
+  "Configuration":"Config",
+  "Delivery log":"Delivery",
+  "Monitoring":"Monitor",
+  "Query plan":"Query",
+};
 export default function TroubleshootingLab() {
   const [scenarioIndex,setScenarioIndex] = useState(0);
   const [stage, setStage] = useState(0);
@@ -68,7 +74,17 @@ export default function TroubleshootingLab() {
       <div className="so-lab-card">
         <div className="so-lab-card-title"><span>Scenario {title}</span><button type="button" onClick={reset}><RotateCcw size={16} aria-hidden="true" /> Reset</button></div>
         <label>Choose an incident <select aria-label="Choose an incident" value={scenarioIndex} onChange={event => { setScenarioIndex(Number(event.target.value)); reset(); }} style={{display:"block",width:"100%",padding:"8px",minHeight:44,background:"var(--paper)",border:"1px solid var(--line)",borderRadius:4}}>{scenarios.map((scenario,index) => <option key={scenario.title} value={index}>{scenario.title}</option>)}</select></label>
-        <ol className="so-lab-stages" aria-label="Investigation steps">{evidence.map((item, index) => <li key={item.label}><button type="button" aria-current={index === stage ? "step" : undefined} onClick={() => move(index)}>{index + 1}. {item.label}{visited.includes(index)&&<span className="so-lab-seen" aria-label="Reviewed"> ✓</span>}</button></li>)}</ol>
+        <ol className="so-lab-stages" aria-label="Investigation steps">{evidence.map((item, index) => {
+          const reviewed=visited.includes(index);
+          return <li key={item.label}><button type="button" aria-current={index === stage ? "step" : undefined}
+            aria-label={`${index+1}. ${item.label}${reviewed ? ", reviewed" : ""}`}
+            title={item.label} onClick={() => move(index)}>
+            <span className="so-step-full" aria-hidden="true">{index+1}. {item.label}</span>
+            <span className="so-step-compact" aria-hidden="true">{index+1}. {shortStepLabels[item.label]??item.label}</span>
+            <span className="so-step-tiny" aria-hidden="true">{index+1}. {item.label==="SIP trace"?"SIP":item.label==="Monitoring"?"Mon.":shortStepLabels[item.label]??item.label}</span>
+            {reviewed&&<span className="so-lab-seen" aria-hidden="true">✓</span>}
+          </button></li>;
+        })}</ol>
         <p className="so-lab-stage-count">Evidence {stage+1} of {evidence.length} · {visited.length} reviewed</p><div className="so-lab-evidence" aria-live="polite"><h3>{current.label}</h3><p>{current.detail}</p></div>
         {stage>0&&<button type="button" className="so-secondary" onClick={()=>move(stage-1)}><ChevronLeft size={18} aria-hidden="true"/> Previous evidence</button>}
         {stage < evidence.length - 1 ? <button type="button" className="so-button" onClick={() => move(stage + 1)}>Next evidence <ChevronRight size={18} aria-hidden="true" /></button> : <fieldset>

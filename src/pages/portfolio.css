@@ -1,4 +1,5 @@
-.so-site{--paper:#f5f3ed;--ink:#151820;--blue:#2449e8;--line:#d4d3ca;background:var(--paper);color:var(--ink);font:400 16px/1.65 "Inter",system-ui,sans-serif;min-height:100vh}
+.so-site,.so-command-dialog{--paper:#f5f3ed;--ink:#151820;--blue:#2449e8;--line:#d4d3ca}
+.so-site{background:var(--paper);color:var(--ink);font:400 16px/1.65 "Inter",system-ui,sans-serif;min-height:100vh}
 .so-site :is(h1,h2,h3){font-family:"Inter",system-ui,sans-serif}
 .so-site :is(a,button,input,textarea):focus-visible{outline:3px solid #4367f5;outline-offset:4px}
 .so-site [id]{scroll-margin-top:90px}
@@ -136,7 +137,7 @@
 .so-draft-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6;margin-top:8px}
 .so-form :is(input,textarea){font-size:16px}
 .so-contact-privacy{border-top:1px solid #7788c0;padding-top:10px}
-@media(max-width:540px){.so-contact-actions>*{width:100%;justify-content:center}.so-back-top{bottom:max(10px,env(safe-area-inset-bottom));right:10px}}
+@media(max-width:540px){.so-contact-actions>*{width:100%;justify-content:center}.so-back-top{position:static;display:inline-flex;justify-content:center;align-items:center;min-height:44px;box-shadow:none;margin-top:4px}}
 .so-preferences{display:grid;gap:8px;min-width:210px}
 .so-preferences fieldset{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:6px}
 .so-preferences legend{font-size:12px;font-weight:650}
@@ -156,3 +157,28 @@
 
 /* Keep all hero controls equal and legible on a narrow iPhone. */
 @media(max-width:360px){.so-hero-actions>*{font-size:13px;gap:5px;padding-inline:6px}.so-hero-actions>* svg{width:14px;height:14px}}
+
+/* The footer link remains available on phones without obscuring lab or form controls. */
+@media(max-width:760px), (max-height:550px) and (hover:none) and (pointer:coarse){.so-back-top{position:static;display:inline-flex;justify-content:center;align-items:center;min-height:44px;box-shadow:none;margin-top:4px}}
+
+/* Command palette is rendered in a portal: bind only that dialog to the portfolio palette. */
+.so-command-overlay[data-state]{background:rgb(21 24 32 / .64)}
+.so-command-dialog[role="dialog"]{color:var(--ink);background:var(--paper);border-color:var(--line);border-radius:8px;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 32px);gap:0;font:400 16px/1.5 "Inter",system-ui,sans-serif;box-shadow:0 20px 60px #10152255}
+.so-command-dialog [cmdk-root],.so-command-dialog [cmdk-group]{color:var(--ink);background:var(--paper)}
+.so-command-dialog [cmdk-root]{min-height:0;max-height:inherit;border-radius:7px}
+.so-command-dialog [cmdk-input-wrapper]{border-color:var(--line);padding-inline:12px 55px;min-height:56px}
+.so-command-dialog [cmdk-input-wrapper] svg{color:var(--blue);opacity:1;flex:none}
+.so-command-dialog [cmdk-input]{font:400 16px/1.4 "Inter",system-ui,sans-serif;min-height:48px;color:var(--ink);background:transparent}
+.so-command-dialog [cmdk-input]::placeholder{color:color-mix(in srgb,var(--ink) 70%,var(--paper));opacity:1}
+.so-command-dialog [cmdk-list]{max-height:min(350px,calc(100dvh - 112px));overflow-y:auto;overscroll-behavior:contain;padding:4px}
+.so-command-dialog [cmdk-group-heading],.so-command-dialog [cmdk-empty],.so-command-dialog [cmdk-separator]+* [cmdk-group-heading]{color:color-mix(in srgb,var(--ink) 76%,var(--paper))}
+.so-command-dialog [cmdk-group-heading]{font-size:12px;font-weight:650;letter-spacing:.035em}
+.so-command-dialog [cmdk-separator]{background:var(--line);margin:4px 0}
+.so-command-dialog [cmdk-item]{min-height:44px;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:4px;gap:6px;padding:8px;line-height:1.4}
+.so-command-dialog [cmdk-item] svg{color:var(--blue);flex:none}
+.so-command-dialog [cmdk-item][data-selected=true],.so-command-dialog [cmdk-item]:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue);color:var(--ink)}
+.so-command-dialog [cmdk-item] [class*="text-muted"]{color:color-mix(in srgb,var(--ink) 76%,var(--paper))}
+.so-command-dialog[role="dialog"]>button{top:6px;right:6px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);background:transparent;opacity:1;border:1px solid var(--line);border-radius:4px}
+.so-command-dialog[role="dialog"]>button:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper));border-color:var(--blue)}
+.so-command-dialog :is(button,input,[cmdk-item]):focus-visible{outline:2px solid var(--blue);outline-offset:-2px;box-shadow:none}
+@media(max-width:680px){.so-command-dialog[role="dialog"]{top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);max-height:calc(100dvh - 24px);max-width:calc(100% - 24px)}}

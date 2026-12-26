@@ -6,7 +6,10 @@
 .so-lab-card-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
 .so-lab-card-title button{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 9px;border:1px solid var(--line)}
 .so-lab-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:6px}
-.so-lab-stages button{border:1px solid var(--line);padding:8px;width:100%;min-height:44px;text-align:left;font-weight:600}
+.so-lab-stages li{display:flex;min-width:0}
+.so-lab-stages button{display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);padding:6px;width:100%;min-height:44px;text-align:center;font-size:14px;font-weight:600;line-height:1.25;white-space:nowrap}
+.so-lab-stages .so-step-compact,.so-lab-stages .so-step-tiny{display:none}
+.so-lab-stages .so-lab-seen{flex:none;font-size:11px}
 .so-lab-stages button[aria-current="step"]{border-color:var(--blue);color:var(--blue)}
 .so-lab-evidence{min-height:120px;padding:18px;background:#eae8df;border-radius:4px}
 .so-lab-evidence h3{font-weight:700;margin:0 0 8px}
@@ -17,7 +20,13 @@
 .so-lab-feedback{display:flex;gap:8px;color:var(--ink);padding:12px;border-inline-start:3px solid var(--blue)}
 .so-lab-feedback svg{flex:none;color:var(--blue)}
 :root[data-theme="dark"] .so-lab-evidence{background:#1c2638}
-@media(max-width:760px){.so-lab-layout{grid-template-columns:1fr}.so-lab-stages button{font-size:13px}}
+@media(max-width:760px){
+  .so-lab-layout{grid-template-columns:1fr}
+  .so-lab-stages button{font-size:12px;padding:6px 4px;gap:3px}
+  .so-lab-stages .so-step-full{display:none}
+  .so-lab-stages .so-step-compact{display:inline}
+}
+@media(max-width:360px){.so-lab-stages .so-step-compact{display:none}.so-lab-stages .so-step-tiny{display:inline}.so-lab-stages{gap:4px}.so-lab-stages button{font-size:11.5px;padding:5px 2px;gap:2px}.so-lab-stages .so-lab-seen{font-size:10px}}
 
 .so-lab-progress{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;padding:12px;border:1px solid var(--line);border-radius:4px;margin:18px 0}
 .so-lab-progress progress{grid-column:1/-1;width:100%;accent-color:var(--blue)}
