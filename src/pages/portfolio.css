@@ -198,11 +198,13 @@
 
 /* Navigation actions use intrinsic widths; the Appearance disclosure stays a
    separate panel so its inputs and reading options remain legible. */
+@media(max-width:1120px){
 .so-nav.is-open{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-start;gap:6px 8px}
 .so-nav.is-open>a{flex:0 0 auto;min-width:44px;max-width:100%;padding:8px 10px;text-align:center;justify-content:center}
 .so-nav.is-open>.so-appearance{flex:0 0 100%;margin-top:0}
 .so-nav.is-open .so-appearance summary{width:max-content;max-width:100%;justify-content:flex-start}
 .so-nav.is-open .so-appearance-panel{width:max-content;max-width:100%}
+}
 
 /* Short, unambiguous labels on small screens; full names remain in aria-label. */
 .so-action-label-compact{display:none}
