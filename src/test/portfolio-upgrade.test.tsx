@@ -9,8 +9,17 @@ describe("portfolio entry", () => {
   it("offers recruiter shortcuts, both direct résumé PDFs, and a searchable case study", () => {
     mount();
     expect(screen.getByRole("link", {name: "Get in touch"})).toHaveAttribute("href", "#contact");
-    expect(screen.getByRole("link", {name: "English"})).toHaveAttribute("href", "/cv/shalev-osher.pdf");
-    expect(screen.getByRole("link", {name: "Hebrew"})).toHaveAttribute("href", "/cv/shalev-osher-he.pdf");
+    const hero=within(document.getElementById("hero")!);
+    expect(hero.getByRole("heading",{level:1})).toHaveTextContent("I make complex systems easier to support.");
+    expect(hero.getByRole("button",{name:"View résumé"})).toBeInTheDocument();
+    expect(hero.getByRole("link",{name:"Explore my work"})).toHaveAttribute("href","#projects");
+    expect(hero.queryByRole("link",{name:"English PDF"})).not.toBeInTheDocument();
+    expect(hero.queryByRole("link",{name:"Hebrew PDF"})).not.toBeInTheDocument();
+    const downloads=within(screen.getByRole("complementary",{name:"Résumé downloads"}));
+    expect(downloads.getByRole("link",{name:"English PDF"})).toHaveAttribute("download");
+    expect(downloads.getByRole("link",{name:"Hebrew PDF"})).toHaveAttribute("download");
+    expect(screen.getByRole("link", {name: "English PDF"})).toHaveAttribute("href", "/cv/shalev-osher.pdf");
+    expect(screen.getByRole("link", {name: "Hebrew PDF"})).toHaveAttribute("href", "/cv/shalev-osher-he.pdf");
     expect(screen.getByRole("heading", {name: "Follow the incident."})).toBeInTheDocument();
     expect(screen.getByRole("button", {name: "Search"})).toBeInTheDocument();
   });

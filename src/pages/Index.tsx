@@ -149,10 +149,9 @@ export default function Index() {
       <section className="so-hero so-wrap" id="hero" aria-labelledby="so-title">
         <div className="so-hero-copy">
           <p className="so-label"><span className="so-dot" /> Shalev Osher · Technical support · IT · Infrastructure</p>
-          <h1 id="so-title">I make complex<br className="so-desktop-break" /> systems easier<br className="so-desktop-break" /> <em>to support.</em></h1>
+          <h1 id="so-title"><span>I make complex</span>{" "}<span>systems easier</span>{" "}<em>to support.</em></h1>
           <p className="so-intro">From a failed call to a production release, I trace what happened, make it understandable, and help get things working again.</p>
-          <div className="so-actions"><a className="so-button" href="#contact">Get in touch <ArrowUpRight size={17} aria-hidden="true" /></a><Resume /><a className="so-secondary" href="#projects">Explore my work <ArrowDown size={17} aria-hidden="true" /></a></div>
-          <div className="so-quick-resume" aria-label="Quick résumé downloads"><span>Download PDF:</span><a href="/cv/shalev-osher.pdf" download>English</a><a href="/cv/shalev-osher-he.pdf" download>Hebrew</a></div>
+          <div className="so-actions so-hero-actions" aria-label="Portfolio actions"><a className="so-button" href="#contact">Get in touch <ArrowUpRight size={17} aria-hidden="true" /></a><Resume /><a className="so-secondary" href="#projects">Explore my work <ArrowDown size={17} aria-hidden="true" /></a></div>
           <p className="so-recruiter-facts">5 years at Voicenter · Tier 2 technical support · MCSA &amp; Linux Essentials</p>
         </div>
         <figure className="so-portrait">

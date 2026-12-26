@@ -24,7 +24,7 @@ const resume = {
 export default function Resume() {
   const [language, setLanguage] = useState<keyof typeof resume>("en");
   const { base, direction, description, pdf, word, preview } = resume[language];
-  return <Dialog><DialogTrigger asChild><button className="so-secondary" type="button">View résumé <ArrowUpRight size={16} /></button></DialogTrigger>
+  return <Dialog><DialogTrigger asChild><button className="so-secondary" type="button">View résumé <ArrowUpRight size={16} aria-hidden="true" /></button></DialogTrigger>
     <DialogContent className="so-resume">
       <DialogTitle>Shalev Osher — résumé</DialogTitle>
       <DialogDescription lang={language} dir={direction}>{description}</DialogDescription>
