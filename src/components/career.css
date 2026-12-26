@@ -286,7 +286,8 @@
 .career-experience-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:16px}
 .career-experience-controls label{display:grid;gap:3px;flex:1 1 150px;font-size:13px;font-weight:650}
 .career-experience-controls select{background:var(--career-paper);color:var(--career-ink);border:1px solid var(--career-rule);border-radius:4px;min-height:44px;font-size:16px;padding:8px}
-.career-experience-controls button{border:1px solid var(--career-rule);border-radius:4px;min-height:44px;padding:8px;font-weight:650}
+.career-experience-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}
+.career-experience-controls button{min-width:44px;max-width:100%;border:1px solid var(--career-rule);border-radius:4px;min-height:44px;padding:8px;font-weight:650}
 .career-experience-controls p{font-size:12px;align-self:center}
 
 .career-resume-downloads{border-top:1px solid var(--career-rule);margin-top:22px;padding-top:18px}
@@ -295,4 +296,5 @@
 .career-resume-downloads>div{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .career-resume-downloads a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;gap:6px;padding:8px 11px;border:1px solid var(--career-rule);border-radius:4px;color:var(--career-blue);font-size:14px;font-weight:650}
 .career-resume-downloads a:hover{border-color:var(--career-blue);text-decoration:underline;text-underline-offset:4px}
-@media(max-width:360px){.career-resume-downloads>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.career-resume-downloads a{padding-inline:6px;font-size:13px}}
+@media(max-width:360px){.career-resume-downloads a{padding-inline:6px;font-size:13px}}
+.career-certificate-dialog>a{justify-self:start}
