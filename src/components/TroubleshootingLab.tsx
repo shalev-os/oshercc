@@ -82,12 +82,15 @@ export default function TroubleshootingLab() {
             <span className="so-step-full" aria-hidden="true">{index+1}. {item.label}</span>
             <span className="so-step-compact" aria-hidden="true">{index+1}. {shortStepLabels[item.label]??item.label}</span>
             <span className="so-step-tiny" aria-hidden="true">{index+1}. {item.label==="SIP trace"?"SIP":item.label==="Monitoring"?"Mon.":shortStepLabels[item.label]??item.label}</span>
-            {reviewed&&<span className="so-lab-seen" aria-hidden="true">✓</span>}
+            <span className="so-lab-seen" data-reviewed={reviewed} aria-hidden="true">✓</span>
           </button></li>;
         })}</ol>
         <p className="so-lab-stage-count">Evidence {stage+1} of {evidence.length} · {visited.length} reviewed</p><div className="so-lab-evidence" aria-live="polite"><h3>{current.label}</h3><p>{current.detail}</p></div>
-        {stage>0&&<button type="button" className="so-secondary" onClick={()=>move(stage-1)}><ChevronLeft size={18} aria-hidden="true"/> Previous evidence</button>}
-        {stage < evidence.length - 1 ? <button type="button" className="so-button" onClick={() => move(stage + 1)}>Next evidence <ChevronRight size={18} aria-hidden="true" /></button> : <fieldset>
+        <div className="so-lab-navigation" role="group" aria-label="Evidence navigation">
+          {stage>0&&<button type="button" className="so-secondary" aria-label="Previous evidence" onClick={()=>move(stage-1)}><ChevronLeft size={18} aria-hidden="true"/> <span>Previous<span className="so-lab-nav-detail"> evidence</span></span></button>}
+          {stage < evidence.length - 1 && <button type="button" className="so-button" aria-label="Next evidence" onClick={() => move(stage + 1)}><span>Next<span className="so-lab-nav-detail"> evidence</span></span> <ChevronRight size={18} aria-hidden="true" /></button>}
+        </div>
+        {stage === evidence.length - 1 && <fieldset>
           <legend>What is the best next action?</legend>
           {visited.length<evidence.length&&<p className="so-lab-note">Review every evidence step before choosing an action.</p>}
           <button type="button" className="so-secondary" aria-expanded={showHint} onClick={()=>setShowHint(!showHint)}>{showHint?"Hide hint":"Show hint"}</button>

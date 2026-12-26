@@ -4,15 +4,18 @@
 .so-lab-note{font-size:13px;opacity:.82;margin-top:18px}
 .so-lab-card{display:grid;align-content:start;gap:18px;padding:clamp(16px,3vw,30px);border:1px solid var(--line);border-radius:4px;min-width:0}
 .so-lab-card-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-.so-lab-card-title button{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 9px;border:1px solid var(--line)}
-.so-lab-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:6px}
-.so-lab-stages li{display:flex;min-width:0}
-.so-lab-stages button{display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);padding:6px;width:100%;min-height:44px;text-align:center;font-size:14px;font-weight:600;line-height:1.25;white-space:nowrap}
+.so-lab-card-title button{display:flex;flex:0 0 auto;min-width:44px;align-items:center;gap:6px;min-height:44px;padding:4px 9px;border:1px solid var(--line)}
+.so-lab-stages{display:flex;flex-wrap:wrap;align-items:center;list-style:none;padding:0;margin:0;gap:6px}
+.so-lab-stages li{display:flex;flex:0 0 auto;min-width:44px;max-width:100%}
+.so-lab-stages button{display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);padding:6px;min-width:44px;max-width:100%;width:auto;min-height:44px;text-align:center;font-size:14px;font-weight:600;line-height:1.25;white-space:nowrap}
 .so-lab-stages .so-step-compact,.so-lab-stages .so-step-tiny{display:none}
 .so-lab-stages .so-lab-seen{flex:none;font-size:11px}
+.so-lab-seen[data-reviewed=false]{visibility:hidden}
 .so-lab-stages button[aria-current="step"]{border-color:var(--blue);color:var(--blue)}
 .so-lab-evidence{min-height:120px;padding:18px;background:#eae8df;border-radius:4px}
 .so-lab-evidence h3{font-weight:700;margin:0 0 8px}
+.so-lab-navigation{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.so-lab-navigation>button,.so-lab fieldset>button{flex:0 0 auto;width:auto;min-width:44px;max-width:100%;justify-self:start;justify-content:center;padding-inline:10px}
 .so-lab fieldset{display:grid;gap:10px}
 .so-lab legend{font-weight:700;margin-bottom:8px}
 .so-lab fieldset label{display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:8px;border:1px solid var(--line)}
@@ -33,3 +36,5 @@
 .so-lab-stage-count{font:600 12px/1.4 ui-monospace,monospace}
 .so-lab-seen{color:var(--blue)}
 .so-lab fieldset label:has(input:disabled){opacity:.68}
+
+@media(max-width:540px){.so-lab-navigation .so-lab-nav-detail{display:none}}
