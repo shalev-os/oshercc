@@ -92,6 +92,8 @@ try{
       const selector='button,summary,a[href],[role=button],[role=option],input[type=checkbox],input[type=radio],select';
       const controls=[...root.querySelectorAll(selector)].filter(e=>{
         const r=e.getBoundingClientRect();const cs=getComputedStyle(e);
+        const closed=e.closest('details:not([open])');
+        if(closed&&e!==closed.querySelector(':scope > summary')&&!closed.querySelector(':scope > summary')?.contains(e))return false;
         return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none'&&
           !e.closest('[inert],[aria-hidden=true]')&&!e.matches('.so-skip');
       });
@@ -117,6 +119,13 @@ try{
       }
       return {controls:results,viewportWidth:innerWidth};
     })()`);
+    if(state==="page-header"||state==="expanded navigation and appearance"){
+      for(const c of inspected.controls.filter(c=>["Work","Appearance"].includes(c.label))){
+        assert(c.width>=43.5&&c.height>=43.5,"Header target below 44px: "+name+" "+c.label+" "+c.width+"×"+c.height);
+        assert(c.left>=-1&&c.right<=inspected.viewportWidth+1,"Header target outside viewport");
+        assert(c.hitsCenter&&c.centerInViewport,"Header target obscured: "+name+" "+c.label);
+      }
+    }
     controlAudits.push({name,state,...inspected});
     await writeFile(join(outputs,"button-audit-results.json"),JSON.stringify(controlAudits,null,2)+"\n");
     console.log("BUTTON AUDIT "+name+" "+state+": "+JSON.stringify(inspected));

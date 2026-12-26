@@ -186,6 +186,7 @@
 /* Keep isolated actions comfortably tappable without enlarging the text itself. */
 .so-site :is(.so-brand,.so-header-github,.so-text-link,.so-email,.so-hero-rail a,.so-footer div div a){min-height:44px;min-width:44px}
 .so-phone a,.so-nav a{display:inline-flex;align-items:center;min-height:44px}
+@media(min-width:681px){.so-nav a{min-width:44px;justify-content:center}}
 .so-site .so-theme-picker,.so-appearance summary{min-height:44px}
 /* Portal dialogs: reserve an independent close target and safe viewport gutters. */
 :is(.so-resume,.career-certificate-dialog)[role="dialog"]{max-width:none;max-height:calc(100dvh - 24px);overflow:auto;border-radius:8px;overscroll-behavior:contain}
