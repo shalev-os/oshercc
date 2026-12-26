@@ -20,7 +20,7 @@ const server=createServer(async(req,res)=>{
 await new Promise((resolve,reject)=>server.once("error",reject).listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const profile=await mkdtemp(join(tmpdir(),"osher-dashboard-touch-"));
-const browser=spawn(chrome,["--headless=new","--no-sandbox","--disable-gpu","--no-first-run","--disable-dev-shm-usage","--remote-debugging-pipe","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
+const browser=spawn(chrome,["--headless=new","--no-sandbox","--disable-gpu","--no-first-run","--disable-dev-shm-usage","--remote-debugging-pipe","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let diagnostics="";
 browser.stderr.on("data",chunk=>{diagnostics=(diagnostics+chunk.toString()).slice(-2500);});
@@ -86,6 +86,7 @@ try{
       ready=await evaluate(`document.documentElement.dataset.theme===${JSON.stringify(theme)} && document.querySelectorAll("#events .event-inspect").length>0`).catch(()=>false);
       if(ready)break;await sleep(100);
     }
+    if(!ready){console.error("DEMO READY STATE",await evaluate('JSON.stringify({href:location.href,theme:document.documentElement.dataset.theme,status:document.readyState,events:document.querySelectorAll("#events .event-inspect").length,body:document.body?.innerText?.slice(0,180)})').catch(String));}
     assert(ready,"Demo did not render "+width+" "+theme);
     assert.equal(await evaluate('document.querySelector("#environment-label").textContent'),"DEMO","Review must only use sample data");
     await settle();
@@ -119,5 +120,7 @@ try{
   }
   console.log("Dashboard touch review passed in 8 viewport/theme combinations and 5 scenarios each.");
 }finally{
-  browser.kill();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true});
+  const exited=browser.exitCode!==null ? Promise.resolve() : new Promise(r=>browser.once("exit",r));
+  browser.kill();await exited;await new Promise(r=>server.close(r));
+  await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:150});
 }
