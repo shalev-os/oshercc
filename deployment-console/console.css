@@ -101,22 +101,22 @@ a{color:var(--accent)}
 a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .release{font-family:var(--mono)}
 .site-card{display:flex;flex-direction:column}
-.site-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.5rem;margin-top:auto}
-.site-actions .workflow,.site-actions button{display:grid;place-items:center;width:100%;min-height:2.75rem;padding:.4rem;text-align:center;font-size:.875rem}
-.site-actions .workflow{grid-column:1;border:1px solid var(--line);background:var(--panel);text-decoration:none}
+.site-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:.5rem;margin-top:auto;min-width:0}
+.site-actions .workflow,.site-actions button{display:inline-flex;align-items:center;justify-content:center;flex:0 1 auto;width:auto;max-width:100%;min-width:44px;min-height:2.75rem;padding:.4rem .75rem;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:.875rem}
+.site-actions .workflow{border:1px solid var(--line);background:var(--panel);text-decoration:none}
 .site-actions .workflow:hover{border-color:var(--accent);background:var(--selected)}
 .site-actions .deploy-workflow[hidden]{display:none}
-.site-actions .deploy-workflow:not([hidden]){grid-column:2;border-color:var(--accent);background:var(--accent);color:white}
+.site-actions .deploy-workflow:not([hidden]){border-color:var(--accent);background:var(--accent);color:white}
 .site-actions .deploy-workflow:hover{background:#1734b9}
-.site-actions .deploy-workflow-note{grid-column:1/-1;margin:.4rem 0 0;font-size:.8125rem;line-height:1.4}
+.site-actions .deploy-workflow-note{flex-basis:100%;margin:.4rem 0 0;font-size:.8125rem;line-height:1.4}
 .manual-deployment:not([hidden]){display:contents}
-.manual-deployment button{grid-column:2;border-color:var(--accent);background:var(--accent);color:white}
+.manual-deployment button{border-color:var(--accent);background:var(--accent);color:white}
 .manual-deployment button:hover:not(:disabled){background:#1734b9}
 .manual-deployment button:disabled{cursor:default;opacity:.6}
-.manual-deployment p{grid-column:1/-1;order:-1;margin:0;font-size:.875rem;overflow-wrap:anywhere}
+.manual-deployment p{flex-basis:100%;order:-1;margin:0;font-size:.875rem;overflow-wrap:anywhere}
 .manual-deployment p:not(:empty){margin-bottom:.5rem}
 .soc-overview .security-card{display:flex;flex-direction:column;align-items:flex-start}
-.soc-overview .security-card button{width:100%;min-height:2.75rem;margin-top:auto}
+.soc-overview .security-card button{width:auto;max-width:100%;min-height:2.75rem;margin-top:auto;align-self:flex-start}
 .soc-overview strong{display:block;margin-top:.75rem;color:var(--accent);font:700 1.7rem var(--mono)}
 .soc-alerts{margin-top:1rem}
 .soc-alerts h3{margin:0}
@@ -288,7 +288,7 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
   .site-card .site-actions{align-self:end}
   .security-grid .security-card{grid-row:span 3;row-gap:0;align-items:start}
   .soc-overview .security-card{grid-row:span 4;justify-items:start}
-  .soc-overview .security-card button{align-self:stretch;margin-top:0}
+  .soc-overview .security-card button{align-self:start;justify-self:start;margin-top:0}
   .host-grid article.host-card{grid-row:span 3}
 }
 
@@ -387,9 +387,9 @@ body:has(.mobile-navigation[open]){overflow:hidden}
   .metrics{gap:.45rem;padding:.65rem .75rem;text-align:start}
   .metrics-secondary{padding-top:.4rem}
   .hero #demo-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin:0}
-  .hero .scenario-options{display:flex;overflow:auto;gap:.35rem;padding:0 0 .2rem;scrollbar-color:#a8b4db transparent}
+  .hero .scenario-options{display:flex;flex-wrap:wrap;gap:.35rem;padding:0 0 .2rem;min-width:0}
   #demo-controls #scenario-description{color:var(--muted);font-size:.78rem}
-  #demo-controls button{flex:none;min-height:2.75rem;font-size:.72rem;color:var(--ink);background:#fff;border-color:#a3aec0}
+  #demo-controls button{flex:0 1 auto;max-width:100%;min-height:2.75rem;font-size:.72rem;color:var(--ink);background:#fff;border-color:#a3aec0}
   #demo-controls button[aria-pressed="true"]{background:#e9eeff;color:#193ab9;border-color:#aab9ff}
   .attention-summary{
     display:grid;grid-template-columns:2.1rem minmax(0,1fr);gap:.05rem .65rem;align-items:center;
@@ -566,10 +566,10 @@ body:has(.mobile-navigation[open]){overflow:hidden}
 #private-backup-status [data-tone="warn"]{color:var(--warning)}
 #private-backup-status [data-tone="error"]{color:var(--error)}
 #private-backup-status .private-interface-open{min-height:44px;display:grid;place-items:center}
-.private-interface-actions{display:flex;flex-wrap:wrap;gap:.4rem}
-.private-interface-actions a{font-size:.82rem;text-decoration:none;border:1px solid var(--control-line);border-radius:var(--button-radius);padding:.4rem .72rem;background:var(--surface);color:var(--ink)}
+.private-interface-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;min-width:0}
+.private-interface-actions a{flex:0 1 auto;max-width:100%;font-size:.82rem;text-decoration:none;border:1px solid var(--control-line);border-radius:var(--button-radius);padding:.4rem .72rem;background:var(--surface);color:var(--ink)}
 .private-interface-actions .private-interface-open{color:var(--accent);background:var(--selected);border-color:#b5c3fa;font-weight:650}
-@media(max-width:650px){.private-interface-actions{flex-basis:100%}.private-interface-actions a{flex:1 0 auto;text-align:center}}
+@media(max-width:650px){.private-interface-actions{flex-basis:100%}.private-interface-actions a{text-align:center;justify-content:center}}
 
 @keyframes mobile-nav-arrive{from{transform:translateX(12px);opacity:.84}to{transform:translateX(0);opacity:1}}
 
@@ -583,8 +583,7 @@ body:has(.mobile-navigation[open]){overflow:hidden}
 .continuity-card dd[data-tone="ok"]{color:var(--green)}
 .continuity-card dd[data-tone="warn"]{color:var(--warning)}
 .continuity-card dd[data-tone="error"]{color:var(--error)}
-.continuity-card button{margin-top:.55rem;min-height:44px}
-@media(max-width:650px){.continuity-card button{width:100%}}
+.continuity-card button{margin-top:.55rem;min-height:44px;max-width:100%}
 
 /* Keep compact desktop controls; provide full-height touch targets only in
    the existing mobile layout and coarse-pointer landscape variant. */
