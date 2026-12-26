@@ -52,8 +52,32 @@ try{
   ({sessionId}=await cdp("Target.attachToTarget",{targetId,flatten:true},false));
   async function evaluate(expression){const result=await cdp("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});if(result.exceptionDetails)throw new Error(result.exceptionDetails.text);return result.result.value;}
   await cdp("Page.enable");
-  const viewports=[{width:320,height:780,mobile:true,theme:"dark"},{width:390,height:844,mobile:true,theme:"dark"},{width:393,height:852,mobile:true,theme:"dark"},{width:1440,height:900,mobile:false,theme:"dark"},{width:1440,height:900,mobile:false,theme:"light"}];
+  const viewports=["dark","light"].flatMap(theme=>[{width:320,height:780,mobile:true,theme},{width:390,height:844,mobile:true,theme},{width:393,height:852,mobile:true,theme},{width:1440,height:900,mobile:false,theme}]);
   const results=[];
+  const labResults=[],paletteResults=[];
+  const settle=()=>evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+  const key=async (key,windowsVirtualKeyCode)=>{await cdp("Input.dispatchKeyEvent",{type:"keyDown",key,code:key,windowsVirtualKeyCode});await cdp("Input.dispatchKeyEvent",{type:"keyUp",key,code:key,windowsVirtualKeyCode});};
+  const stepNames=[["Ticket","SIP trace","Configuration"],["Ticket","Delivery log","Configuration"],["Ticket","Monitoring","Query plan"]];
+  function paletteCheckExpression(){return `(()=>{
+    const d=document.querySelector('.so-command-dialog'),root=document.querySelector('.so-site'),selected=d.querySelector('[cmdk-item][data-selected=true]'), input=d.querySelector('[cmdk-input]'), list=d.querySelector('[cmdk-list]');
+    const r=d.getBoundingClientRect(), css=getComputedStyle(d), st=getComputedStyle(selected), siteStyle=getComputedStyle(root);
+    const probe=document.createElement('span');probe.style.backgroundColor='color-mix(in srgb,var(--blue) 16%,var(--paper))';d.append(probe);const expected=getComputedStyle(probe).backgroundColor;probe.remove();
+    const can=document.createElement('canvas');can.width=can.height=1;const ctx=can.getContext('2d');
+    const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);};
+    const lum=color=>rgb(color).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+    return {selected:selected.textContent.trim(),background:css.backgroundColor,expectedBackground:siteStyle.backgroundColor,foreground:css.color,expectedForeground:siteStyle.color,selectedBackground:st.backgroundColor,expectedSelected:expected,selectedText:st.color,selectedBorder:st.borderTopColor,expectedBorder:siteStyle.getPropertyValue('--blue').trim(),contrast:ratio(st.color,st.backgroundColor),inputSize:parseFloat(getComputedStyle(input).fontSize),bounds:{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height},viewport:{width:innerWidth,height:innerHeight},listScroll:list.scrollWidth,listWidth:list.clientWidth};
+  })()`;}
+  function checkPalette(p){
+    assert.equal(p.background,p.expectedBackground,"Search dialog does not use the site background");
+    assert.equal(p.foreground,p.expectedForeground,"Search dialog does not use site foreground");
+    assert.equal(p.selectedBackground,p.expectedSelected,"Search selection does not use portfolio blue tint");
+    assert.equal(p.selectedText,p.expectedForeground,"Search selection text does not use site foreground");
+    assert(p.contrast>=4.5,"Search selection text fails contrast");
+    assert(p.inputSize>=16,"Mobile input text too small");
+    assert(p.bounds.x>=-1&&p.bounds.right<=p.viewport.width+1&&p.bounds.y>=-1&&p.bounds.bottom<=p.viewport.height+1,"Search dialog exceeds the viewport");
+    assert(p.listScroll<=p.listWidth+1,"Search list has horizontal clipping");
+  }
   for(const {width,height,mobile,theme} of viewports){
     await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:theme}]});
@@ -87,6 +111,71 @@ try{
     assert.deepEqual(model.downloadLinks,[{text:"English PDF",href:"/cv/shalev-osher.pdf",download:true},{text:"Hebrew PDF",href:"/cv/shalev-osher-he.pdf",download:true}]);
     if(width===390){await evaluate("document.querySelector('.career-resume-downloads').scrollIntoView({block:'center',behavior:'instant'})");await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");await writeFile(join(outputs,name+"-resume.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
     console.log("PASS "+name);
+    for(let scenario=0;scenario<3;scenario++){
+      await evaluate(`(()=>{const s=document.querySelector('#lab select');s.value=${scenario};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await settle();
+      await evaluate("document.querySelector('.so-lab-stages').scrollIntoView({block:'center',behavior:'instant'})");
+      await settle();
+      const measureLab=()=>evaluate(`(()=>{
+        const lab=document.querySelector('#lab .so-lab-card'),top=document.querySelector('.so-back-top'),next=[...lab.querySelectorAll('button')].find(b=>b.textContent.includes('Next evidence'));
+        const rect=e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
+        return {viewport:innerWidth,cardWidth:lab.clientWidth,cardScroll:lab.scrollWidth,topPosition:top?getComputedStyle(top).position:null,topInFooter:Boolean(top?.closest('footer')),next:next?rect(next):null,steps:[...lab.querySelectorAll('.so-lab-stages button')].map(b=>{const label=[...b.querySelectorAll('.so-step-full,.so-step-compact')].find(e=>getComputedStyle(e).display!=='none');const range=document.createRange();range.selectNodeContents(label);const reviewed=b.querySelector('.so-lab-seen');return {name:b.getAttribute('aria-label'),label:label.textContent.trim(),rect:rect(b),labelRect:rect(label),lineBoxes:range.getClientRects().length,client:b.clientWidth,scroll:b.scrollWidth,reviewed:reviewed?rect(reviewed):null}})};
+      })()`);
+      const initial=await measureLab();
+      if(mobile){await writeFile(join(outputs,name+"-lab-"+(scenario+1)+".png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
+      function checkLab(model,reviewedAll){
+        assert.equal(model.steps.length,3);
+        assert(model.cardScroll<=model.cardWidth+1,"Lab card horizontally overflows");
+        if(mobile){assert.equal(model.topPosition,"static","Mobile Top must never float over lab controls");assert(model.topInFooter);}
+        for(let n=0;n<3;n++){
+          const b=model.steps[n],first=model.steps[0];
+          assert.equal(b.name,(n+1)+". "+stepNames[scenario][n]+(reviewedAll||n===0?", reviewed":""));
+          assert(b.rect.height>=44,"Lab tap target below 44px");
+          assert(Math.abs(b.rect.height-first.rect.height)<1&&Math.abs(b.rect.y-first.rect.y)<1&&Math.abs(b.rect.width-first.rect.width)<1,"Lab buttons unequal");
+          assert(b.lineBoxes===1,"Lab label wraps");
+          assert(b.scroll<=b.client+1&&b.labelRect.x>=b.rect.x-1&&b.labelRect.right<=b.rect.right+1,"Lab label clipped");
+          if(b.reviewed)assert(b.reviewed.right<=b.rect.right+1,"Reviewed mark clipped");
+        }
+      }
+      labResults.push({width,theme,scenario,initial});
+      console.log("LAB MEASURE "+name+" scenario "+(scenario+1)+": "+JSON.stringify(initial));
+      checkLab(initial,false);
+      // Verify the Next evidence target is actually hit-testable, not covered by Top or the header.
+      await evaluate(`(()=>{const b=[...document.querySelectorAll('#lab button')].find(b=>b.textContent.includes('Next evidence'));b.scrollIntoView({block:'center',behavior:'instant'});})()`);
+      await settle();
+      const nextHit=await evaluate(`(()=>{const b=[...document.querySelectorAll('#lab button')].find(b=>b.textContent.includes('Next evidence'));const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()`);
+      assert(nextHit,"Next evidence is obstructed");
+      for(let index=1;index<=2;index++){await evaluate(`document.querySelectorAll('.so-lab-stages button')[${index}].click()`);await settle();}
+      const reviewed=await measureLab();checkLab(reviewed,true);labResults.at(-1).reviewed=reviewed;
+      await writeFile(join(outputs,"lab-results.json"),JSON.stringify(labResults,null,2)+"\n");
+      console.log("LAB PASS "+name+" scenario "+(scenario+1));
+    }
+    // Open the actual Search control and ensure command keyboard navigation still changes selection.
+    await evaluate("document.querySelector('.so-search-button').click()");
+    await sleep(250);await settle();
+    const first=await evaluate("document.querySelector('.so-command-dialog [cmdk-item][data-selected=true]').textContent.trim()");
+    await key("ArrowDown",40);await settle();
+    const moved=await evaluate("document.querySelector('.so-command-dialog [cmdk-item][data-selected=true]').textContent.trim()");
+    assert.notEqual(moved,first,"Search keyboard navigation did not move selection");
+    await cdp("Input.insertText",{text:"Troubleshooting method"});await settle();
+    const palette=await evaluate(paletteCheckExpression());
+    assert.equal(palette.selected,"Troubleshooting method");
+    paletteResults.push({width,theme,palette});
+    console.log("PALETTE MEASURE "+name+": "+JSON.stringify(palette));
+    await writeFile(join(outputs,name+"-search.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));
+    checkPalette(palette);
+    if(width===390){
+      // Simulate a short iPhone viewport (e.g. keyboard present), with the dialog still open.
+      await cdp("Emulation.setDeviceMetricsOverride",{width,height:430,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});await settle();
+      const compact=await evaluate(paletteCheckExpression());checkPalette(compact);
+      paletteResults.at(-1).shortViewport=compact;
+      await writeFile(join(outputs,name+"-search-short.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));
+      await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
+    }
+    await writeFile(join(outputs,"palette-results.json"),JSON.stringify(paletteResults,null,2)+"\n");
+    await key("Escape",27);await sleep(250);
+    assert(await evaluate("!document.querySelector('.so-command-dialog')"),"Search Escape did not close the dialog");
+    console.log("PALETTE PASS "+name);
   }
   await writeFile(join(outputs,"layout-results.json"),JSON.stringify(results,null,2)+"\n");
 }finally{

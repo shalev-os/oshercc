@@ -3,7 +3,7 @@
 @media(max-width:680px){.so-header-inner{gap:8px}.so-theme-picker{height:40px;font-size:16px}}
 :root[data-theme="dark"]{color-scheme:dark;scrollbar-color:#61718f transparent}
 :root[data-theme="dark"] *::-webkit-scrollbar-thumb{background-color:#61718f}
-:root[data-theme="dark"] .so-site{--paper:#111827;--ink:#edf1fa;--blue:#a5b8ff;--line:#42506a}
+:root[data-theme="dark"] :is(.so-site,.so-command-dialog){--paper:#111827;--ink:#edf1fa;--blue:#a5b8ff;--line:#42506a}
 :root[data-theme="dark"] :is(.so-about,.career-education){background:#1c2638}
 :root[data-theme="dark"] :is(.so-label,.so-intro,.so-hero-rail,.so-capabilities article>span,.so-capabilities small,.so-capabilities p,.selected-work__description,.selected-work__intro>p:last-child,.career-certificate-dialog p){color:#b9c5dc}
 :root[data-theme="dark"] .so-contact{background:#151d31}
@@ -95,3 +95,5 @@
   background-color: #1c2638;
   border-color: #61718f;
 }
+
+:root[data-theme="dark"] .so-command-overlay{background:rgb(8 13 24 / .74)}

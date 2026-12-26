@@ -35,3 +35,21 @@ it("switches between integration and database incidents and clears previous choi
   fireEvent.click(screen.getByRole("radio", {name: /Reproduce the query safely/}));
   expect(screen.getByRole("status")).toHaveTextContent("Correct.");
 });
+
+it("keeps complete accessible step names and reviewed status while showing compact mobile labels", () => {
+  render(<TroubleshootingLab />);
+  const scenarios=[["Ticket","SIP trace","Configuration"],["Ticket","Delivery log","Configuration"],["Ticket","Monitoring","Query plan"]];
+  scenarios.forEach((labels,index)=>{
+    fireEvent.change(screen.getByRole("combobox",{name:"Choose an incident"}),{target:{value:String(index)}});
+    const controls=screen.getByRole("list",{name:"Investigation steps"});
+    expect(controls.querySelectorAll("button")).toHaveLength(3);
+    labels.forEach((label,step)=>{
+      const button=controls.querySelectorAll("button")[step];
+      expect(button).toHaveAttribute("aria-label",`${step+1}. ${label}${step===0?", reviewed":""}`);
+      expect(button.querySelector(".so-step-compact")).toBeInTheDocument();
+    });
+    fireEvent.click(controls.querySelectorAll("button")[2]);
+    expect(controls.querySelectorAll("button")[2]).toHaveAttribute("aria-current","step");
+    expect(controls.querySelectorAll("button")[2]).toHaveAttribute("aria-label",`3. ${labels[2]}, reviewed`);
+  });
+});
