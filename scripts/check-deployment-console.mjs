@@ -107,7 +107,7 @@ assert.match(touchRules[1], /max-width:650px/);
 assert.match(touchRules[1], /pointer:coarse/);
 assert.match(touchRules[2], /main button,main select,main summary\{min-height:44px\}/);
 assert.match(touchRules[2], /main button\{min-width:44px\}/);
-assert.match(touchRules[2], /\.site-card \.mobile-site-details\{min-height:44px\}/);
+assert.match(touchRules[2], /\.site-card \.mobile-site-details,\.log-controls select\{min-height:44px\}/);
 const html = await readFile(new URL("index.html", root), "utf8");
 const dom = new JSDOM(html, {
   pretendToBeVisual: true,
