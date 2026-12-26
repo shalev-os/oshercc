@@ -175,12 +175,12 @@ meter::-moz-meter-bar{background:var(--accent);border-radius:var(--control-radiu
 .event-row-actions,.event-row-navigation{grid-column:1/-1;align-items:center}
 .event-row-actions button,.event-row-navigation button{font-size:.875rem;padding:.35rem .6rem}
 .event-row-actions>span,.event-row-navigation span{color:var(--muted);font-size:.875rem}
-.event-row-actions>span:empty{display:none}
+.event-row-actions>span:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .event-row-actions button{flex:0 0 auto;max-width:100%;overflow-wrap:anywhere}
 .event-action-short{display:none}
 @media(max-width:650px),(max-device-width:650px) and (hover:none) and (pointer:coarse),(max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse){
-  .event-row-actions{gap:.375rem}
-  .event-row-actions button{padding-inline:.4rem}
+  .event-row-actions{gap:.25rem}
+  .event-row-actions button{padding-inline:.35rem}
   .event-action-full{display:none}
   .event-action-short{display:inline}
 }
