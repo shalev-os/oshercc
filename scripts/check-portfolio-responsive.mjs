@@ -202,9 +202,9 @@ try{
       assert(!section.lowTargets.length,name+" undersized targets in "+selector+": "+JSON.stringify(section.lowTargets));
     }
     await compactGroup(name,".so-hero-actions",":scope > a,:scope > button",3,true);
-    await compactGroup(name,".so-role-options",":scope > button",4,width>=390);
+    await compactGroup(name,".so-role-options",":scope > button",4,true);
     await compactGroup(name,".so-brief-actions",":scope > button",3,true);
-    await compactGroup(name,".so-method-grid ol","li>button",4,false);
+    await compactGroup(name,".so-method-grid ol","li>button",4,mobile);
     await compactGroup(name,".career-experience-actions",":scope > button",2,true);
     await compactGroup(name,".career-resume-downloads>div",":scope > a",2,true);
     await compactGroup(name,".so-contact-actions",":scope > button",3,true);
@@ -250,11 +250,11 @@ try{
     entry.interactions.push("Career filter and expansion");
     await scrollTo("#contact");
     await enter('#contact input[name="name"]',"QA Tester");await enter('#contact input[name="email"]',"qa@example.invalid");await enter('#contact textarea',"Synthetic portfolio QA enquiry");
-    await evaluate("[...document.querySelectorAll('#contact button')].find(b=>b.textContent==='Preview draft').click()");await settle();
+    await click('#contact button[aria-label="Preview draft"]');
     assert(await evaluate("document.querySelector('.so-draft-preview').textContent.includes('Synthetic portfolio QA enquiry')"));
     await shot(name+"-audit-contact-preview");
     await auditControls(name,"contact preview",".so-draft-preview");
-    await evaluate("[...document.querySelectorAll('#contact button')].find(b=>b.textContent==='Clear form').click()");await settle();
+    await click('#contact button[aria-label="Clear form"]');
     assert.equal(await evaluate("document.querySelector('#contact input[name=name]').value"),"");
     entry.interactions.push("Contact draft preview/reset (no send)");
     // Menu and appearance: System must follow emulated theme, explicit switch must return.

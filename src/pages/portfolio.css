@@ -203,3 +203,11 @@
 .so-nav.is-open>.so-appearance{flex:0 0 100%;margin-top:0}
 .so-nav.is-open .so-appearance summary{width:max-content;max-width:100%;justify-content:flex-start}
 .so-nav.is-open .so-appearance-panel{width:max-content;max-width:100%}
+
+/* Short, unambiguous labels on small screens; full names remain in aria-label. */
+.so-action-label-compact{display:none}
+@media(max-width:540px){
+  .so-action-label-full{display:none}
+  .so-action-label-compact{display:inline}
+  .so-role-options button,.so-brief-actions button,.so-method-grid button,.so-contact-actions>button{padding-inline:8px;gap:5px}
+}
