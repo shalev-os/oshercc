@@ -305,6 +305,34 @@ try{
     for(let attempt=0;attempt<40&&await evaluate("Boolean(document.querySelector('.career-certificate-dialog'))");attempt++)await sleep(50);
     assert(!await evaluate("Boolean(document.querySelector('.career-certificate-dialog'))"),"Certificate did not close via Escape");
     entry.interactions.push("Bilingual résumé and credential dialogs/Escape");
+    if(width===320){
+      // Reading preferences must affect portal dialogs and remain usable at the narrowest viewport.
+      if(mobile)await click("#so-menu-toggle");
+      await click(".so-appearance summary");
+      for(let n=1;n<=3;n++)await click(".so-preferences fieldset label:nth-of-type("+n+")");
+      await click(".so-appearance summary");
+      if(mobile)await click("#so-menu-toggle");
+      assert(await evaluate("document.documentElement.dataset.portfolioContrast==='high'&&document.documentElement.dataset.portfolioText==='large'&&document.documentElement.dataset.portfolioMotion==='reduced'"));
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('#contact .so-label')).color"),"rgb(255, 255, 255)","Contact label lost stronger contrast");
+      assert.equal(await evaluate("document.documentElement.scrollWidth"),width,"Reading preferences caused horizontal overflow");
+      await click(".so-hero-actions button");
+      await settle();
+      const preferred=await evaluate("(()=>{const e=document.querySelector('.so-resume'),cs=getComputedStyle(e);return {background:cs.backgroundColor,animation:cs.animationName,width:e.clientWidth,scroll:e.scrollWidth}})()");
+      assert.equal(preferred.background,theme==="dark"?"rgb(8, 11, 16)":"rgb(255, 255, 255)","Résumé portal did not adopt stronger contrast");
+      assert.equal(preferred.animation,"none","Reduced motion did not disable portal animation");
+      assert(preferred.scroll<=preferred.width+1,"Large-reading résumé portal overflows");
+      await key("Escape",27);
+      for(let attempt=0;attempt<40&&await evaluate("Boolean(document.querySelector('.so-resume'))");attempt++)await sleep(50);
+      assert(!await evaluate("Boolean(document.querySelector('.so-resume'))"));
+      if(mobile)await click("#so-menu-toggle");
+      await click(".so-appearance summary");
+      await click(".so-preferences fieldset button");
+      await click(".so-appearance summary");
+      if(mobile)await click("#so-menu-toggle");
+      assert(await evaluate("document.documentElement.dataset.portfolioContrast==='standard'&&document.documentElement.dataset.portfolioText==='standard'&&document.documentElement.dataset.portfolioMotion==='system'"));
+      entry.interactions.push("Narrow high-contrast, larger-text and reduced-motion portal checks");
+    }
+
     auditResults.push(entry);await writeFile(join(outputs,"full-audit-results.json"),JSON.stringify(auditResults,null,2)+"\n");
     console.log("FULL AUDIT "+name+": "+JSON.stringify(entry));
   }
