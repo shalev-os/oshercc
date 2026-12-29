@@ -341,3 +341,5 @@
 .so-project-case dt{font-weight:700}
 .so-project-case dd{margin:0 0 6px}
 .so-project-filters button{min-width:44px}
+
+.selected-work__project:target{outline:2px solid var(--blue);outline-offset:2px}

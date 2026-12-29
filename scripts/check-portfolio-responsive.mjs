@@ -186,7 +186,7 @@ try{
   async function auditPortfolio({width,height,mobile,theme},name){
     const entry={width,height,theme,sections:[],interactions:[],modals:[]};
     // Measure each visible public section, and every rendered interactive target.
-    const sections=["#hero","#role-fit","#projects","#lab","#about","#method","#faq","#experience","#education","#contact",".so-footer"];
+    const sections=["#hero","#role-fit","#projects","#lab","#about","#method","#faq","#work-samples","#experience","#education","#contact",".so-footer"];
     for(const selector of sections){
       await scrollTo(selector);
       if(mobile||width===1440)await shot(name+"-audit-"+selector.replace(/^[#.]/,""));
@@ -221,7 +221,7 @@ try{
     await click(".so-evidence-top button");
     assert(await evaluate("document.querySelector('.so-recruiter-brief').textContent.includes('Selected evidence')"));
     await shot(name+"-audit-evidence");
-    await compactGroup(name,".so-brief-actions",":scope > button",5,true);
+    await compactGroup(name,".so-brief-actions",":scope > button",6,true);
     await auditControls(name,"recruiter brief",".so-recruiter-brief");
     await evaluate("[...document.querySelectorAll('.so-evidence-tools button')].find(b=>b.textContent.includes('Reset filters')).click()");
     await settle();
@@ -240,6 +240,16 @@ try{
     assert(await evaluate("document.querySelector('.so-faq-grid details:first-child').open"));
     await click(".so-faq-grid details:first-child summary");
     entry.interactions.push("Method and FAQ");
+    await scrollTo("#work-samples");
+    await select("#work-samples select","Application support");
+    assert.equal(await evaluate("document.querySelectorAll('.so-sample-tabs button').length"),2);
+    await click(".so-sample-tabs button:nth-child(2)");
+    assert(await evaluate("document.querySelector('#sample-title').textContent.includes('SQL')"));
+    await compactGroup(name,".so-sample-actions",":scope > button",4,true);
+    await auditControls(name,"synthetic sample workspace","#work-samples");
+    await click("#work-samples .so-sample-controls button");
+    assert.equal(await evaluate("document.querySelectorAll('.so-sample-tabs button').length"),8);
+    entry.interactions.push("Synthetic work sample selection, area filter and reset");
     await scrollTo("#experience");await select("#experience select","Voicenter");
     assert.equal(await evaluate("document.querySelectorAll('#experience .career-role').length"),3);
     await evaluate("[...document.querySelectorAll('#experience button')].find(b=>b.textContent.includes('Expand visible')).click()");await settle();
@@ -284,14 +294,16 @@ try{
     assert(await evaluate("document.querySelector('.so-resume a[href*=\".docx\"]').hasAttribute('download')"));
     await auditControls(name,"resume dialog",".so-resume");
     await click(".so-resume-languages button[lang=en]");
-    await key("Escape",27);await sleep(250);
-    assert(!await evaluate("document.querySelector('.so-resume')"));
+    await key("Escape",27);
+    for(let attempt=0;attempt<40&&await evaluate("Boolean(document.querySelector('.so-resume'))");attempt++)await sleep(50);
+    assert(!await evaluate("Boolean(document.querySelector('.so-resume'))"),"Résumé did not close via Escape");
     await scrollTo("#education");await click(".career-certificate-preview");await sleep(250);await settle();
     const cert=await inspectModal(".career-certificate-dialog");entry.modals.push({name:"credential",...cert});assertModal(cert,"Certificate");await shot(name+"-audit-certificate");
     assert(await evaluate("document.querySelector('.career-certificate-dialog img').getAttribute('alt').length>0"));
     await auditControls(name,"certificate dialog",".career-certificate-dialog");
-    await key("Escape",27);await sleep(250);
-    assert(!await evaluate("document.querySelector('.career-certificate-dialog')"));
+    await key("Escape",27);
+    for(let attempt=0;attempt<40&&await evaluate("Boolean(document.querySelector('.career-certificate-dialog'))");attempt++)await sleep(50);
+    assert(!await evaluate("Boolean(document.querySelector('.career-certificate-dialog'))"),"Certificate did not close via Escape");
     entry.interactions.push("Bilingual résumé and credential dialogs/Escape");
     auditResults.push(entry);await writeFile(join(outputs,"full-audit-results.json"),JSON.stringify(auditResults,null,2)+"\n");
     console.log("FULL AUDIT "+name+": "+JSON.stringify(entry));
@@ -402,8 +414,9 @@ try{
       await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
     }
     await writeFile(join(outputs,"palette-results.json"),JSON.stringify(paletteResults,null,2)+"\n");
-    await key("Escape",27);await sleep(250);
-    assert(await evaluate("!document.querySelector('.so-command-dialog')"),"Search Escape did not close the dialog");
+    await key("Escape",27);
+    for(let attempt=0;attempt<40&&await evaluate("Boolean(document.querySelector('.so-command-dialog'))");attempt++)await sleep(50);
+    assert(!await evaluate("Boolean(document.querySelector('.so-command-dialog'))"),"Search Escape did not close the dialog");
     console.log("PALETTE PASS "+name);
     await auditPortfolio({width,height,mobile,theme},name);
   }

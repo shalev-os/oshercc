@@ -26,7 +26,7 @@ export default function Resume() {
   const [failed,setFailed]=useState(false);
   const { base, direction, description, pdf, word, preview } = resume[language];
   return <Dialog><DialogTrigger asChild><button className="so-secondary" type="button">View résumé <ArrowUpRight size={16} aria-hidden="true" /></button></DialogTrigger>
-    <DialogContent className="so-resume">
+    <DialogContent className="so-resume" overlayClassName="so-portfolio-modal-overlay">
       <DialogTitle>Shalev Osher — résumé</DialogTitle>
       <DialogDescription lang={language} dir={direction}>{description}</DialogDescription>
       <div className="so-resume-languages" role="group" aria-label="Résumé language">

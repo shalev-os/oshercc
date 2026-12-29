@@ -72,7 +72,7 @@ export default function SelectedWork() {
       {matching.length===0&&<p className="so-empty">No projects match. Try another name or technology.</p>}
       <div className="selected-work__grid">
         {projects.filter(project=>show(project.id)).map((project) => (
-          <article className="selected-work__project" key={project.id}>
+          <article className="selected-work__project" key={project.id} id={"project-"+project.id}>
             {project.id === "portfolio" ? (
               <div className="selected-work__visual selected-work__pipeline">
                 <p className="selected-work__diagram-heading"><span aria-hidden="true" /> Release path</p>
@@ -107,7 +107,7 @@ export default function SelectedWork() {
             </div>
           </article>
         ))}
-        {show("dashboard")&&<article className="selected-work__project selected-work__feature">
+        {show("dashboard")&&<article id="project-dashboard" className="selected-work__project selected-work__feature">
           <a className="selected-work__visual selected-work__console-preview" href="/deployment-console/" aria-label="Open the interactive Deployment Console demo">
             <img src={consolePreview} alt="Deployment Console demo with site health metrics and scenario controls" loading="lazy" decoding="async" width={1200} height={675} />
           </a>
@@ -124,7 +124,7 @@ export default function SelectedWork() {
             </div>
           </div>
         </article>}
-        {show("terminal")&&<article className="selected-work__project selected-work__feature">
+        {show("terminal")&&<article id="project-terminal" className="selected-work__project selected-work__feature">
           <div className="selected-work__visual selected-work__terminal-preview" aria-hidden="true">
             <div className="selected-work__terminal-window">
               <div className="selected-work__terminal-bar">
@@ -150,7 +150,7 @@ export default function SelectedWork() {
             </div>
           </div>
         </article>}
-        {show("ai")&&<article className="selected-work__project selected-work__feature">
+        {show("ai")&&<article id="project-ai" className="selected-work__project selected-work__feature">
           <div className="selected-work__visual selected-work__pipeline selected-work__ai-preview" aria-hidden="true">
             <MessageSquare size={28} />
             <strong>Osher AI · model selection</strong>

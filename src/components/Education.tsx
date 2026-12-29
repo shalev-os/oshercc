@@ -59,7 +59,7 @@ export default function Education() {
                     <span className="career-preview-icon"><Maximize2 size={16} aria-hidden="true" /></span>
                   </button>
                 </DialogTrigger>
-                <DialogContent className="career-certificate-dialog">
+                <DialogContent className="career-certificate-dialog" overlayClassName="so-portfolio-modal-overlay">
                   <DialogTitle>{cert.name}</DialogTitle>
                   <DialogDescription>{cert.issuer} · {cert.year}</DialogDescription>
                   <CertificateImage src={cert.image} name={cert.name} pdf={cert.pdf} width={cert.width} height={cert.height} />
