@@ -30,6 +30,7 @@ function ContactPanel() {
   const [topic, setTopic]=useState("Recruitment enquiry");
   const [preview, setPreview]=useState<{subject:string,body:string}|null>(null);
   const [previewStatus,setPreviewStatus]=useState("");
+  const [showContactTemplate,setShowContactTemplate]=useState(false);
   const topics=["Recruitment enquiry","Technical project","Portfolio feedback","Other enquiry"];
   function prepare(form:HTMLFormElement) {
     const data = new FormData(form);
@@ -45,7 +46,10 @@ function ContactPanel() {
       return null;
     }
     if (!form.reportValidity()) return null;
-    return {subject:topic+" from "+name,body:message+"\n\nFrom: "+name+" <"+email+">"};
+    // Prevent malformed mail headers and tolerate UTF-16 pasted from other apps.
+    const safeName=name.replace(/[\r\n\u0000-\u001f\u007f]+/g," ").trim();
+    if(!safeName){const field=form.elements.namedItem("name") as HTMLInputElement;field.setCustomValidity("Please enter a valid name.");field.reportValidity();return null;}
+    return {subject:topic+" from "+safeName,body:message+"\n\nFrom: "+safeName+" <"+email+">"};
   }
   async function copyPreview() {
     if(!preview)return;
@@ -62,8 +66,9 @@ function ContactPanel() {
     event.preventDefault();
     const result=prepare(event.currentTarget);
     if(!result)return;
-    const subject=encodeURIComponent(result.subject);
-    const body=encodeURIComponent(result.body);
+    const encode=(value:string)=>encodeURIComponent(Array.from(value,character=>character.length===1&&/[\ud800-\udfff]/.test(character)?"\ufffd":character).join(""));
+    const subject=encode(result.subject);
+    const body=encode(result.body);
     setPreview(result);setPreviewStatus("");
     setPrepared(true);
     window.location.href = `mailto:shalev@osher.cc?subject=${subject}&body=${body}`;
@@ -84,12 +89,14 @@ function ContactPanel() {
         <label>Enquiry topic<select name="topic" value={topic} onChange={event=>{setTopic(event.target.value);setPreview(null);setPrepared(false);}}>{topics.map(item=><option key={item}>{item}</option>)}</select></label>
         <label>Your name<input name="name" autoComplete="name" required maxLength={100} /></label>
         <label>Your email<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
+        <button type="button" className="so-secondary" aria-expanded={showContactTemplate} onClick={()=>setShowContactTemplate(value=>!value)}>Message suggestions</button>
+        {showContactTemplate&&<div className="so-contact-suggestions"><p>{topic==="Recruitment enquiry"?"Include the role, location or remote setup, working hours and best way to reach you.":topic==="Technical project"?"Describe the project, desired result, technologies and timing.":topic==="Portfolio feedback"?"Mention the page, what happened, and your browser or device.":"Share what you need and how I can reply."}</p></div>}
         <label>What’s on your mind?<textarea name="message" required maxLength={2000} rows={4} aria-describedby="message-count" onChange={event => setMessageLength(event.target.value.length)} /></label>
         <p id="message-count">{messageLength}/2000 characters</p>
         <div className="so-contact-actions"><button type="button" aria-label="Preview draft" className="so-secondary" onClick={event=>{const form=event.currentTarget.form!; const result=prepare(form);setPreview(result);setPreviewStatus("");}}><span className="so-action-label-full" aria-hidden="true">Preview draft</span><span className="so-action-label-compact" aria-hidden="true">Preview</span></button>
         <button className="so-button" type="submit" aria-label="Open email draft"><span className="so-action-label-full" aria-hidden="true">Open email draft</span><span className="so-action-label-compact" aria-hidden="true">Email draft</span><ArrowUpRight size={16} aria-hidden="true"/></button>
-        <button type="button" aria-label="Clear form" className="so-secondary" onClick={event=>{event.currentTarget.form?.reset();event.currentTarget.form?.querySelectorAll("input,textarea").forEach(field=>(field as HTMLInputElement).setCustomValidity(""));setMessageLength(0);setTopic("Recruitment enquiry");setPreview(null);setPreviewStatus("");setPrepared(false);}}><span className="so-action-label-full" aria-hidden="true">Clear form</span><span className="so-action-label-compact" aria-hidden="true">Clear</span></button></div>
-        {preview&&<div className="so-draft-preview"><h3>Draft preview · not sent</h3><p>Subject: {preview.subject}</p><pre>{preview.body}</pre><button type="button" className="so-secondary" onClick={copyPreview}>Copy draft</button><p role="status">{previewStatus}</p></div>}
+        <button type="button" aria-label="Clear form" className="so-secondary" onClick={event=>{event.currentTarget.form?.reset();event.currentTarget.form?.querySelectorAll("input,textarea").forEach(field=>(field as HTMLInputElement).setCustomValidity(""));setMessageLength(0);setShowContactTemplate(false);setTopic("Recruitment enquiry");setPreview(null);setPreviewStatus("");setPrepared(false);}}><span className="so-action-label-full" aria-hidden="true">Clear form</span><span className="so-action-label-compact" aria-hidden="true">Clear</span></button></div>
+        {preview&&<div className="so-draft-preview"><h3>Draft preview · not sent</h3><p>Subject: {preview.subject}</p><pre>{preview.body}</pre><div className="so-contact-actions"><button type="button" className="so-secondary" onClick={copyPreview}>Copy draft</button><button type="button" className="so-secondary" onClick={()=>{const url=URL.createObjectURL(new Blob(["Subject: "+preview.subject+"\n\n"+preview.body],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="osher-contact-draft.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setPreviewStatus("Draft downloaded locally.");}}>Download draft</button></div><p role="status">{previewStatus}</p></div>}
         <p className="so-contact-privacy">Your details stay on this page until you open your email app. No form submission or analytics.</p>
         <p role="status">{prepared ? "Finish sending in your email app. This site has not sent or saved your message." : "Opens your email app so you can review and send the draft."}</p>
       </form>
@@ -112,6 +119,15 @@ export default function Index() {
     let frame=0;function scroll(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;readScroll();});}
     window.addEventListener("scroll",scroll,{passive:true});window.addEventListener("resize",scroll);document.addEventListener("pointerdown",clickOutside);readScroll();
     return()=>{window.removeEventListener("scroll",scroll);window.removeEventListener("resize",scroll);document.removeEventListener("pointerdown",clickOutside);if(frame)cancelAnimationFrame(frame);};
+  },[]);
+  useEffect(()=>{
+    // Direct hash links can arrive before React has mounted the target section.
+    const hash=window.location.hash.slice(1);
+    if(!hash)return;
+    let target:string;
+    try{target=decodeURIComponent(hash);}catch{return;}
+    const frame=requestAnimationFrame(()=>{const section=document.getElementById(target);section?.scrollIntoView?.({block:"start",behavior:"auto"});});
+    return()=>cancelAnimationFrame(frame);
   },[]);
   const theme = siteTheme(window);
   const themeChoice = useSyncExternalStore(theme.subscribe, theme.get, () => "system" as const);
@@ -141,8 +157,8 @@ export default function Index() {
           </div>
         </details>
       </nav>
-      <button id="so-menu-toggle" type="button" className="so-menu-toggle" aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="so-navigation" onClick={() => setMenu(!menu)}>{menu ? <X /> : <SiteMenuIcon />}</button>
-      <button className="so-search-button" type="button" aria-label="Search" title="Search actions (Ctrl or Command + K)" onClick={() => { setMenu(false); window.dispatchEvent(new Event("open-command-palette")); }}><Search size={18} aria-hidden="true" /><span>Search</span></button>
+      <button id="so-menu-toggle" type="button" className="so-menu-toggle" aria-label={menu ? "Close navigation" : "Open navigation"} aria-expanded={menu} aria-controls="so-navigation" onClick={() => setMenu(previous=>!previous)}>{menu ? <X /> : <SiteMenuIcon />}</button>
+      <button className="so-search-button" type="button" aria-label="Search" title="Search actions (Ctrl or Command + K)" onClick={() => { setMenu(false);const appearance=document.querySelector<HTMLDetailsElement>(".so-appearance[open]");if(appearance)appearance.open=false;window.dispatchEvent(new Event("open-command-palette")); }}><Search size={18} aria-hidden="true" /><span>Search</span></button>
       <a className="so-header-github" href="https://github.com/shalev-os" aria-label="Shalev on GitHub"><Github size={18} /> <ArrowUpRight size={13} /></a>
     </div></header>
     <main id="main-content" tabIndex={-1}>
@@ -174,7 +190,7 @@ export default function Index() {
       <Education />
       <ContactPanel />
     </main>
-    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
+    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero" aria-label="Shalev Osher, return to top">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="#lab">Incident lab</a><a href="#method">Working process</a><a href="#faq">FAQ</a><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
     <CommandPalette />
   </div>;
 }

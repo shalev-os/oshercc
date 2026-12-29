@@ -214,3 +214,9 @@
   .so-role-options button,.so-brief-actions button,.so-method-grid button,.so-contact-actions>button{padding-inline:8px;gap:5px}
   .so-method-grid button svg{display:none}
 }
+.so-resume-document .so-text-link{min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.so-contact-suggestions{border:1px solid #7788c0;border-radius:4px;padding:10px}
+.so-contact-suggestions p{margin:0;line-height:1.5}
+.so-contact .so-form > button{justify-self:start;min-width:44px;max-width:100%}
+.so-footer div div a{min-height:44px;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.so-footer div div a{min-width:44px}

@@ -334,3 +334,10 @@
 .so-project-filters input{min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);padding:8px;font-size:16px}
 .so-project-filters p{align-self:center;font:600 12px/1.4 ui-monospace,monospace}
 @media(max-width:540px){.so-project-filters label{flex-basis:100%}}
+.so-project-filters select{min-height:44px;max-width:100%;width:100%;padding:8px 10px;font-size:16px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px}
+.so-project-case{border-top:1px solid var(--line);padding-block:6px;max-width:100%;min-width:0}
+.so-project-case summary{cursor:pointer;min-height:44px;display:list-item;padding-block:8px;font-size:14px;font-weight:650;color:var(--blue)}
+.so-project-case dl{display:grid;gap:6px;padding:4px 0 8px;margin:0;font-size:14px}
+.so-project-case dt{font-weight:700}
+.so-project-case dd{margin:0 0 6px}
+.so-project-filters button{min-width:44px}
