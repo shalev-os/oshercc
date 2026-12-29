@@ -214,3 +214,21 @@ Keyboard users can focus horizontal-overflow table regions with an associated
 accessible label; the main navigation exposes its selected section and updates
 on history changes while preserving native fragment scrolling. Report controls
 stay enabled through regular refreshes when their evidence has not disappeared.
+
+### Session change ledger and stable refreshes (fourth candidate)
+
+The collapsed session-change ledger records new observed transitions after a
+valid baseline, rather than counting the initial sample as an incident. Site
+availability, release revisions, deployment activity and timer status, security
+sensors, host resource thresholds and evidence coverage are independent signals.
+Missing/invalid evidence is explicitly a coverage gap rather than an outage.
+Independent AI and terminal evidence remains separate from origin status.
+Out-of-order samples are ignored, the ledger retains at most 60 transitions,
+and review/undo and source/kind/unreviewed filters stay local to the page.
+The copy/JSON controls export aggregate counts only; they do not send data,
+retain sensitive names, digests or raw logs, or automate any recovery.
+
+Identical accepted snapshots preserve event identities and leave unchanged event
+rows, cards, chart/filter controls and operations tables in place. This prevents
+unnecessary replacement of focused controls and selected text on periodic
+refresh. New freshness problems and changed evidence still update promptly.

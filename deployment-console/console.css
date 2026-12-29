@@ -663,3 +663,16 @@ main section[data-stale="true"] :is(.host-card,.sensor-details){border-color:var
 }
 
 .dashboard-nav a[aria-current="location"],.mobile-navigation nav a[aria-current="location"],.mobile-dock a[aria-current="location"]{color:var(--accent);text-decoration:underline;text-underline-offset:.3em}
+.session-changes{margin-top:.7rem;min-width:0}
+.session-changes>summary{cursor:pointer;display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .75rem;min-height:44px}
+.session-changes>summary>span{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.session-changes>p{margin:.5rem 0;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.session-change-controls,.session-change-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;min-width:0;margin:.55rem 0}
+.session-change-actions button{flex:0 1 auto;width:auto;max-width:100%;font-size:.84rem;padding:.35rem .65rem}
+.session-change-actions span{color:var(--muted);font-size:.82rem}
+#session-change-list{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.35rem}
+#session-change-list li{padding:.5rem .65rem;border:1px solid var(--line);border-radius:var(--button-radius);background:var(--surface);min-width:0;overflow-wrap:anywhere;font-size:.85rem}
+#session-change-list li[data-tone="review"]{border-color:var(--warning);color:var(--warning)}
+#session-change-list li p{margin:.18rem 0;color:var(--ink)}
+#session-change-list li time,#session-change-list li small{font-size:.76rem;color:var(--muted);margin-right:.6rem}
+@media(max-width:650px),(max-device-width:650px) and (hover:none) and (pointer:coarse),(max-width:950px) and (max-height:550px) and (hover:none) and (pointer:coarse){.session-change-actions button{min-height:44px;min-width:44px}}
