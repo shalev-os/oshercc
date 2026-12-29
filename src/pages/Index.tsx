@@ -7,6 +7,7 @@ import TroubleshootingLab from "@/components/TroubleshootingLab";
 import RecruiterExplorer from "@/components/RecruiterExplorer";
 import PortfolioMethod from "@/components/PortfolioMethod";
 import WorkSamples from "@/components/WorkSamples";
+import SkillDirectory from "@/components/SkillDirectory";
 import PortfolioPreferences from "@/components/PortfolioPreferences";
 import Experience from "@/components/Experience";
 import Education from "@/components/Education";
@@ -106,7 +107,7 @@ function ContactPanel() {
         <div className="so-contact-actions"><button type="button" aria-label="Preview draft" className="so-secondary" onClick={event=>{const form=event.currentTarget.form!; const result=prepare(form);setPreview(result);setPreviewStatus("");}}><span className="so-action-label-full" aria-hidden="true">Preview draft</span><span className="so-action-label-compact" aria-hidden="true">Preview</span></button>
         <button className="so-button" type="submit" aria-label="Open email draft"><span className="so-action-label-full" aria-hidden="true">Open email draft</span><span className="so-action-label-compact" aria-hidden="true">Email draft</span><ArrowUpRight size={16} aria-hidden="true"/></button>
         <button type="button" aria-label="Clear form" className="so-secondary" onClick={event=>{event.currentTarget.form?.reset();event.currentTarget.form?.querySelectorAll("input,textarea").forEach(field=>(field as HTMLInputElement).setCustomValidity(""));setMessageLength(0);setShowContactTemplate(false);setTopic("Recruitment enquiry");setPreview(null);setPreviewStatus("");setPrepared(false);}}><span className="so-action-label-full" aria-hidden="true">Clear form</span><span className="so-action-label-compact" aria-hidden="true">Clear</span></button></div>
-        {preview&&<div className="so-draft-preview"><h3>Draft preview · not sent</h3><p>Subject: {preview.subject}</p><pre>{preview.body}</pre><div className="so-contact-actions"><button type="button" className="so-secondary" onClick={copyPreview}>Copy draft</button><button type="button" className="so-secondary" onClick={()=>{const url=URL.createObjectURL(new Blob(["Subject: "+preview.subject+"\n\n"+preview.body],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="osher-contact-draft.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setPreviewStatus("Draft downloaded locally.");}}>Download draft</button></div><p role="status">{previewStatus}</p></div>}
+        {preview&&<div className="so-draft-preview"><h3>Draft preview · not sent</h3><p>Subject: {preview.subject}</p><pre>{preview.body}</pre><div className="so-contact-actions"><button type="button" className="so-secondary" onClick={copyPreview}>Copy draft</button><button type="button" className="so-secondary" onClick={async()=>{try{await navigator.clipboard.writeText(preview.subject);setPreviewStatus("Subject copied.");}catch{setPreviewStatus("Copy unavailable. Select the subject above.");}}}>Copy subject</button><button type="button" className="so-secondary" onClick={async()=>{try{await navigator.clipboard.writeText(preview.body);setPreviewStatus("Message copied.");}catch{setPreviewStatus("Copy unavailable. Select the message above.");}}}>Copy message</button><button type="button" className="so-secondary" onClick={()=>{const url=URL.createObjectURL(new Blob(["Subject: "+preview.subject+"\n\n"+preview.body],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="osher-contact-draft.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setPreviewStatus("Draft downloaded locally.");}}>Download draft</button></div><p role="status">{previewStatus}</p></div>}
         <p className="so-contact-privacy">Your details stay on this page until you open your email app. No form submission or analytics.</p>
         <p role="status">{prepared ? "Finish sending in your email app. This site has not sent or saved your message." : "Opens your email app so you can review and send the draft."}</p>
       </form>
@@ -155,7 +156,7 @@ export default function Index() {
     <header className="so-header"><div className="so-wrap so-header-inner">
       <a className="so-brand" href="#hero" aria-label="Shalev Osher, home"><span>SO<span className="so-brand-dot">.</span></span><span>OSHER.CC</span></a>
       <nav id="so-navigation" className={menu ? "so-nav is-open" : "so-nav"} aria-label="Main navigation">
-        {nav.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={active===id?"location":undefined} onClick={() => setMenu(false)}>{label}</a>)}
+        {nav.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={active===id?"location":undefined} onClick={() => {setMenu(false);requestAnimationFrame(()=>{const target=document.getElementById(id);if(target){target.setAttribute("tabindex","-1");target.focus({preventScroll:true});}});}}>{label}</a>)}
         <details className="so-appearance">
           <summary>Appearance <ChevronDown size={14} aria-hidden="true" /></summary>
           <div className="so-appearance-panel">
@@ -197,11 +198,12 @@ export default function Index() {
       <div id="skills" className="so-wrap so-capabilities">{capabilities.map(([number, title, description, tools]) => <article key={number}><span>{number}</span><h3>{title}</h3><p>{description}</p><small>{tools}</small></article>)}</div></section>
       <PortfolioMethod />
       <WorkSamples />
+      <SkillDirectory />
       <Experience />
       <Education />
       <ContactPanel />
     </main>
-    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero" aria-label="Shalev Osher, return to top">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="#lab">Incident lab</a><a href="#method">Working process</a><a href="#work-samples">Work samples</a><a href="#faq">FAQ</a><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
+    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero" aria-label="Shalev Osher, return to top">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="#lab">Incident lab</a><a href="#method">Working process</a><a href="#work-samples">Work samples</a><a href="#skill-directory">Skill evidence</a><a href="#faq">FAQ</a><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
     <CommandPalette />
   </div>;
 }

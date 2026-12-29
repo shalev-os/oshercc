@@ -52,10 +52,7 @@ export default function Education() {
               <Dialog>
                 <DialogTrigger asChild>
                   <button className="career-certificate-preview" type="button" aria-label={`View certificate: ${cert.name}`}>
-                    <picture>
-                      <source media="(max-width: 640px)" srcSet={cert.mobileImage} />
-                      <img src={cert.image} alt="" width={cert.width} height={cert.height} loading="lazy" decoding="async" />
-                    </picture>
+                    <CertificateThumbnail image={cert.image} mobileImage={cert.mobileImage} width={cert.width} height={cert.height}/>
                     <span className="career-preview-icon"><Maximize2 size={16} aria-hidden="true" /></span>
                   </button>
                 </DialogTrigger>
@@ -86,4 +83,9 @@ export default function Education() {
 function CertificateImage({src,name,pdf,width,height}:{src:string;name:string;pdf:string;width:number;height:number}){
   const [failed,setFailed]=useState(false);
   return failed?<p role="status">Preview unavailable. <a href={pdf} target="_blank" rel="noopener noreferrer">Open certificate PDF</a> instead.</p>:<img src={src} alt={name} width={width} height={height} onError={()=>setFailed(true)} decoding="async"/>;
+}
+
+function CertificateThumbnail({image,mobileImage,width,height}:{image:string;mobileImage:string;width:number;height:number}){
+ const [failed,setFailed]=useState(false);
+ return failed?<span className="career-preview-fallback">Preview unavailable · open document</span>:<picture><source media="(max-width: 640px)" srcSet={mobileImage}/><img src={image} alt="" width={width} height={height} loading="lazy" decoding="async" onError={()=>setFailed(true)}/></picture>;
 }

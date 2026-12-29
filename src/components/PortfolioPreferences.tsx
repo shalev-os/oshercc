@@ -11,6 +11,11 @@ export default function PortfolioPreferences(){
  const [prefs,setPrefs]=useState<Preferences>(initial);
  const [share,setShare]=useState("");
  useEffect(()=>{const root=document.documentElement;root.dataset.portfolioText=prefs.large?"large":"standard";root.dataset.portfolioContrast=prefs.contrast?"high":"standard";root.dataset.portfolioMotion=prefs.motion?"reduced":"system";try{localStorage.setItem(key,JSON.stringify(prefs));}catch{/* Browsing still works when storage is disabled. */}return()=>{delete root.dataset.portfolioText;delete root.dataset.portfolioContrast;delete root.dataset.portfolioMotion;};},[prefs]);
+ useEffect(()=>{
+  function sync(event:StorageEvent){if(event.key!==key&&event.key!==null)return;const next=initial();setPrefs(previous=>previous.large===next.large&&previous.contrast===next.contrast&&previous.motion===next.motion?previous:next);}
+  window.addEventListener("storage",sync);
+  return()=>window.removeEventListener("storage",sync);
+ },[]);
  const toggle=(name:keyof Preferences)=>setPrefs(previous=>({...previous,[name]:!previous[name]}));
  async function shareLink(){
    const url="https://osher.cc/";
