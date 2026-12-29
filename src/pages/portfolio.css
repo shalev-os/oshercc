@@ -220,3 +220,14 @@
 .so-contact .so-form > button{justify-self:start;min-width:44px;max-width:100%}
 .so-footer div div a{min-height:44px;align-items:center;text-decoration:underline;text-underline-offset:3px}
 .so-footer div div a{min-width:44px}
+
+.so-public-contact-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}.so-public-contact-actions button{min-width:44px;min-height:44px;width:auto;max-width:100%;margin-top:0;flex:0 0 auto}.so-recovery{padding-block:clamp(44px,8vw,96px)}.so-recovery h1{font-size:clamp(32px,5vw,58px);font-weight:750;line-height:1.13;margin-bottom:12px}.so-recovery .so-actions{margin-top:20px;gap:8px}
+
+/* Reading controls must also cover Radix portal dialogs outside .so-site. */
+:root[data-portfolio-contrast=high] .so-site .so-contact .so-label{color:#fff!important}
+:root[data-portfolio-contrast=high] :is(.so-command-dialog,.so-resume,.career-certificate-dialog){--paper:#fff;--ink:#111;--blue:#1029b5;--line:#333;background:#fff!important;color:#111!important;border-color:#333!important}
+:root[data-portfolio-contrast=high] :is(.so-resume,.career-certificate-dialog) p{color:var(--ink)!important}
+:root[data-theme=dark][data-portfolio-contrast=high] :is(.so-command-dialog,.so-resume,.career-certificate-dialog){--paper:#080b10;--ink:#fff;--blue:#c4d0ff;--line:#aaa;background:#080b10!important;color:#fff!important;border-color:#aaa!important}
+:root[data-portfolio-text=large] :is(.so-resume,.career-certificate-dialog) p{font-size:1.12rem;line-height:1.65}
+:root[data-portfolio-motion=reduced] :is(.so-command-dialog,.so-command-overlay,.so-resume,.career-certificate-dialog,.so-portfolio-modal-overlay){animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){:is(.so-command-dialog,.so-command-overlay,.so-resume,.career-certificate-dialog,.so-portfolio-modal-overlay){animation:none!important;transition:none!important}}

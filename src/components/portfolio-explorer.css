@@ -60,3 +60,12 @@
 .so-role-link-status{overflow-wrap:anywhere;font-size:13px;margin-top:6px}
 .so-brief-source-note{font-size:13px;margin-top:5px}
 @media print{.so-role-links,.so-role-link-status{display:none!important}}
+
+.so-method-links{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.so-method-links a{min-height:44px;max-width:100%}
+
+.so-evidence-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;max-width:100%}
+.so-evidence-bulk button{min-width:44px;max-width:100%;min-height:44px;border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.so-evidence-bulk button:disabled{opacity:.55;cursor:not-allowed}
+.so-evidence-grid article:target{outline:2px solid var(--blue);outline-offset:2px}
+.so-brief-for-print{display:none}
+@media print{.so-evidence-bulk{display:none!important}.so-brief-for-print{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#111}}

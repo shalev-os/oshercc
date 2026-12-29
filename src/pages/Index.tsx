@@ -6,6 +6,7 @@ import SelectedWork from "@/components/SelectedWork";
 import TroubleshootingLab from "@/components/TroubleshootingLab";
 import RecruiterExplorer from "@/components/RecruiterExplorer";
 import PortfolioMethod from "@/components/PortfolioMethod";
+import WorkSamples from "@/components/WorkSamples";
 import PortfolioPreferences from "@/components/PortfolioPreferences";
 import Experience from "@/components/Experience";
 import Education from "@/components/Education";
@@ -27,6 +28,7 @@ function ContactPanel() {
   const [messageLength, setMessageLength] = useState(0);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [phoneStatus,setPhoneStatus]=useState("");
   const [topic, setTopic]=useState("Recruitment enquiry");
   const [preview, setPreview]=useState<{subject:string,body:string}|null>(null);
   const [previewStatus,setPreviewStatus]=useState("");
@@ -62,6 +64,14 @@ function ContactPanel() {
       setCopied(true); setCopyFailed(false);
     } catch { setCopied(false); setCopyFailed(true); }
   }
+  async function copyPhone(){
+    try{await navigator.clipboard.writeText("+972507223763");setPhoneStatus("Phone number copied.");}
+    catch{setPhoneStatus("Copy unavailable. Select the displayed phone number.");}
+  }
+  function saveContact(){
+    const card=["BEGIN:VCARD","VERSION:3.0","FN:Shalev Osher","N:Osher;Shalev;;;","EMAIL;TYPE=INTERNET:shalev@osher.cc","TEL;TYPE=CELL:+972507223763","URL:https://osher.cc/","END:VCARD"].join("\r\n")+"\r\n";
+    const url=URL.createObjectURL(new Blob([card],{type:"text/vcard;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="shalev-osher.vcf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setPhoneStatus("Public contact card downloaded.");
+  }
   function draft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const result=prepare(event.currentTarget);
@@ -79,7 +89,7 @@ function ContactPanel() {
         <a className="so-email" href="mailto:shalev@osher.cc">shalev@osher.cc <ArrowUpRight size={21} /></a>
         <button type="button" className="so-copy" onClick={copyEmail}><Copy size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy email"}</button>
         <span role="status" className="so-copy-note">{copied ? "Email copied to clipboard." : copyFailed ? "Copy unavailable; select the email address above." : ""}</span>
-        <p className="so-phone"><a href="tel:+972507223763">+972-50-722-3763</a></p>
+        <p className="so-phone"><a href="tel:+972507223763">+972-50-722-3763</a></p><div className="so-public-contact-actions"><button type="button" className="so-copy" onClick={copyPhone}><Copy size={16} aria-hidden="true"/> Copy phone</button><button type="button" className="so-copy" onClick={saveContact}>Save contact</button></div><span className="so-copy-note" role="status">{phoneStatus}</span>
       </div>
       <form className="so-form" onSubmit={draft} onInput={event => {
         setPrepared(false);setPreview(null);setPreviewStatus("");
@@ -172,7 +182,7 @@ export default function Index() {
         </div>
         <figure className="so-portrait">
           <div className="so-portrait-top"><span>OSHER / FIELD NOTES</span><span>01</span></div>
-          <img src={portrait} width={864} height={864} alt="Shalev Osher" fetchPriority="high" />
+          <img src={portrait} width={864} height={864} alt="Shalev Osher" {...{fetchpriority:"high"}} />
           <figcaption><span><strong>Shalev Osher</strong><small>Technical support · Systems · Cloud</small></span><ArrowUpRight size={21} aria-hidden="true" /></figcaption>
         </figure>
         <div className="so-hero-rail"><span>01 / THE PORTFOLIO</span><span>QA → TIER 2 → INFRASTRUCTURE</span><a href="#projects">Scroll to explore <ArrowDown size={14} /></a></div>
@@ -186,11 +196,12 @@ export default function Index() {
       </div>
       <div id="skills" className="so-wrap so-capabilities">{capabilities.map(([number, title, description, tools]) => <article key={number}><span>{number}</span><h3>{title}</h3><p>{description}</p><small>{tools}</small></article>)}</div></section>
       <PortfolioMethod />
+      <WorkSamples />
       <Experience />
       <Education />
       <ContactPanel />
     </main>
-    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero" aria-label="Shalev Osher, return to top">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="#lab">Incident lab</a><a href="#method">Working process</a><a href="#faq">FAQ</a><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
+    <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero" aria-label="Shalev Osher, return to top">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="#lab">Incident lab</a><a href="#method">Working process</a><a href="#work-samples">Work samples</a><a href="#faq">FAQ</a><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
     <CommandPalette />
   </div>;
 }

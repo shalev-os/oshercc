@@ -1,0 +1,22 @@
+.so-samples{padding:clamp(48px,8vw,96px) 0;border-bottom:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.so-samples header{max-width:830px}
+.so-samples h2{font-size:clamp(38px,5vw,68px);line-height:1.08;letter-spacing:-.055em;font-weight:750;margin-bottom:16px}
+.so-sample-controls{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-top:22px}
+.so-sample-controls label{display:grid;gap:4px;font-size:13px;font-weight:650;min-width:0;flex:1 1 180px}
+.so-sample-controls :is(input,select),.so-sample-card textarea{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:4px;min-width:0;width:100%;max-width:100%;font-size:16px;padding:8px 10px;min-height:44px}
+.so-sample-tabs,.so-sample-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.so-sample-tabs button,.so-sample-actions button,.so-sample-controls button{min-width:44px;min-height:44px;max-width:100%;border:1px solid var(--line);border-radius:4px;font-size:14px;font-weight:650;padding:8px 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto}
+.so-sample-tabs button[aria-pressed=true]{color:var(--blue);border-color:var(--blue);box-shadow:inset 0 -3px var(--blue)}
+.so-sample-card{margin-top:14px;padding:clamp(16px,3vw,30px);border:1px solid var(--line);border-radius:6px;min-width:0;overflow-wrap:anywhere}
+.so-sample-card h3{font-size:clamp(22px,3vw,34px);font-weight:720;line-height:1.2;margin-block:10px}
+.so-sample-card h4{font-size:16px;font-weight:720;margin-top:20px}
+.so-sample-card p{margin-top:5px}
+.so-sample-evidence{display:grid;gap:8px;margin-top:8px}
+.so-sample-evidence div{border-inline-start:3px solid var(--blue);padding:8px 10px;background:color-mix(in srgb,var(--blue) 5%,var(--paper))}
+.so-sample-evidence dt{font-weight:650}
+.so-sample-evidence dd{margin:5px 0 0}
+.so-sample-actions{margin-top:16px}
+.so-sample-card [role=status]:empty{display:none}
+.so-sample-note{font-size:13px}
+.so-sample-card textarea{display:block;margin-top:8px;resize:vertical}
+@media print{.so-samples{break-before:auto;padding:14pt 0}.so-sample-controls,.so-sample-tabs,.so-sample-actions,.so-sample-card textarea,.so-sample-card [role=status]{display:none!important}.so-sample-card{color:#111;background:#fff}}

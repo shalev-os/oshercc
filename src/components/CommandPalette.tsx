@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/command";
 import {
   User,
+  ClipboardList,
   Wrench,
   Briefcase,
   GraduationCap,
@@ -74,11 +75,12 @@ const CommandPalette = () => {
     window.open(url, "_blank", "noopener,noreferrer");
   }, []);
 
-  const downloadCV = useCallback((language: "en" | "he" = "en") => {
+  const downloadCV = useCallback((language: "en" | "he" = "en",format:"pdf"|"docx"="pdf") => {
     setOpen(false);
     const a = document.createElement("a");
-    a.href = language === "he" ? "/cv/shalev-osher-he.pdf" : "/cv/shalev-osher.pdf";
-    a.download = a.href.split("/").at(-1)!;
+    const name=(language==="he"?"shalev-osher-he":"shalev-osher")+"."+format;
+    a.href="/cv/"+name+(language==="he"&&format==="docx"?"?v=rtl2":"");
+    a.download=name;
     document.body.append(a);
     a.click();
     a.remove();
@@ -97,6 +99,7 @@ const CommandPalette = () => {
           </CommandItem>
           <CommandItem keywords={["roles","jobs","support","it","recruiter"]} onSelect={() => go("role-fit")}><Briefcase className="me-2 h-4 w-4" /><span>Recruiter role fit and evidence</span></CommandItem>
           <CommandItem onSelect={() => go("method")}><Wrench className="me-2 h-4 w-4" /><span>Troubleshooting method</span></CommandItem>
+          <CommandItem keywords={["ticket","handoff","sample","sql","security","work examples"]} onSelect={()=>go("work-samples")}><ClipboardList className="me-2 h-4 w-4"/><span>Technical work samples</span></CommandItem>
           <CommandItem onSelect={() => go("faq")}><User className="me-2 h-4 w-4" /><span>Recruiter questions</span></CommandItem>
           <CommandItem keywords={["projects","github","dashboard","console","terminal","ai"]} onSelect={() => go("projects")}>
             <Layers className="me-2 h-4 w-4" />
@@ -134,6 +137,7 @@ const CommandPalette = () => {
             <CommandShortcut>PDF</CommandShortcut>
           </CommandItem>
           <CommandItem keywords={["cv","resume","pdf","hebrew","\u05e2\u05d1\u05e8\u05d9\u05ea"]} onSelect={() => downloadCV("he")}><Download className="me-2 h-4 w-4" /><span>Download Hebrew résumé</span><CommandShortcut>PDF</CommandShortcut></CommandItem>
+        <CommandItem keywords={["word","docx","english"]} onSelect={()=>downloadCV("en","docx")}><Download className="me-2 h-4 w-4"/><span>Download English Word résumé</span><CommandShortcut>DOCX</CommandShortcut></CommandItem><CommandItem keywords={["word","docx","hebrew"]} onSelect={()=>downloadCV("he","docx")}><Download className="me-2 h-4 w-4"/><span>Download Hebrew Word résumé</span><CommandShortcut>DOCX</CommandShortcut></CommandItem>
         </CommandGroup>
 
         <CommandSeparator />
