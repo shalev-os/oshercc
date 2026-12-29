@@ -52,6 +52,7 @@ export function mountPrivateAi(host, { onView, onEvents }) {
   const open = link("Open Osher AI", `https://${host}/`);
   open.className = "site-url";
   const details = make("dl");
+  details.id = "ai-site-details";
   for (const [label,key] of [["Availability","headline"],["Access","access"],["Release","release"],["Fallback","fallback"]]) {
     const group = make("div"), value = make("dd");
     group.append(make("dt", label), value);
@@ -62,6 +63,8 @@ export function mountPrivateAi(host, { onView, onEvents }) {
   toggle.className = "mobile-site-details";
   toggle.type = "button";
   toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", details.id);
+  toggle.setAttribute("aria-label", "Release details for Osher AI");
   toggle.addEventListener("click", () => toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true")));
   const actions = make("div");
   actions.className = "site-actions";

@@ -1,3 +1,5 @@
+import { githubRunStatus, selectGitHubRuns } from "../deployment-console/github-build-status.js";
+import { inspectStatusSnapshot, inspectEventSnapshot, spreadsheetCell, EVENT_LIMIT } from "../deployment-console/snapshot-validation.js";
 import { privateAiHost, privateAiStatus } from "../deployment-console/private-ai-status.js";
 import { terminalTrafficView } from "../deployment-console/terminal-traffic.js";
 import assert from "node:assert/strict";
@@ -172,6 +174,7 @@ const snapshot = {
 const fetchBlob = globalThis.fetch;
 let requests = 0;
 let statusUnavailable = false;
+let alternateSnapshot;
 let aiRequests = 0;
 let aiCapabilityChecks = 0;
 let githubChecks = 0;
@@ -216,7 +219,7 @@ globalThis.fetch = async (url, options) => {
   requests++;
   assert.equal(live, true, "The public demo must not request production data");
   assert.equal(url, "api/status");
-  return { ok: !statusUnavailable, json: async () => snapshot };
+  return { ok: !statusUnavailable, json: async () => alternateSnapshot ?? snapshot };
 };
 const setInterval = globalThis.setInterval;
 const scheduled = [];
@@ -485,6 +488,13 @@ if (live) {
   window.dispatchEvent(new window.Event("online"));
   await new Promise(setImmediate);
   assert.equal(byId("connection").textContent, "Reconnecting");
+  assert.equal(byId("attention-status").parentElement.dataset.state,"unknown");
+  assert.equal(byId("status-sample-note").hidden,false);
+  assert.equal(byId("host-heading").closest("section").dataset.stale,"true");
+  assert.match(byId("host-uptime").textContent,/unverified/);
+  assert.match(document.querySelector(".build-countdown").textContent,/Schedule unverified/);
+  assert.equal(document.querySelector(".build-progress").hidden,true);
+  assert.match(byId("operations-verification").textContent,/Unverified \(last sample\)/);
   assert.match(byId("operations-insights").textContent,/Status: connection unavailable/);
   assert.equal(byId("connection-sample").dateTime, time, "the last valid sample stays visible");
   assert.equal(byId("building").textContent, "–");
@@ -499,6 +509,19 @@ if (live) {
   await new Promise(setImmediate);
   assert.equal(byId("connection").textContent, "Live");
   assert.match(byId("operations-insights").textContent,/Status: fresh/);
+  assert.equal(byId("status-sample-note").hidden,true);
+  assert.equal(byId("host-heading").closest("section").dataset.stale,"false");
+  alternateSnapshot={...snapshot,host:{...snapshot.host,load:[null]}};
+  byId("refresh-status").click();
+  assert.equal(byId("refresh-status").disabled,true);
+  await new Promise(setImmediate);
+  assert.equal(byId("connection").textContent,"Reconnecting");
+  assert.equal(byId("host-load").textContent,"0.42","Malformed data cannot replace the last valid sample");
+  assert.equal(byId("refresh-status").disabled,false);
+  alternateSnapshot=undefined;
+  byId("refresh-status").click();
+  await new Promise(setImmediate);
+  assert.equal(byId("connection").textContent,"Live");
   for (const card of [...byId("sites").children].filter(c => !["terminal-production-site", "ai-production-site"].includes(c.id))) {
     assert.notEqual(card.querySelector(".badge").textContent, "Status unverified");
   }
@@ -769,9 +792,14 @@ if (live) {
   assert.equal(byId("event-range").value, "48");
   assert.match(byId("event-count").textContent, /of 12 events/);
   byId("clear-filters").click();
+  const originalBuckets=[...byId("activity-chart").children].map(button=>button.getAttribute("aria-label"));
   byId("activity-chart").children[0].click();
+  assert.deepEqual([...byId("activity-chart").children].map(button=>button.getAttribute("aria-label")),originalBuckets,"Selected time bucket cannot shrink or shift chart");
+  assert.equal(byId("active-filters").hidden,false);
+  assert.ok(byId("active-filters").querySelector('[data-filter-key="bucket"]'));
   assert.equal(events().length, Math.min(5, Number(byId("activity-chart").children[0].querySelector("strong").textContent)));
-  byId("clear-filters").click();
+  byId("active-filters").querySelector('[data-filter-key="bucket"]').click();
+  assert.equal(byId("active-filters").hidden,true);
   assert.equal(events().length, 5);
   const category = byId("event-category");
   category.value = "Visits";
@@ -909,12 +937,12 @@ if (live) {
   byId("close-investigation").click();
   const incidentRow = () => [...operations("incidents").querySelectorAll("tbody tr")]
     .find(row => row.textContent.includes("Previous release restored"));
-  incidentRow().lastElementChild.lastElementChild.click();
+  incidentRow().querySelector("td:last-child button:last-of-type").click();
   assert.equal(incidentRow(), undefined);
   operations("reviewed").click();
-  assert.equal(incidentRow().lastElementChild.lastElementChild.textContent, "Reopen");
-  incidentRow().lastElementChild.lastElementChild.click();
-  assert.equal(incidentRow().lastElementChild.lastElementChild.textContent, "Mark reviewed");
+  assert.equal(incidentRow().querySelector("td:last-child button:last-of-type").textContent, "Reopen");
+  incidentRow().querySelector("td:last-child button:last-of-type").click();
+  assert.equal(incidentRow().querySelector("td:last-child button:last-of-type").textContent, "Mark reviewed");
   operations("copy").click();
   await new Promise(setImmediate);
   assert.match(copiedText, /Scope: catalog\.example/);
@@ -1283,6 +1311,63 @@ if (live) {
   assert.equal(JSON.parse(downloaded.content).automatic_failover,"unverified");
   assert.equal(JSON.parse(downloaded.content).primary_summary.online,3);
 }
+
+// New candidate guardrails: each checks concrete observable behavior, not feature counts.
+const nowGuard = Date.parse(time);
+assert.equal(inspectStatusSnapshot(snapshot,nowGuard).ok,true);
+assert.equal(inspectEventSnapshot(snapshot.events,nowGuard).ok,true);
+for (const value of [null,{}, { ...snapshot,sampled:"not a time"}, {...snapshot,sampled:new Date(nowGuard+60_001).toISOString()},
+  {...snapshot,sites:[]}, {...snapshot,sites:[site,site]}, {...snapshot,sites:[{...site,domain:"not-owner.example"}]},
+  {...snapshot,sites:[{...site,online:"false"}]}, {...snapshot,sites:[{...site,repo:"other/repo"}]},
+  {...snapshot,sites:[{...site,release:"invalid"}]}, {...snapshot,sites:[{...site,published:"unknown"}]},
+  {...snapshot,security:{...snapshot.security,integrity:"unrecognized"}}, {...snapshot,security:{...snapshot.security,auditActive:"true"}},
+  {...snapshot,security:{...snapshot.security,audit:{lost:-1}}}, {...snapshot,host:{...snapshot.host,load:[.1]}},
+  {...snapshot,host:{...snapshot.host,cores:0}}, {...snapshot,host:{...snapshot.host,uptime:-1}},
+  {...snapshot,host:{...snapshot.host,memory:{used:101,total:100}}}]) assert.equal(inspectStatusSnapshot(value,nowGuard).ok,false);
+for (const value of [null,[],{}, {updated:time,entries:Array(EVENT_LIMIT+1).fill(event)},
+  {updated:null,entries:[event]},{updated:"bad",entries:[]},{updated:time,entries:[null]},
+  {updated:time,entries:[{...event,level:"critical"}]},{updated:time,entries:[{...event,site:"other.example"}]},
+  {updated:time,entries:[{...event,time:new Date(nowGuard+60_001).toISOString()}]},
+  {updated:time,entries:[{...event,message:42}]},{updated:time,entries:[{...event,details:[]}]},
+  {updated:time,entries:[{...event,details:{commit:2}}]},{updated:time,entries:[{...event,details:{httpStatus:"500"}}]},
+  {updated:time,entries:[{...event,details:{originResponseMs:-1}}]}]) assert.equal(inspectEventSnapshot(value,nowGuard).ok,false);
+assert.deepEqual(inspectEventSnapshot({updated:null,entries:[]},nowGuard),{ok:true,unavailable:true});
+assert.equal(inspectEventSnapshot({updated:time,entries:[]},nowGuard).unavailable,false);
+for (const unsafe of ["=1+1", " +2", "\uFEFF@formula", "\u0000-2", "\t=5", "\rplain"]) assert.ok(spreadsheetCell(unsafe).startsWith('"\''));
+assert.equal(spreadsheetCell('ordinary "message"'),'"ordinary ""message"""');
+assert.equal(spreadsheetCell(42),'"42"');
+const ghRev="a".repeat(40);
+const ghRun={id:42,head_branch:"main",head_sha:ghRev,head_repository:{full_name:"shalev-os/oshercc"},event:"push",path:".github/workflows/deploy.yml",created_at:time,run_started_at:time,status:"completed",conclusion:"success"};
+assert.equal(selectGitHubRuns("shalev-os/oshercc",[{...ghRun,created_at:"bad"}]).build,undefined);
+assert.equal(githubRunStatus({build:ghRun,fetched:undefined},[],nowGuard).headline,"GitHub status unavailable");
+assert.equal(githubRunStatus({build:ghRun,fetched:nowGuard+30001},[],nowGuard).headline,"GitHub status unavailable");
+assert.doesNotMatch(githubRunStatus({build:ghRun,fetched:nowGuard},[{release:ghRev,online:false}],nowGuard).headline,/Serving on server/);
+assert.ok(document.querySelector('.dashboard-skip-link[href="#dashboard-main"]'));
+assert.equal(byId("refresh-status").hidden,!live);
+if (live) {
+  const {renderStatus}=await import(new URL("console.js",root));
+  const fresh=new Date(Date.now()+30000).toISOString();
+  const baseline={...snapshot,sampled:fresh,events:{updated:fresh,entries:[{...event,time:fresh,message:"Retained fixture A"}]}};
+  renderStatus(baseline);
+  document.querySelector('[data-live-view="overview"]').click();
+  assert.match(events()[0].textContent,/Retained fixture A/);
+  renderStatus({...baseline,events:{updated:fresh,entries:[{...event,time:fresh,message:123}]}});
+  assert.equal(byId("event-evidence-note").hidden,false);
+  assert.match(byId("event-evidence-note").textContent,/Invalid event record/);
+  assert.match(events()[0].textContent,/Retained fixture A/);
+  renderStatus(baseline);
+  assert.equal(byId("event-evidence-note").hidden,true);
+  const invalidStream=new window.MessageEvent("message",{data:JSON.stringify({updated:fresh,entries:[{...event,time:"bad"}]})});
+  socket.dispatchEvent(invalidStream);
+  assert.match(byId("event-evidence-note").textContent,/Invalid event record/);
+  assert.match(events()[0].textContent,/Retained fixture A/);
+  const stream=new window.MessageEvent("message",{data:JSON.stringify({updated:fresh,entries:[{...event,time:fresh,message:"Retained stream"}]})});
+  socket.dispatchEvent(stream);
+  assert.equal(byId("event-evidence-note").hidden,true);
+  renderStatus(baseline);
+  assert.match(events()[0].textContent,/Retained stream/,"An equal-timestamp poll cannot overwrite the newer accepted stream frame");
+}
+console.log(`New dashboard evidence and interaction regressions passed (${live ? "production fixture" : "demo"}).`);
 
 // Run all new private-workbench acceptance points in an independent DOM process.
 if (live) {

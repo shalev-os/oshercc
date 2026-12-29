@@ -31,6 +31,8 @@ let status;
 let snapshot;
 let investigate;
 let report = "";
+let connectionAvailable = true;
+let logProblem = "";
 
 const time = (value) => value ? date.format(new Date(value)) : "—";
 const number = (value) => Number.isFinite(value) ? value : null;
@@ -80,8 +82,10 @@ function table(id, headers, rows, empty, summary) {
     const row = body.insertRow();
     for (const value of values) {
       const cell = row.insertCell();
-      if (Array.isArray(value)) cell.append(...value);
-      else cell.textContent = value;
+      if (Array.isArray(value)) {
+        const actions = document.createElement("div"); actions.className = "operation-row-actions";
+        actions.append(...value); cell.append(actions);
+      } else cell.textContent = value;
     }
   }
   target.replaceChildren(...(summary ? [note, element] : [element]));
@@ -141,7 +145,11 @@ function renderHost() {
 
 function render() {
   if (!status || !snapshot) return;
-  renderUrgentReview(status, snapshot, { investigate, live: location.hostname === "deploy.osher.cc" });
+  // Do not rank previously fetched status as current when the transport failed,
+  // even within the ordinary five-minute sample age. Preserve historical records.
+  const urgentStatus = connectionAvailable ? status : {...status, sampled:null};
+  const urgentSnapshot = logProblem ? {...snapshot, updated:null} : snapshot;
+  renderUrgentReview(urgentStatus, urgentSnapshot, { investigate, live: privateOperations });
   const domains = new Set([...status.sites.map(site => site.domain), ...snapshot.entries.map(event => event.site)]);
   if (privateOperations) { domains.add("ssh.osher.cc"); domains.add(aiHost); }
   const selected = source.value;
@@ -160,7 +168,8 @@ function render() {
   }).sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
   byId("operations-coverage").textContent = snapshot.updated
     ? `${events.length} retained events in the selected window · collected ${time(snapshot.updated)}. Counts reflect available logs.`
-    : "Log snapshot unavailable. Current site status and host samples remain visible.";
+    : "Log snapshot unavailable. Site status and host samples remain visible.";
+  if (!connectionAvailable || logProblem) byId("operations-coverage").textContent += " · Evidence unverified; review historical observations only.";
 
   const published = events.filter(event => event.component === "Deploy" &&
     (event.details?.outcome === "published" || event.details?.healthCheck === "passed"));
@@ -178,7 +187,7 @@ function render() {
   renderIncidents(triageIncidents, onlyTerminal ? (!terminalEvidence?.incidents?.available
     ? "Terminal packaging evidence unavailable or stale."
     : terminalIncidents.length ? "No unreviewed Terminal packaging failures in this window."
-    : "No Terminal packaging failures reported in this window. This is not a server health check.") : undefined);
+    : "No Terminal packaging failures reported in this window. This is not a server health check.") : logProblem ? "No retained incidents in this selection; current incident status is unknown." : undefined);
   const pending = incidents.filter(event => !reviewed.has(eventKey(event))).length;
   renderReliability({
     events, published, incidents, start, end, snapshot, status, source: source.value,
@@ -193,7 +202,7 @@ function render() {
   const verification = sites.map(site => {
     const evidence = published.find(event => event.site === site.domain && event.details?.commit === site.release);
     return [
-      site.domain, site.release?.slice(0, 12) || "—", site.online ? "Online" : "Offline",
+      site.domain, site.release?.slice(0, 12) || "—", !connectionAvailable ? "Unverified (last sample)" : site.online ? "Online" : "Offline",
       evidence ? `Health check passed · ${time(evidence.time)}` : "No matching publish event in this window",
     ];
   });
@@ -253,7 +262,7 @@ function render() {
 
   report = [
     "Deployment handoff", `Scope: ${source.value || "All sources"} · last ${range.value} hours`,
-    `Status sampled: ${status.sampled}`, `Logs collected: ${snapshot.updated || "unavailable"}`,
+    `Status sampled: ${status.sampled}${connectionAvailable ? "" : " (unverified)"}`, `Logs collected: ${snapshot.updated || "unavailable"}${logProblem ? " (unverified)" : ""}`,
     "", "Release verification", ...verification.map(row => row.join(" · ")),
     "", `Retained events: ${events.length} · Published: ${published.length} · Rollbacks: ${rollbacks.length} · CI deferrals: ${deferrals.length}`,
     `Incidents: ${pending} unreviewed / ${incidents.length} total`,
@@ -281,12 +290,18 @@ copy.addEventListener("click", async () => {
   }
 });
 
+export function updateOperationsAvailability(available, problem = logProblem) {
+  if (available === connectionAvailable && problem === logProblem) return;
+  connectionAvailable = available; logProblem = problem;
+  render();
+}
+
 export function updateOperationsStatus(data, openInvestigation) {
   status = data;
   investigate = openInvestigation;
   const sampled = Date.parse(data.sampled);
   const host = data.host;
-  if (!host || !Number.isFinite(sampled) || sampled <= (hostSamples.at(-1)?.sampled ?? 0)) return;
+  if (!connectionAvailable || !host || !Number.isFinite(sampled) || sampled <= (hostSamples.at(-1)?.sampled ?? 0)) return;
   const sample = { sampled, time: data.sampled, load: host.cores > 0 ? number(host.load?.[0] / host.cores) : null,
     memory: number(ratio(host.memory)), swap: number(ratio(host.swap)), disk: number(ratio(host.disk)) };
   hostSamples.push(sample);

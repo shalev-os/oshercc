@@ -26,6 +26,7 @@ const active = run => ["queued", "in_progress", "waiting", "pending", "requested
 const validSha = sha => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
 const workflowName = run => String(run.path ?? "").split("@")[0];
 const freshnessLimit = 5 * 60_000;
+const freshRecord = (record, now) => Boolean(record && !record.error && Number.isSafeInteger(record.fetched) && record.fetched <= now + 30_000 && now - record.fetched <= freshnessLimit);
 const age = (start, end) => {
   const value = end - Date.parse(start);
   if (!Number.isFinite(value) || value < 0) return null;
@@ -48,7 +49,8 @@ const steps = new Map([
 export function selectGitHubRuns(repo, rows, domain) {
   if (!Object.hasOwn(repos, repo)) return {};
   const list = (Array.isArray(rows) ? rows : []).filter(run => run && run.head_branch === "main"
-    && validId(run.id) && validSha(run.head_sha) && run.head_repository?.full_name === repo);
+    && validId(run.id) && validSha(run.head_sha) && run.head_repository?.full_name === repo
+    && Number.isFinite(Date.parse(run.created_at)));
   const order = (a, b) => (Date.parse(b.created_at) - Date.parse(a.created_at)) || b.id - a.id;
   const build = list.filter(run => workflowName(run) === ".github/workflows/" + workflowFor(repo, domain)
     && ["push", "workflow_dispatch", "schedule"].includes(run.event)).sort(order)[0];
@@ -65,7 +67,7 @@ export function selectGitHubRuns(repo, rows, domain) {
 
 export function githubRunStatus(record, sites = [], now = Date.now()) {
   if (!record) return { headline: "Checking GitHub Actions", detail: "" };
-  if (record.error || now - record.fetched > freshnessLimit) {
+  if (!freshRecord(record, now)) {
     return { headline: "GitHub status unavailable", detail: "Server deployment status is shown separately." };
   }
   const { build, delivery, job } = record;
@@ -83,7 +85,7 @@ export function githubRunStatus(record, sites = [], now = Date.now()) {
     if (elapsed) detail = [detail, "Elapsed: " + elapsed].filter(Boolean).join(" · ");
   } else if (build.conclusion !== "success") {
     headline = build.conclusion === "cancelled" ? "GitHub build cancelled" : "GitHub build did not succeed";
-  } else if (sites.length && sites.every(s => validSha(s.release) && s.release === build.head_sha)) {
+  } else if (sites.length && sites.every(s => s.online !== false && validSha(s.release) && s.release === build.head_sha)) {
     headline = "GitHub build succeeded · Serving on server";
   } else if (delivery && active(delivery)) {
     headline = "GitHub build succeeded · Delivering to server";
@@ -104,7 +106,7 @@ export function compactDeploymentStatus(site, record, value, now = Date.now()) {
   if (site?.online === false) return { text: "Offline", tone: "problem" };
   if (site?.failed) return { text: live ? "Live · last deploy failed" : "Deploy failed", tone: "problem" };
   if (site?.deploying || site?.building) return { text: "Deploying", tone: "active" };
-  const fresh = record && !record.error && now - record.fetched <= freshnessLimit;
+  const fresh = freshRecord(record, now);
   if (fresh && active(record.build)) {
     return { text: record.build.status === "in_progress" ? "Building" : "Build queued", tone: "active" };
   }
@@ -166,13 +168,14 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
       const current = !pair?.build || (Number.isFinite(Date.parse(site?.published)) && Date.parse(site.published) > Date.parse(pair.build.run_started_at) && site.release !== pair.build.head_sha);
       const ci = release && current ? "GitHub details for this release are not in the latest snapshot yet."
         : [value.headline, value.detail].filter(Boolean).join(". ");
-      const historical = record && !record.error && now() - record.fetched <= freshnessLimit && pair?.unlinked?.id;
+      const historical = freshRecord(record, now()) && pair?.unlinked?.id;
       const next = [release, ci, historical ? "A historical delivery has no verified source build." : ""].filter(Boolean).join(" ");
       if (detail.textContent !== next) detail.textContent = next;
       actions.textContent = value.id ? (release && current ? "Previous build" : "Build run") : "GitHub Actions";
       actions.href = "https://github.com/" + repo + "/actions" + (value.id ? "/runs/" + value.id : "");
       delivery.hidden = !value.deliveryId;
       if (value.deliveryId) delivery.href = "https://github.com/" + repo + "/actions/runs/" + value.deliveryId;
+      else delivery.removeAttribute("href");
       unlinked.hidden = !historical;
       if (historical) unlinked.href = "https://github.com/" + repo + "/actions/runs/" + historical;
       else unlinked.removeAttribute("href");
@@ -199,6 +202,8 @@ export function mountGitHubBuildStatus(container, siteSnapshot, { get = (...args
           records.set(repo, { error: true, fetched: now() });
           continue;
         }
+        const existing = records.get(repo);
+        if (existing && !existing.error && snapshot.fetched < existing.fetched) continue;
         records.set(repo, { runs: snapshot.runs, job: snapshot.job, jobs: Array.isArray(snapshot.jobs) ? snapshot.jobs : [], fetched: snapshot.fetched });
       }
     } catch {
