@@ -245,3 +245,20 @@ Host health shows 5- and 15-minute load averages, per-core load (not CPU
 utilization), explicit measured percentages and remaining memory/swap/disk
 capacity, and textual elevated/critical pressure labels at 85/95%. An
 unconfigured resource is not represented as measured zero usage.
+
+### In-page workspace navigation and layout (sixth candidate)
+
+The dashboard has a fixed-destination search dialog: search by section or
+category, scope by group, pin up to eight known IDs for the tab, and revisit the
+last five destinations in memory. Alt+J opens the dialog outside text-editing
+controls; Enter follows the first match. Jumping to a nested analytics target
+expands its containing panel, updates the fragment and focuses the destination.
+The dialog never accepts arbitrary URLs, scripts or commands.
+
+The layout tools expand/collapse only the selected Operations or Reliability
+analytics panels, excluding the urgent triage and attention/security panels.
+Changes can be undone, defaults restored, and a chosen layout explicitly saved
+and restored for the browser tab. Only allowlisted IDs are put into session
+storage; queries, recent destinations and all evidence stay out of storage.
+No monitoring, preferences on other devices, deployment, or server state is
+changed by these controls.

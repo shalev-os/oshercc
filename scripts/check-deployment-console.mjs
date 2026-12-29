@@ -1562,3 +1562,26 @@ if (live) {
   const result=spawnSync(process.execPath,[fileURLToPath(new URL("check-operations-insights.mjs",import.meta.url))],{stdio:"inherit"});
   assert.equal(result.status,0,"Operations insights acceptance checks failed");
 }
+
+// Workspace navigation and panel layout are strictly local fixed-target actions.
+const {normalizeWorkspace,findWorkspaceTargets}=await import("../deployment-console/workspace-nav.js");
+assert.deepEqual(normalizeWorkspace({schema:1,pins:["event-query","constructor","event-query","https://example.com"],layout:null}),{schema:1,pins:["event-query"],layout:null});
+assert.deepEqual(normalizeWorkspace({schema:1,pins:[],layout:["operations-release-verification","operations-triage","report-search"]}).layout,["operations-release-verification"]);
+assert.deepEqual(findWorkspaceTargets("origin latency","Operations",false,[],()=>true).map(row=>row[0]),["operations-latency"]);
+assert.equal(findWorkspaceTargets("test","",false,[],()=>true).length,0);
+const wsDialog=byId("workspace-nav-dialog");wsDialog.showModal=()=>{wsDialog.open=true;};wsDialog.close=()=>{wsDialog.open=false;wsDialog.dispatchEvent(new window.Event("close"));};
+const group=byId("workspace-nav-group"),queryNav=byId("workspace-nav-search"),foldScope=byId("workspace-fold-scope");
+const show=()=>byId("workspace-nav-open").click();
+show();assert.equal(document.activeElement,queryNav);assert.equal(wsDialog.open,true);
+queryNav.value="origin latency";queryNav.dispatchEvent(new window.Event("input"));assert.match(byId("workspace-nav-status").textContent,/1 matching/);
+wsDialog.querySelector('[data-workspace-pin="operations-latency"]').click();assert.match(byId("workspace-nav-status").textContent,/1\/8 pinned/);
+byId("workspace-nav-pinned").checked=true;byId("workspace-nav-pinned").dispatchEvent(new window.Event("change"));assert.equal(wsDialog.querySelectorAll('[data-workspace-target]').length,1);
+wsDialog.querySelector('[data-workspace-target="operations-latency"]').click();assert.equal(wsDialog.open,false);assert.equal(byId("operations-latency").closest('details').open,true);assert.equal(document.activeElement,byId("operations-latency"));
+show();assert.match(byId("workspace-nav-recent").textContent,/Origin latency/);foldScope.value="Operations";foldScope.dispatchEvent(new window.Event("change"));
+const beforeFold=byId("operations-triage").open;byId("workspace-layout-close").click();assert.match(byId("workspace-layout-status").textContent,/0\/8/);assert.equal(byId("operations-triage").open,beforeFold);
+byId("workspace-layout-undo").click();assert.equal(byId("operations-latency").closest('details').open,true);
+byId("workspace-layout-open").click();assert.match(byId("workspace-layout-status").textContent,/8\/8/);
+byId("workspace-layout-save").click();byId("workspace-layout-close").click();byId("workspace-layout-restore").click();assert.match(byId("workspace-layout-status").textContent,/8\/8/);
+byId("workspace-layout-reset").click();assert.match(byId("workspace-layout-status").textContent,/1\/8/);
+byId("workspace-nav-close").click();assert.equal(document.activeElement,byId("workspace-nav-open"));
+console.log(`New workspace navigation and panel layout regressions passed (${live?"private fixture":"demo"}).`);
