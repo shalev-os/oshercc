@@ -112,9 +112,9 @@ export default function TroubleshootingLab() {
         <h2 id="lab-title">Follow the incident.</h2>
         <p>Work through simulated voice, integration, database, DNS, certificate and storage support incidents. Inspect the evidence and choose a proportionate resolution.</p>
         <p className="so-lab-note">Illustrative exercise only. No customer information or live infrastructure access.</p>
-        <div className="so-lab-progress"><BookOpen size={20} aria-hidden="true"/><p>Scenarios completed: <strong>{completed.length}/{scenarios.length}</strong></p><progress value={completed.length} max={scenarios.length} aria-label="Scenarios completed"/></div>
+        </header>
+      <details className="so-disclosure so-lab-disclosure"><summary>Start the interactive case study</summary><div className="so-lab-progress"><BookOpen size={20} aria-hidden="true"/><p>Scenarios completed: <strong>{completed.length}/{scenarios.length}</strong></p><progress value={completed.length} max={scenarios.length} aria-label="Scenarios completed"/></div>
         <button type="button" className="so-secondary" onClick={()=>{setCompleted([]);setScenarioIndex(0);reset();}}>Clear all lab progress</button>{completed.length===scenarios.length&&<p className="so-lab-note">All scenarios completed. Select an incident to practice again.</p>}
-      </header>
       <div className="so-lab-card">
         <div className="so-lab-card-title"><span>Scenario {title}</span><button type="button" onClick={reset}><RotateCcw size={16} aria-hidden="true" /> Reset</button></div>
         <label>Choose an incident <select aria-label="Choose an incident" value={scenarioIndex} onChange={event => { setScenarioIndex(Number(event.target.value)); reset(); }} style={{display:"block",width:"100%",padding:"8px",minHeight:44,background:"var(--paper)",border:"1px solid var(--line)",borderRadius:4}}>{scenarios.map((scenario,index) => <option key={scenario.title} value={index}>{scenario.title}{completed.includes(index)?" · Completed":""}</option>)}</select></label>
@@ -144,7 +144,7 @@ export default function TroubleshootingLab() {
           {choice !== null && <p className="so-lab-feedback" role="status">{options[choice].valid && <CheckCircle2 size={19} aria-hidden="true" />} {options[choice].feedback}</p>}
           {choice!==null&&options[choice].valid&&completed.length<scenarios.length&&<button type="button" className="so-button" onClick={()=>{let next=(scenarioIndex+1)%scenarios.length;while(completed.includes(next)&&next!==scenarioIndex)next=(next+1)%scenarios.length;setScenarioIndex(next);reset();}}>Next scenario <ChevronRight size={18} aria-hidden="true"/></button>}
         </fieldset>}
-      </div>
+      </div></details>
     </div>
   </section>;
 }

@@ -27,6 +27,7 @@ export default function SkillDirectory(){
  const [area,setArea]=useState("All");
  const [source,setSource]=useState("All");
  const [linkedSkill,setLinkedSkill]=useState(()=>{const id=new URLSearchParams(window.location.search).get("skill");return skills.some(item=>item.id===id)?id!:"";});
+ const initiallyLinked=useRef(Boolean(linkedSkill));
  const [query,setQuery]=useState(()=>skills.find(item=>item.id===linkedSkill)?.name??"");
  const [order,setOrder]=useState("default");
  const [status,setStatus]=useState("");
@@ -44,15 +45,15 @@ export default function SkillDirectory(){
  }
  return <section id="skill-directory" className="so-skill-directory" aria-labelledby="skill-directory-title"><div className="so-wrap">
    <header><p className="so-label">Evidence-indexed skills</p><h2 id="skill-directory-title">Find the technical evidence.</h2><p>Quickly locate documented skills by evidence type. Career history, credentials and portfolio projects are distinguished; no subjective skill scores or unrelated proficiency claims are assigned.</p></header>
-   <div className="so-skill-controls">
+   <details className="so-disclosure so-skill-disclosure" open={initiallyLinked.current || undefined}><summary>Search and filter skills</summary><div className="so-skill-controls">
      <label>Find a technical skill<input type="search" placeholder="VoIP, SQL, Linux..." value={query} onChange={e=>{setQuery(e.target.value);setLinkedSkill("");clearStatus();}}/></label>
      <label>Skill area<select value={area} onChange={e=>{setArea(e.target.value);setLinkedSkill("");clearStatus();}}>{areas.map(item=><option key={item}>{item}</option>)}</select></label>
      <label>Evidence type<select value={source} onChange={e=>{setSource(e.target.value);setLinkedSkill("");clearStatus();}}>{sources.map(item=><option key={item}>{item}</option>)}</select></label>
      <label>Skill order<select value={order} onChange={e=>{setOrder(e.target.value);clearStatus();}}><option value="default">Default</option><option value="title">Alphabetical</option><option value="source">Evidence type</option></select></label>
      <button type="button" className="so-secondary" onClick={reset}>Reset skill filters</button>
-   </div>
+   </div></details>
    <p className="so-result-count" aria-live="polite">{visible.length} of {skills.length} documented skills</p>
-   {visible.length?<><ul className="so-skill-list" aria-label="Documented skill evidence">{visible.map(item=><li key={item.id} id={"skill-"+item.id}><div><h3>{item.name}</h3><p className="so-skill-source">{item.area} · {item.source}</p></div><p>{item.scope}</p><a className="so-text-link" href={item.target} aria-label={"View evidence: "+item.name}>Evidence <ArrowRight size={15} aria-hidden="true"/></a></li>)}</ul><div className="so-skill-actions" role="group" aria-label="Skills summary actions"><button type="button" className="so-secondary" onClick={copySkills}><ClipboardCopy size={16} aria-hidden="true"/> Copy visible skills</button><button type="button" className="so-secondary" onClick={csv}><Download size={16} aria-hidden="true"/> CSV</button>{visible.length===1&&<button type="button" className="so-secondary" onClick={()=>copy("https://osher.cc/?skill="+encodeURIComponent(visible[0].id)+"#skill-directory","Skill link copied.")}>Copy skill link</button>}</div></>:<p className="so-empty">No skill evidence matches. Reset filters or try another term.</p>}
+   {visible.length?<><ul className="so-skill-list" aria-label="Documented skill evidence">{visible.map(item=><li key={item.id} id={"skill-"+item.id}><div><h3>{item.name}</h3><p className="so-skill-source">{item.area} · {item.source}</p></div><p>{item.scope}</p><a className="so-text-link" href={item.target} aria-label={"View evidence: "+item.name}>Evidence <ArrowRight size={15} aria-hidden="true"/></a></li>)}</ul><details className="so-disclosure so-export-disclosure"><summary>Export or share skills</summary><div className="so-skill-actions" role="group" aria-label="Skills summary actions"><button type="button" className="so-secondary" onClick={copySkills}><ClipboardCopy size={16} aria-hidden="true"/> Copy visible skills</button><button type="button" className="so-secondary" onClick={csv}><Download size={16} aria-hidden="true"/> CSV</button>{visible.length===1&&<button type="button" className="so-secondary" onClick={()=>copy("https://osher.cc/?skill="+encodeURIComponent(visible[0].id)+"#skill-directory","Skill link copied.")}>Copy skill link</button>}</div></details></>:<p className="so-empty">No skill evidence matches. Reset filters or try another term.</p>}
    <p role="status">{status}</p>{fallback&&<label>Copyable skills or link<textarea value={fallback} readOnly rows={5}/></label>}
  </div></section>;
 }

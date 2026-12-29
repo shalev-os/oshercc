@@ -79,12 +79,12 @@ export default function SelectedWork() {
         <p>Two live websites, a deployment dashboard, a browser terminal and a private AI chat project.</p>
       </header>
 
-      <div className="so-project-filters">
+      <details className="so-disclosure so-project-disclosure"><summary>Filter projects</summary><div className="so-project-filters">
         <div role="group" aria-label="Filter projects">{["All","Web","Infrastructure","AI"].map(choice=><button key={choice} type="button" aria-pressed={group===choice} onClick={()=>setGroup(choice)}>{choice}</button>)}</div>
         <label>Find a project<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search technology or name"/></label>
         <label>Project access<select value={access} onChange={event=>setAccess(event.target.value)}><option>All</option><option>Public experience</option><option>Private runtime</option></select></label><p aria-live="polite">{matching.length} of {catalog.length} projects</p>
         {(group!=="All"||search||access!=="All")&&<button type="button" onClick={()=>{setGroup("All");setSearch("");setAccess("All");}}>Clear project filters</button>}
-      </div>
+      </div></details>
       {matching.length===0&&<p className="so-empty">No projects match. Try another name or technology.</p>}
       <div className="selected-work__grid">
         {projects.filter(project=>show(project.id)).map((project) => (

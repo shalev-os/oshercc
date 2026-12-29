@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import TroubleshootingLab from "@/components/TroubleshootingLab";
 
 it("walks through evidence, explains wrong and correct actions, and resets", () => {
-  render(<TroubleshootingLab />);
+  render(<TroubleshootingLab />);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
   expect(screen.getByText(/Illustrative exercise only/)).toBeInTheDocument();
   expect(screen.getByText(/Outbound calls fail/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", {name: "Next evidence"}));
@@ -20,7 +20,7 @@ it("walks through evidence, explains wrong and correct actions, and resets", () 
 });
 
 it("switches between integration and database incidents and clears previous choices", () => {
-  render(<TroubleshootingLab />);
+  render(<TroubleshootingLab />);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
   fireEvent.change(screen.getByRole("combobox", {name: "Choose an incident"}), {target: {value: "1"}});
   expect(screen.getByText(/credential rotation/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", {name: "Next evidence"}));
@@ -37,7 +37,7 @@ it("switches between integration and database incidents and clears previous choi
 });
 
 it("keeps complete accessible step names and reviewed status while showing compact mobile labels", () => {
-  render(<TroubleshootingLab />);
+  render(<TroubleshootingLab />);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
   const scenarios=[["Ticket","SIP trace","Configuration"],["Ticket","Delivery log","Configuration"],["Ticket","Monitoring","Query plan"]];
   scenarios.forEach((labels,index)=>{
     fireEvent.change(screen.getByRole("combobox",{name:"Choose an incident"}),{target:{value:String(index)}});

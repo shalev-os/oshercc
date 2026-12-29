@@ -262,3 +262,17 @@ and restored for the browser tab. Only allowlisted IDs are put into session
 storage; queries, recent destinations and all evidence stay out of storage.
 No monitoring, preferences on other devices, deployment, or server state is
 changed by these controls.
+
+### Compact default presentation (separate follow-up candidate)
+
+The default dashboard keeps production summary, critical attention and urgent
+review links, the actual sites list, event search, active filters, and recent
+evidence immediately visible. Release progress and each site's deployment
+details have explicit disclosure controls. Secondary event controls move into
+More filters and tools. Advanced tools groups private interfaces/readiness,
+monitoring/host details, and analytics/reports below the core view. All original
+IDs, data sources, actions, and permission boundaries remain; analytics continue
+to receive data while folded. Native in-page links and back/forward expose the
+necessary enclosing details; the workspace shortcut restores keyboard focus
+even when its launcher is not displayed. No server, deployment, API or site
+behavior is changed by this presentation update.

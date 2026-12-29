@@ -231,3 +231,17 @@
 :root[data-portfolio-text=large] :is(.so-resume,.career-certificate-dialog) p{font-size:1.12rem;line-height:1.65}
 :root[data-portfolio-motion=reduced] :is(.so-command-dialog,.so-command-overlay,.so-resume,.career-certificate-dialog,.so-portfolio-modal-overlay){animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){:is(.so-command-dialog,.so-command-overlay,.so-resume,.career-certificate-dialog,.so-portfolio-modal-overlay){animation:none!important;transition:none!important}}
+
+/* Secondary tools are intentionally quiet, with native keyboard-accessible disclosure. */
+.so-disclosure{margin:14px 0;max-width:100%;min-width:0}
+.so-disclosure>summary{width:fit-content;max-width:100%;min-height:44px;display:list-item;cursor:pointer;padding:10px 4px;font-weight:650;color:var(--ink);line-height:1.5;overflow-wrap:anywhere}
+.so-disclosure>summary::marker{color:var(--blue)}
+.so-disclosure>summary:hover{color:var(--blue)}
+.so-disclosure[open]>summary{margin-bottom:8px}
+.so-disclosure :is(.so-evidence-tools,.so-skill-controls,.so-sample-controls){margin-top:0}
+.so-disclosure .so-project-filters{margin-bottom:8px}
+.so-disclosure .so-evidence-bulk{margin-top:10px}
+.so-lab-disclosure{margin:0}
+.so-lab-disclosure .so-lab-progress{margin-top:0}
+.so-lab-disclosure .so-lab-card{margin-top:12px}
+@media print{.so-disclosure{display:none!important}}
