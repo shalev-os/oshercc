@@ -11,7 +11,7 @@ afterEach(()=>{cleanup();window.history.replaceState(null,"","/");vi.restoreAllM
 
 describe("synthetic work samples",()=>{
  it("offers eight individually documented fictional handoffs without real customer data",()=>{
-   render(<WorkSamples/>);
+   render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    expect(screen.getByText("8 of 8 sample artifacts")).toBeInTheDocument();
    for(const sample of workSamples){
      fireEvent.click(screen.getByRole("button",{name:sample.title}));
@@ -24,7 +24,7 @@ describe("synthetic work samples",()=>{
    }
  });
  it("filters by topic and area together with a clear empty state",()=>{
-   render(<WorkSamples/>);
+   render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.change(screen.getByRole("combobox",{name:"Work sample area"}),{target:{value:"Application support"}});
    expect(screen.getByText("2 of 8 sample artifacts")).toBeInTheDocument();
    fireEvent.change(screen.getByRole("searchbox",{name:"Find a work sample"}),{target:{value:"SQL"}});
@@ -37,16 +37,16 @@ describe("synthetic work samples",()=>{
  });
  it("honors a validated sample share link and rejects arbitrary ids",()=>{
    window.history.replaceState(null,"","/?sample=integration-handoff#work-samples");
-   const view=render(<WorkSamples/>);
+   const view=render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    expect(screen.getByRole("button",{name:"API integration handoff"})).toHaveAttribute("aria-pressed","true");
    view.unmount();window.history.replaceState(null,"","/?sample=other");
-   render(<WorkSamples/>);
+   render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    expect(screen.getByRole("button",{name:"Tier 2 escalation ticket"})).toHaveAttribute("aria-pressed","true");
  });
  it("copies sample content and canonical share URL; denied clipboard permits selection",async()=>{
    const writeText=vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("unavailable"));
    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
-   render(<WorkSamples/>);
+   render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.click(screen.getByRole("button",{name:"Copy sample"}));
    expect(await screen.findByText("Sample copied.")).toBeInTheDocument();
    expect(writeText).toHaveBeenNthCalledWith(1,expect.stringContaining("SYNTHETIC WORK SAMPLE"));
@@ -60,7 +60,7 @@ describe("synthetic work samples",()=>{
  it("does not attribute stale clipboard completion to a different selected artifact",async()=>{
    let resolve!:()=>void; const writeText=vi.fn(()=>new Promise<void>(done=>{resolve=done;}));
    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
-   render(<WorkSamples/>);
+   render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.click(screen.getByRole("button",{name:"Copy sample"}));
    fireEvent.click(screen.getByRole("button",{name:"Defensive security alert triage"}));
    resolve(); await Promise.resolve();
@@ -70,7 +70,7 @@ describe("synthetic work samples",()=>{
    const blobs:Blob[]=[];
    vi.stubGlobal("URL",Object.assign(URL,{createObjectURL:vi.fn((blob:Blob)=>{blobs.push(blob);return "blob:fixture";}),revokeObjectURL:vi.fn()}));
    const click=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>{});
-   render(<WorkSamples/>);
+   render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.click(screen.getByRole("button",{name:"Text"}));
    fireEvent.click(screen.getByRole("button",{name:"JSON"}));
    expect(click).toHaveBeenCalledTimes(2);
@@ -82,7 +82,7 @@ describe("synthetic work samples",()=>{
 describe("portable recruiter selection",()=>{
  it("restores deduplicated known evidence ids in requested order and does not include arbitrary query content",()=>{
    window.history.replaceState(null,"","/?role=qa&evidence=sql,qa,sql,unknown#recruiter-brief");
-   render(<RecruiterExplorer/>);
+   render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    expect(screen.getByRole("button",{name:"Save Data investigation"})).toHaveAttribute("aria-pressed","true");
    const preview=document.querySelector(".so-recruiter-brief details pre")!.textContent!;
    expect(preview.indexOf("Data investigation")).toBeLessThan(preview.indexOf("Quality assurance"));
@@ -90,7 +90,7 @@ describe("portable recruiter selection",()=>{
    expect(screen.getByText(/2 evidence items. Save relevant/)).toBeInTheDocument();
  });
  it("adds and removes only visible evidence, preserving previously selected cards",()=>{
-   render(<RecruiterExplorer/>);
+   render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.click(screen.getByRole("button",{name:"Save Tier 2 support"}));
    fireEvent.change(screen.getByRole("searchbox",{name:"Search evidence"}),{target:{value:"Linux foundations"}});
    fireEvent.click(screen.getByRole("button",{name:"Save visible"}));
@@ -102,7 +102,7 @@ describe("portable recruiter selection",()=>{
  });
  it("shares only static evidence and role identifiers and prints the actual selected brief",async()=>{
    const writeText=vi.fn().mockResolvedValue(undefined);Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
-   render(<RecruiterExplorer/>);
+   render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.click(screen.getByRole("button",{name:"Save Windows Server"}));
    fireEvent.click(screen.getByRole("button",{name:"Share selection"}));
    expect(await screen.findByText("Selection link copied.")).toBeInTheDocument();

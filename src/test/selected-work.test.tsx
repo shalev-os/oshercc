@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import SelectedWork from "@/components/SelectedWork";
 
 it("lists Osher Terminal without a numbered label and links only to the source", () => {
-  render(<SelectedWork />);
+  render(<SelectedWork />);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
   const cards = screen.getAllByRole("article");
   expect(cards).toHaveLength(5);
   const terminal = within(cards[3]);

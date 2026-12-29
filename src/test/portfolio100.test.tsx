@@ -12,14 +12,14 @@ import { MemoryRouter } from "react-router-dom";
 
 describe("recruiter evidence workspace",()=>{
   it("presents four roles and twelve factual evidence cards",()=>{
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     expect(within(screen.getByRole("group",{name:"Target role"})).getAllByRole("button")).toHaveLength(4);
     expect(screen.getAllByRole("article")).toHaveLength(12);
     expect(screen.getByText("12 of 12 evidence items")).toBeInTheDocument();
     expect(screen.getByText(/not an automated candidate rating/)).toBeInTheDocument();
   });
   it("switches role and filters relevant evidence",()=>{
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.click(screen.getByRole("button",{name:"IT / Infrastructure"}));
     expect(screen.getByRole("button",{name:"IT / Infrastructure"})).toHaveAttribute("aria-pressed","true");
     fireEvent.click(screen.getByRole("checkbox",{name:"Relevant to role only"}));
@@ -28,7 +28,7 @@ describe("recruiter evidence workspace",()=>{
     expect(screen.queryByRole("heading",{name:"Data investigation"})).not.toBeInTheDocument();
   });
   it("combines area and token search, then clears filters",()=>{
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.change(screen.getByRole("combobox",{name:"Area"}),{target:{value:"Support"}});
     fireEvent.change(screen.getByRole("searchbox",{name:"Search evidence"}),{target:{value:"SQL Kibana"}});
     expect(screen.getAllByRole("article")).toHaveLength(1);
@@ -39,7 +39,7 @@ describe("recruiter evidence workspace",()=>{
     expect(screen.getAllByRole("article")).toHaveLength(12);
   });
   it("saves evidence, filters saved cards, and clears the brief",()=>{
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.click(screen.getByRole("button",{name:"Save Tier 2 support"}));
     expect(screen.getByRole("button",{name:"Save Tier 2 support"})).toHaveAttribute("aria-pressed","true");
     fireEvent.click(screen.getByRole("checkbox",{name:"Saved only (1)"}));
@@ -52,7 +52,7 @@ describe("recruiter evidence workspace",()=>{
   it("copies the chosen brief without calling a remote service",async()=>{
     const writeText=vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.click(screen.getByRole("button",{name:"Save Quality assurance"}));
     fireEvent.click(screen.getByRole("button",{name:"Copy brief"}));
     expect(await screen.findByText("Brief copied.")).toBeInTheDocument();
@@ -61,21 +61,21 @@ describe("recruiter evidence workspace",()=>{
   });
   it("offers download fallback after clipboard failure",async()=>{
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:vi.fn().mockRejectedValue(new Error("blocked"))}});
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.click(screen.getByRole("button",{name:"Copy brief"}));
     expect(await screen.findByText(/Download the text brief instead/)).toBeInTheDocument();
     expect(screen.getByRole("button",{name:"Download text"})).toBeInTheDocument();
   });
   it("uses browser print on explicit selection",()=>{
     const print=vi.spyOn(window,"print").mockImplementation(()=>{});
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.click(screen.getByRole("button",{name:"Print portfolio"}));
     expect(print).toHaveBeenCalledOnce();print.mockRestore();
   });
 });
 describe("project and career discovery",()=>{
   it("filters the public project catalog to AI and retains only its community source",()=>{
-    render(<SelectedWork/>);fireEvent.click(screen.getByRole("button",{name:"AI"}));
+    render(<SelectedWork/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});fireEvent.click(screen.getByRole("button",{name:"AI"}));
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByRole("heading",{name:"Osher AI"})).toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href","https://github.com/shalev-os/osher-ai-community");
@@ -83,14 +83,14 @@ describe("project and career discovery",()=>{
     expect(screen.getAllByRole("article")).toHaveLength(5);
   });
   it("finds terminal by technology and shows empty state",()=>{
-    render(<SelectedWork/>);fireEvent.change(screen.getByRole("searchbox",{name:"Find a project"}),{target:{value:"tmux Bash"}});
+    render(<SelectedWork/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});fireEvent.change(screen.getByRole("searchbox",{name:"Find a project"}),{target:{value:"tmux Bash"}});
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByRole("heading",{name:"Osher Terminal"})).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox",{name:"Find a project"}),{target:{value:"nonexistent"}});
     expect(screen.getByText(/No projects match/)).toBeInTheDocument();
   });
   it("filters employer and controls all visible career details",()=>{
-    render(<Experience/>);fireEvent.change(screen.getByRole("combobox",{name:"Filter employer"}),{target:{value:"Voicenter"}});
+    render(<Experience/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});fireEvent.change(screen.getByRole("combobox",{name:"Filter employer"}),{target:{value:"Voicenter"}});
     expect(screen.getByText("3 roles")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button",{name:"Expand visible"}));
     expect(document.querySelectorAll(".career-role[open]")).toHaveLength(3);
@@ -100,7 +100,7 @@ describe("project and career discovery",()=>{
 });
 describe("guided learning and recovery",()=>{
   it("requires reviewing every evidence step and counts progress once",()=>{
-    render(<TroubleshootingLab/>);
+    render(<TroubleshootingLab/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.click(screen.getByRole("button",{name:/3\. Configuration/}));
     expect(screen.getAllByRole("radio")[0]).toBeDisabled();
     fireEvent.click(screen.getByRole("button",{name:"Previous evidence"}));

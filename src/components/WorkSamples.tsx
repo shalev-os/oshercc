@@ -50,11 +50,11 @@ export default function WorkSamples(){
  }
  return <section id="work-samples" className="so-samples" aria-labelledby="work-samples-title"><div className="so-wrap">
    <header><p className="so-label">Practical outputs</p><h2 id="work-samples-title">See the handoff, not just the diagnosis.</h2><p>Browse eight explicitly fictional support artifacts. Each shows how an investigation can be documented, bounded and verified. These are illustrations, not records of customers or real incidents.</p></header>
-   <div className="so-sample-controls">
+   <details className="so-disclosure so-sample-disclosure"><summary>Filter work samples</summary><div className="so-sample-controls">
      <label>Find a work sample<input type="search" placeholder="SQL, release, ticket..." value={query} onChange={event=>{setQuery(event.target.value);clearStatus();}}/></label>
      <label>Work sample area<select value={area} onChange={event=>{setArea(event.target.value);clearStatus();}}>{areas.map(item=><option key={item}>{item}</option>)}</select></label>
      <button type="button" className="so-secondary" onClick={reset}>Reset sample filters</button>
-   </div>
+   </div></details>
    <p className="so-result-count" aria-live="polite">{visible.length} of {workSamples.length} sample artifacts</p>
    {visible.length===0&&<p className="so-empty">No matching sample artifacts. Try another topic or reset the filters.</p>}
    {active&&<>
@@ -67,12 +67,12 @@ export default function WorkSamples(){
        <h4>Recommended handoff</h4><p>{active.recommendation}</p>
        <h4>Verification criteria</h4><p>{active.validation}</p>
        <a className="so-text-link" href={active.source}>Explore related portfolio evidence <ArrowRight size={16} aria-hidden="true"/></a>
-       <div className="so-sample-actions" role="group" aria-label="Sample export actions">
+       <details className="so-disclosure so-export-disclosure"><summary>Export or share this sample</summary><div className="so-sample-actions" role="group" aria-label="Sample export actions">
          <button type="button" className="so-secondary" onClick={()=>copy(plainText(active),"Sample copied.")}><ClipboardCopy size={16} aria-hidden="true"/> Copy sample</button>
          <button type="button" className="so-secondary" onClick={()=>download(plainText(active),"osher-sample-"+active.id+".txt","text/plain;charset=utf-8")}><Download size={16} aria-hidden="true"/> Text</button>
          <button type="button" className="so-secondary" onClick={()=>download(JSON.stringify({schemaVersion:1,synthetic:true,sourceUrl:"https://osher.cc/"+active.source,sample:active},null,2),"osher-sample-"+active.id+".json","application/json;charset=utf-8")}><Download size={16} aria-hidden="true"/> JSON</button>
          <button type="button" className="so-secondary" onClick={()=>copy("https://osher.cc/?sample="+encodeURIComponent(active.id)+"#work-samples","Sample link copied.")}><Link2 size={16} aria-hidden="true"/> Share link</button>
-       </div>
+       </div></details>
        <p role="status">{status}</p>{fallback&&<label>Copyable sample or link<textarea value={fallback} readOnly rows={6}/></label>}
        <p className="so-sample-note">Exports are generated locally from synthetic data; no information is submitted.</p>
      </article>

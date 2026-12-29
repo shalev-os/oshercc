@@ -16,7 +16,7 @@ afterEach(()=>{cleanup();window.history.replaceState(null,"","/");vi.restoreAllM
 
 describe("career discovery",()=>{
   it("searches descriptions together with employer and resets empty results",()=>{
-    render(<Experience/>);
+    render(<Experience/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.change(screen.getByRole("searchbox",{name:"Search career history"}),{target:{value:"aws kibana"}});
     expect(screen.getByText("1 roles")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox",{name:"Filter employer"}),{target:{value:"ILDC"}});
@@ -26,7 +26,7 @@ describe("career discovery",()=>{
     expect(screen.getByText("5 roles")).toBeInTheDocument();
   });
   it("preserves expansions when another employer is expanded, and supports chronological ordering",()=>{
-    render(<Experience/>);
+    render(<Experience/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.change(screen.getByRole("combobox",{name:"Filter employer"}),{target:{value:"ILDC"}});
     fireEvent.click(screen.getByRole("button",{name:"Expand visible"}));
     expect(document.querySelector(".career-role")).toHaveAttribute("open");
@@ -36,7 +36,7 @@ describe("career discovery",()=>{
     expect(document.querySelector(".career-role summary")).toHaveTextContent("Military Service");
   });
   it("exposes the four existing résumé files without opening the preview",()=>{
-    render(<Experience/>);
+    render(<Experience/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     expect(screen.getByRole("link",{name:"English Word"})).toHaveAttribute("href","/cv/shalev-osher.docx");
     expect(screen.getByRole("link",{name:"Hebrew Word"})).toHaveAttribute("href","/cv/shalev-osher-he.docx?v=rtl2");
   });
@@ -70,17 +70,17 @@ describe("credential discovery",()=>{
 describe("recruiter deep links and exports",()=>{
   it("opens a validated role URL and rejects unknown roles",()=>{
     window.history.replaceState(null,"","/?role=it#role-fit");
-    const view=render(<RecruiterExplorer/>);
+    const view=render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     expect(screen.getByRole("button",{name:"IT / Infrastructure"})).toHaveAttribute("aria-pressed","true");
     view.unmount();
     window.history.replaceState(null,"","/?role=unknown");
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     expect(screen.getByRole("button",{name:"Technical Support / Tier 2"})).toHaveAttribute("aria-pressed","true");
   });
   it("copies canonical role URL and provides a plain-link fallback",async()=>{
     const writeText=vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("unavailable"));
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.click(screen.getByRole("button",{name:"Application Support"}));
     fireEvent.click(screen.getByRole("button",{name:"Copy role link"}));
     expect(await screen.findByText("Role link copied.")).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("recruiter deep links and exports",()=>{
     expect(await screen.findByText("Share this link: https://osher.cc/?role=qa#role-fit")).toBeInTheDocument();
   });
   it("sorts by relevance or title and retains evidence source URL in the brief",()=>{
-    render(<RecruiterExplorer/>);
+    render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.change(screen.getByRole("combobox",{name:"Evidence order"}),{target:{value:"title"}});
     expect(document.querySelector(".so-evidence-grid article h3")).toHaveTextContent("API integration");
     fireEvent.click(screen.getByRole("button",{name:"IT / Infrastructure"}));
@@ -110,7 +110,7 @@ describe("preview safety and support lab",()=>{
     expect(screen.getByRole("link",{name:/\u05e4\u05ea\u05d9\u05d7\u05ea PDF/})).toHaveAttribute("href","/cv/shalev-osher-he.pdf");
   });
   it("adds DNS, TLS and storage incidents with review gates, completion and safe feedback",()=>{
-    render(<TroubleshootingLab/>);
+    render(<TroubleshootingLab/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     expect(screen.getByRole("progressbar")).toHaveAttribute("max","6");
     for(const [index,action] of [[3,/Validate the approved record/],[4,/Validate the staged certificate/],[5,/Confirm retention requirements/]] as const){
       fireEvent.change(screen.getByRole("combobox",{name:"Choose an incident"}),{target:{value:String(index)}});
@@ -123,7 +123,7 @@ describe("preview safety and support lab",()=>{
     expect(screen.getByRole("option",{name:/DNS resolution incident · Completed/})).toBeInTheDocument();
   });
   it("skips completed incidents when advancing and offers completion guidance",()=>{
-    render(<TroubleshootingLab/>);
+    render(<TroubleshootingLab/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     const select=screen.getByRole("combobox",{name:"Choose an incident"});
     const answers=[/Validate the changed gateway/,/Confirm the approved replacement/,/Reproduce the query safely/,/Validate the approved record/,/Validate the staged certificate/,/Confirm retention requirements/];
     for(const index of [1,0]){
@@ -168,7 +168,7 @@ describe("contact and route safety",()=>{
 
 describe("project proof and keyboard navigation",()=>{
   it("distinguishes public demo from private-runtime projects and keeps private URLs out",()=>{
-    render(<SelectedWork/>);
+    render(<SelectedWork/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
     fireEvent.change(screen.getByRole("combobox",{name:"Project access"}),{target:{value:"Private runtime"}});
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.queryByRole("heading",{name:"Mazon HaOsher"})).not.toBeInTheDocument();

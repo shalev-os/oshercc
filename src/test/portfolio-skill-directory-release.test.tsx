@@ -13,14 +13,14 @@ afterEach(()=>{cleanup();window.history.replaceState(null,"","/");vi.restoreAllM
 
 describe("evidence-indexed skill directory",()=>{
  it("lists concise evidence with provenance rather than fabricated ratings",()=>{
-   render(<SkillDirectory/>);
+   render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    expect(screen.getByText("15 of 15 documented skills")).toBeInTheDocument();
    expect(screen.getByRole("link",{name:"View evidence: Linux"})).toHaveAttribute("href","#evidence-linux");
    expect(screen.getByRole("link",{name:"View evidence: GitHub Actions / release validation"})).toHaveAttribute("href","#project-portfolio");
    expect(screen.getByText(/no subjective skill scores/)).toBeInTheDocument();
  });
  it("combines category, provenance and keyword filters; reset restores results",()=>{
-   render(<SkillDirectory/>);
+   render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.change(screen.getByRole("combobox",{name:"Skill area"}),{target:{value:"Infrastructure"}});
    fireEvent.change(screen.getByRole("combobox",{name:"Evidence type"}),{target:{value:"Credential"}});
    expect(screen.getByText("2 of 15 documented skills")).toBeInTheDocument();
@@ -32,7 +32,7 @@ describe("evidence-indexed skill directory",()=>{
    expect(screen.getByText("15 of 15 documented skills")).toBeInTheDocument();
  });
  it("sorts by name and evidence type",()=>{
-   render(<SkillDirectory/>);
+   render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.change(screen.getByRole("combobox",{name:"Skill order"}),{target:{value:"title"}});
    expect(document.querySelector(".so-skill-list h3")).toHaveTextContent("API integrations");
    fireEvent.change(screen.getByRole("combobox",{name:"Skill order"}),{target:{value:"source"}});
@@ -40,16 +40,16 @@ describe("evidence-indexed skill directory",()=>{
  });
  it("opens known skill links and falls back on invalid identifiers",()=>{
    window.history.replaceState(null,"","/?skill=windows#skill-directory");
-   const view=render(<SkillDirectory/>);
+   const view=render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    expect(screen.getByText("1 of 15 documented skills")).toBeInTheDocument();
    expect(screen.getByRole("heading",{name:"Windows Server"})).toBeInTheDocument();
-   view.unmount();window.history.replaceState(null,"","/?skill=linux");const second=render(<SkillDirectory/>);expect(screen.getByText("1 of 15 documented skills")).toBeInTheDocument();second.unmount();window.history.replaceState(null,"","/?skill=unknown");render(<SkillDirectory/>);
+   view.unmount();window.history.replaceState(null,"","/?skill=linux");const second=render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});expect(screen.getByText("1 of 15 documented skills")).toBeInTheDocument();second.unmount();window.history.replaceState(null,"","/?skill=unknown");render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    expect(screen.getByText("15 of 15 documented skills")).toBeInTheDocument();
  });
  it("copies only visible public skill evidence and offers selectable text on clipboard denial",async()=>{
    const writeText=vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("unavailable"));
    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
-   render(<SkillDirectory/>);
+   render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.change(screen.getByRole("searchbox",{name:"Find a technical skill"}),{target:{value:"Linux Essentials"}});
    fireEvent.click(screen.getByRole("button",{name:"Copy visible skills"}));
    expect(await screen.findByText("Skills summary copied.")).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe("evidence-indexed skill directory",()=>{
    Object.defineProperty(URL,"createObjectURL",{configurable:true,value:vi.fn((blob:Blob)=>{blobs.push(blob);return "blob:fixture";})});
    Object.defineProperty(URL,"revokeObjectURL",{configurable:true,value:vi.fn()});
    vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>{});
-   render(<SkillDirectory/>);fireEvent.change(screen.getByRole("searchbox",{name:"Find a technical skill"}),{target:{value:"Windows Server"}});
+   render(<SkillDirectory/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});fireEvent.change(screen.getByRole("searchbox",{name:"Find a technical skill"}),{target:{value:"Windows Server"}});
    fireEvent.click(screen.getByRole("button",{name:"CSV"}));
    const text=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsText(blobs[0]);});
    expect(text).toContain('"Windows Server","Infrastructure","Credential"');
@@ -76,7 +76,7 @@ describe("evidence-indexed skill directory",()=>{
 });
 describe("deep links and portable artifacts",()=>{
  it("reveals a specific evidence item even when prior filters would hide it",async()=>{
-   render(<RecruiterExplorer/>);
+   render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.change(screen.getByRole("searchbox",{name:"Search evidence"}),{target:{value:"Linux"}});
    expect(screen.queryByRole("heading",{name:"Windows Server"})).not.toBeInTheDocument();
    window.history.replaceState(null,"","/#evidence-windows");
@@ -85,7 +85,7 @@ describe("deep links and portable artifacts",()=>{
    expect(screen.getByRole("searchbox",{name:"Search evidence"})).toHaveValue("");
  });
  it("reveals a project's anchor after an incompatible category filter",async()=>{
-   render(<SelectedWork/>);
+   render(<SelectedWork/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.click(screen.getByRole("button",{name:"AI"}));
    expect(screen.queryByRole("heading",{name:"osher.cc"})).not.toBeInTheDocument();
    window.history.replaceState(null,"","/#project-portfolio");
@@ -93,7 +93,7 @@ describe("deep links and portable artifacts",()=>{
    expect(await screen.findByRole("heading",{name:"osher.cc"})).toBeInTheDocument();
  });
  it("responds to allowlisted direct sample navigation and clears incompatible local filters",()=>{
-   render(<WorkSamples/>);fireEvent.change(screen.getByRole("combobox",{name:"Work sample area"}),{target:{value:"Cyber defense"}});
+   render(<WorkSamples/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});fireEvent.change(screen.getByRole("combobox",{name:"Work sample area"}),{target:{value:"Cyber defense"}});
    fireEvent(window,new CustomEvent("portfolio:show-sample",{detail:"sql-investigation"}));
    expect(screen.getByRole("heading",{name:"SQL and log investigation note"})).toBeInTheDocument();
    fireEvent(window,new CustomEvent("portfolio:show-sample",{detail:"unknown"}));
@@ -104,7 +104,7 @@ describe("deep links and portable artifacts",()=>{
    Object.defineProperty(URL,"createObjectURL",{configurable:true,value:vi.fn((blob:Blob)=>{blobs.push(blob);return "blob:fixture";})});
    Object.defineProperty(URL,"revokeObjectURL",{configurable:true,value:vi.fn()});
    vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>{});
-   render(<RecruiterExplorer/>);
+   render(<RecruiterExplorer/>);document.querySelectorAll<HTMLDetailsElement>(".so-disclosure").forEach(panel=>{panel.open=true;});
    fireEvent.click(screen.getByRole("button",{name:"Save Windows Server"}));
    fireEvent.click(screen.getByRole("button",{name:"Download printable HTML brief"}));
    const text=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsText(blobs[0]);});
