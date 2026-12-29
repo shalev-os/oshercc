@@ -1,4 +1,4 @@
-import {useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,ClipboardCopy,Download,Link2} from "lucide-react";
 import "./work-samples.css";
 
@@ -30,6 +30,15 @@ export default function WorkSamples(){
  const [status,setStatus]=useState("");
  const [fallback,setFallback]=useState("");
  const copyGeneration=useRef(0);
+ useEffect(()=>{
+   function selectSample(event:Event){
+     const id=(event as CustomEvent<unknown>).detail;
+     if(typeof id!=="string"||!workSamples.some(item=>item.id===id))return;
+     copyGeneration.current++;setSelected(id);setArea("All");setQuery("");setStatus("");setFallback("");
+   }
+   window.addEventListener("portfolio:show-sample",selectSample);
+   return()=>window.removeEventListener("portfolio:show-sample",selectSample);
+ },[]);
  const visible=useMemo(()=>workSamples.filter(item=>(area==="All"||item.area===area)&&query.trim().toLowerCase().split(/\s+/).every(word=>[item.title,item.area,item.summary,item.scope,item.recommendation].join(" ").toLowerCase().includes(word))),[area,query]);
  const active=visible.find(sample=>sample.id===selected)??visible[0];
  const clearStatus=()=>{copyGeneration.current++;setStatus("");setFallback("");};

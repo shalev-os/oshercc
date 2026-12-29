@@ -186,7 +186,7 @@ try{
   async function auditPortfolio({width,height,mobile,theme},name){
     const entry={width,height,theme,sections:[],interactions:[],modals:[]};
     // Measure each visible public section, and every rendered interactive target.
-    const sections=["#hero","#role-fit","#projects","#lab","#about","#method","#faq","#work-samples","#experience","#education","#contact",".so-footer"];
+    const sections=["#hero","#role-fit","#projects","#lab","#about","#method","#faq","#work-samples","#skill-directory","#experience","#education","#contact",".so-footer"];
     for(const selector of sections){
       await scrollTo(selector);
       if(mobile||width===1440)await shot(name+"-audit-"+selector.replace(/^[#.]/,""));
@@ -203,7 +203,7 @@ try{
     }
     await compactGroup(name,".so-hero-actions",":scope > a,:scope > button",3,true);
     await compactGroup(name,".so-role-options",":scope > button",4,true);
-    await compactGroup(name,".so-brief-actions",":scope > button",4,true);
+    await compactGroup(name,".so-brief-actions",":scope > button",5,true);
     await compactGroup(name,".so-method-grid ol","li>button",4,mobile);
     await compactGroup(name,".career-experience-actions",":scope > button",2,true);
     await compactGroup(name,".career-resume-downloads>div",":scope > a",4,true);
@@ -221,7 +221,7 @@ try{
     await click(".so-evidence-top button");
     assert(await evaluate("document.querySelector('.so-recruiter-brief').textContent.includes('Selected evidence')"));
     await shot(name+"-audit-evidence");
-    await compactGroup(name,".so-brief-actions",":scope > button",6,true);
+    await compactGroup(name,".so-brief-actions",":scope > button",7,true);
     await auditControls(name,"recruiter brief",".so-recruiter-brief");
     await evaluate("[...document.querySelectorAll('.so-evidence-tools button')].find(b=>b.textContent.includes('Reset filters')).click()");
     await settle();
@@ -250,6 +250,15 @@ try{
     await click("#work-samples .so-sample-controls button");
     assert.equal(await evaluate("document.querySelectorAll('.so-sample-tabs button').length"),8);
     entry.interactions.push("Synthetic work sample selection, area filter and reset");
+    await scrollTo("#skill-directory");
+    await select("#skill-directory .so-skill-controls label:nth-child(3) select","Credential");
+    assert.equal(await evaluate("document.querySelectorAll('.so-skill-list li').length"),3);
+    await enter("#skill-directory input[type=search]","Windows");
+    assert.equal(await evaluate("document.querySelectorAll('.so-skill-list li').length"),1);
+    await compactGroup(name,".so-skill-actions",":scope > button",3,true);
+    await click("#skill-directory .so-skill-controls button");
+    assert.equal(await evaluate("document.querySelectorAll('.so-skill-list li').length"),15);
+    entry.interactions.push("Skill index evidence and keyword filtering/reset");
     await scrollTo("#experience");await select("#experience select","Voicenter");
     assert.equal(await evaluate("document.querySelectorAll('#experience .career-role').length"),3);
     await evaluate("[...document.querySelectorAll('#experience button')].find(b=>b.textContent.includes('Expand visible')).click()");await settle();

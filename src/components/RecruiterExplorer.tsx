@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Bookmark, Check, ClipboardCopy, Download, ExternalLink, Filter, Printer } from "lucide-react";
 import "./portfolio-explorer.css";
 
@@ -35,8 +35,8 @@ function bookmarkQuery(){
  const allowed=new Set<string>(evidence.map(item=>item.id));
  return [...new Set(tokens.filter(token=>allowed.has(token)))];
 }
-function saveText(text:string,filename:string) {
-  const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+function saveText(text:string,filename:string,mime="text/plain;charset=utf-8") {
+  const url=URL.createObjectURL(new Blob([text],{type:mime}));
   const a=document.createElement("a"); a.href=url; a.download=filename; document.body.append(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -51,6 +51,22 @@ export default function RecruiterExplorer() {
   const [savedOnly,setSavedOnly]=useState(false);
   const [copyStatus,setCopyStatus]=useState("");
   const role=roles.find(item=>item.id===roleId)!;
+  useEffect(()=>{
+    let frame=0;let nextFrame=0;
+    function reveal(){
+      const hash=window.location.hash.slice(1);
+      if(!evidence.some(item=>"evidence-"+item.id===hash))return;
+      setArea("All");setQuery("");setRoleOnly(false);setSavedOnly(false);
+      cancelAnimationFrame(frame);cancelAnimationFrame(nextFrame);
+      frame=requestAnimationFrame(()=>{nextFrame=requestAnimationFrame(()=>{const target=document.getElementById(hash);if(target){target.setAttribute("tabindex","-1");target.focus?.({preventScroll:true});target.scrollIntoView?.({block:"start",behavior:"auto"});}});});
+    }
+    function repeatLink(event:MouseEvent){
+      const link=event.target instanceof Element?event.target.closest("a[href^='#evidence-']"):null;
+      if(link?.getAttribute("href")===window.location.hash)reveal();
+    }
+    window.addEventListener("hashchange",reveal);document.addEventListener("click",repeatLink);
+    reveal();return()=>{window.removeEventListener("hashchange",reveal);document.removeEventListener("click",repeatLink);cancelAnimationFrame(frame);cancelAnimationFrame(nextFrame);};
+  },[]);
   const recommended=evidence.filter(item=>(role.ids as readonly string[]).includes(item.id));
   const visible=useMemo(()=>{const matching=evidence.filter(item=>{
     const roleMatches=(role.ids as readonly string[]).includes(item.id);
@@ -63,6 +79,12 @@ export default function RecruiterExplorer() {
   },[role,area,query,roleOnly,savedOnly,bookmarks,order]);
   const selectedEvidence=bookmarks.flatMap(id=>evidence.filter(item=>item.id===id));
   const brief=buildBrief(role,bookmarks.length?selectedEvidence:recommended);
+  function downloadHTML(){
+    const escaped=brief.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shalev Osher — recruiter brief</title><style>body{font:16px/1.6 system-ui;color:#111;background:#fff;max-width:820px;margin:2rem auto;padding:1rem}h1{font-size:1.6rem}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}@media print{body{margin:0;max-width:none;padding:0}}</style></head><body><main><h1>Recruiter brief</h1><pre>'+escaped+'</pre></main></body></html>';
+    saveText(html,"shalev-osher-"+role.id+"-brief.html","text/html;charset=utf-8");
+    setCopyStatus("Printable HTML brief downloaded.");
+  }
   async function copy() { try { await navigator.clipboard.writeText(brief); setCopyStatus("Brief copied."); } catch { setCopyStatus("Copy unavailable. Download the text brief instead."); } }
   async function copyRoleLink(){
     const url="https://osher.cc/?role="+encodeURIComponent(roleId)+"#role-fit";
@@ -91,7 +113,7 @@ export default function RecruiterExplorer() {
       </div>
       <p className="so-result-count" aria-live="polite">{visible.length} of {evidence.length} evidence items</p>{visible.length>0&&<div className="so-evidence-bulk" role="group" aria-label="Visible evidence actions"><button type="button" className="so-secondary" disabled={visible.every(item=>bookmarks.includes(item.id))} onClick={saveVisible}>Save visible</button><button type="button" className="so-secondary" disabled={!visible.some(item=>bookmarks.includes(item.id))} onClick={removeVisible}>Remove visible</button></div>}
       {visible.length>0?<div className="so-evidence-grid">{visible.map(item=><article key={item.id} id={"evidence-"+item.id}><div className="so-evidence-top"><span>{item.area}</span><button type="button" aria-label={"Save "+item.title} aria-pressed={bookmarks.includes(item.id)} onClick={()=>toggle(item.id)}>{bookmarks.includes(item.id)?<Check size={18} aria-hidden="true"/>:<Bookmark size={18} aria-hidden="true"/>}</button></div><h3>{item.title}</h3><p>{item.detail}</p><small>{item.tools}</small>{(role.ids as readonly string[]).includes(item.id)&&<span className="so-evidence-match">Relevant to selected role</span>}<a href={item.link} aria-label={"Explore evidence: "+item.title}>Explore evidence <ArrowRight size={15} aria-hidden="true"/></a></article>)}</div>:<p className="so-empty">No evidence matches these filters. Reset the filters or try a different search.</p>}
-      <aside className="so-recruiter-brief" id="recruiter-brief"><div><p className="so-label">Your briefing pack</p><h3>{bookmarks.length?"Selected evidence":"Suggested role evidence"}</h3><p>{bookmarks.length?bookmarks.length:recommended.length} evidence items. Save relevant cards to customize this brief. Nothing is transmitted or stored on the server.</p><p className="so-brief-source-note">The export includes a link to each supporting portfolio section.</p></div><div className="so-brief-actions"><button type="button" aria-label="Copy brief" onClick={copy}><ClipboardCopy size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Copy brief</span><span className="so-action-label-compact" aria-hidden="true">Copy</span></button><button type="button" aria-label="Download text" onClick={()=>saveText(brief,"shalev-osher-"+role.id+"-brief.txt")}><Download size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Download text</span><span className="so-action-label-compact" aria-hidden="true">Download</span></button><button type="button" onClick={()=>saveText(brief.split("\n").map((line,index)=>index===0?"# "+line:line).join("\n"),"shalev-osher-"+role.id+"-brief.md")}>Markdown</button><button type="button" aria-label="Print portfolio" onClick={()=>window.print()}><Printer size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Print portfolio</span><span className="so-action-label-compact" aria-hidden="true">Print</span></button>{bookmarks.length>0&&<><button type="button" onClick={copySelectionLink}>Share selection</button><button type="button" onClick={()=>{setBookmarks([]);setSavedOnly(false);setCopyStatus("");}}>Clear saved</button></>}</div><p role="status">{copyStatus}</p><details><summary>Preview plain-text brief</summary><pre>{brief}</pre></details><pre className="so-brief-for-print" aria-hidden="true">{brief}</pre><a href="#contact">Discuss a role <ExternalLink size={15} aria-hidden="true"/></a></aside>
+      <aside className="so-recruiter-brief" id="recruiter-brief"><div><p className="so-label">Your briefing pack</p><h3>{bookmarks.length?"Selected evidence":"Suggested role evidence"}</h3><p>{bookmarks.length?bookmarks.length:recommended.length} evidence items. Save relevant cards to customize this brief. Nothing is transmitted or stored on the server.</p><p className="so-brief-source-note">The export includes a link to each supporting portfolio section.</p></div><div className="so-brief-actions"><button type="button" aria-label="Copy brief" onClick={copy}><ClipboardCopy size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Copy brief</span><span className="so-action-label-compact" aria-hidden="true">Copy</span></button><button type="button" aria-label="Download text" onClick={()=>saveText(brief,"shalev-osher-"+role.id+"-brief.txt")}><Download size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Download text</span><span className="so-action-label-compact" aria-hidden="true">Download</span></button><button type="button" onClick={()=>saveText(brief.split("\n").map((line,index)=>index===0?"# "+line:line).join("\n"),"shalev-osher-"+role.id+"-brief.md")}>Markdown</button><button type="button" aria-label="Download printable HTML brief" onClick={downloadHTML}>HTML brief</button><button type="button" aria-label="Print portfolio" onClick={()=>window.print()}><Printer size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Print portfolio</span><span className="so-action-label-compact" aria-hidden="true">Print</span></button>{bookmarks.length>0&&<><button type="button" onClick={copySelectionLink}>Share selection</button><button type="button" onClick={()=>{setBookmarks([]);setSavedOnly(false);setCopyStatus("");}}>Clear saved</button></>}</div><p role="status">{copyStatus}</p><details><summary>Preview plain-text brief</summary><pre>{brief}</pre></details><pre className="so-brief-for-print" aria-hidden="true">{brief}</pre><a href="#contact">Discuss a role <ExternalLink size={15} aria-hidden="true"/></a></aside>
     </div>
   </section>;
 }

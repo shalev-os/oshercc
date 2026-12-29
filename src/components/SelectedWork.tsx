@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, Check, GitBranch, PackageCheck, Server, Terminal, MessageSquare } from "lucide-react";
 import consolePreview from "@/assets/deployment-console-preview";
 import mazonPreview from "@/assets/mazonhaosher-project.jpg";
@@ -53,6 +53,22 @@ export default function SelectedWork() {
   const [group,setGroup]=useState("All");
   const [search,setSearch]=useState("");
   const [access,setAccess]=useState("All");
+  useEffect(()=>{
+    let frame=0;let nextFrame=0;
+    function reveal(){
+      const id=window.location.hash.slice(1);
+      if(!catalog.some(item=>"project-"+item.id===id))return;
+      setGroup("All");setSearch("");setAccess("All");
+      cancelAnimationFrame(frame);cancelAnimationFrame(nextFrame);
+      frame=requestAnimationFrame(()=>{nextFrame=requestAnimationFrame(()=>{const target=document.getElementById(id);if(target){target.setAttribute("tabindex","-1");target.focus?.({preventScroll:true});target.scrollIntoView?.({block:"start",behavior:"auto"});}});});
+    }
+    function repeatLink(event:MouseEvent){
+      const link=event.target instanceof Element?event.target.closest("a[href^='#project-']"):null;
+      if(link?.getAttribute("href")===window.location.hash)reveal();
+    }
+    window.addEventListener("hashchange",reveal);document.addEventListener("click",repeatLink);reveal();
+    return()=>{window.removeEventListener("hashchange",reveal);document.removeEventListener("click",repeatLink);cancelAnimationFrame(frame);cancelAnimationFrame(nextFrame);};
+  },[]);
   const matching=catalog.filter(item=>(group==="All"||item.group===group)&&(access==="All"||(access==="Public experience"?["portfolio","mazon","dashboard"].includes(item.id):["terminal","ai"].includes(item.id)))&&search.toLowerCase().trim().split(/\s+/).every(word=>(item.title+" "+item.keywords).toLowerCase().includes(word)));
   const show=(id:string)=>matching.some(item=>item.id===id);
   return (

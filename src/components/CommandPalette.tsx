@@ -100,6 +100,9 @@ const CommandPalette = () => {
           <CommandItem keywords={["roles","jobs","support","it","recruiter"]} onSelect={() => go("role-fit")}><Briefcase className="me-2 h-4 w-4" /><span>Recruiter role fit and evidence</span></CommandItem>
           <CommandItem onSelect={() => go("method")}><Wrench className="me-2 h-4 w-4" /><span>Troubleshooting method</span></CommandItem>
           <CommandItem keywords={["ticket","handoff","sample","sql","security","work examples"]} onSelect={()=>go("work-samples")}><ClipboardList className="me-2 h-4 w-4"/><span>Technical work samples</span></CommandItem>
+          <CommandItem keywords={["sql","kibana","query","data"]} onSelect={()=>{window.dispatchEvent(new CustomEvent("portfolio:show-sample",{detail:"sql-investigation"}));go("work-samples");}}><ClipboardList className="me-2 h-4 w-4"/><span>SQL investigation sample</span></CommandItem>
+          <CommandItem keywords={["voip","escalation","ticket"]} onSelect={()=>{window.dispatchEvent(new CustomEvent("portfolio:show-sample",{detail:"voice-escalation"}));go("work-samples");}}><ClipboardList className="me-2 h-4 w-4"/><span>Tier 2 escalation sample</span></CommandItem>
+          <CommandItem keywords={["security","defensive","alert","soc"]} onSelect={()=>{window.dispatchEvent(new CustomEvent("portfolio:show-sample",{detail:"defensive-triage"}));go("work-samples");}}><ClipboardList className="me-2 h-4 w-4"/><span>Defensive triage sample</span></CommandItem>
           <CommandItem onSelect={() => go("faq")}><User className="me-2 h-4 w-4" /><span>Recruiter questions</span></CommandItem>
           <CommandItem keywords={["projects","github","dashboard","console","terminal","ai"]} onSelect={() => go("projects")}>
             <Layers className="me-2 h-4 w-4" />
@@ -110,6 +113,7 @@ const CommandPalette = () => {
             <User className="me-2 h-4 w-4" />
             <span>{t("nav.about")}</span>
           </CommandItem>
+          <CommandItem keywords={["matrix","directory","technical skills","evidence","Linux","SQL"]} onSelect={()=>go("skill-directory")}><Wrench className="me-2 h-4 w-4"/><span>Technical skill evidence directory</span></CommandItem>
           <CommandItem onSelect={() => go("skills")}>
             <Wrench className="me-2 h-4 w-4" />
             <span>{t("nav.skills")}</span>
