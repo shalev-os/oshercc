@@ -1,3 +1,4 @@
+import { compileEventQuery, matchesEventQuery, matchesHttpEvidence, viewPreferences, readView, eventCountBrief, comparePinned } from "./event-log-tools.js";
 import { inspectStatusSnapshot, inspectEventSnapshot, spreadsheetCell } from "./snapshot-validation.js";
 import { mountInsights } from "./operations-insights.js";
 import { mountContinuity } from "./continuity.js";
@@ -169,6 +170,8 @@ let relatedFilter = null;
 let investigation = null;
 let pinnedOnly = false;
 const pinnedEvents = new Map();
+let clearedPins = null;
+let comparisonText = "";
 const ipFields = ["clientIp", "sourceIp"];
 const hostCategories = new Map([["Systemd", "host-systemd-count"], ["Host services", "host-service-count"], ["Kernel", "host-kernel-count"]]);
 const hostErrors = "Host errors";
@@ -773,6 +776,95 @@ function isRoutinePageLoad(event) {
     && Number.isFinite(originResponseMs) && originResponseMs >= 0 && originResponseMs < 250;
 }
 
+const viewKey = () => `osher-event-view-v1:${liveMode ? "private" : "demo"}`;
+const viewState = () => viewPreferences({
+  source:byId("event-site").value, category:byId("event-category").value, range:byId("event-range").value,
+  severity:[...severities], includeRoutine:includeRoutinePageLoads, utc:byId("event-utc").getAttribute("aria-pressed")==="true",
+  order:byId("event-order").value,pageSize:eventPageSize.value,http:byId("event-http").value,latency:byId("event-latency").value,
+});
+function updateSavedViewActions() {
+  let saved;
+  try{saved=readView(window.sessionStorage,viewKey());}catch{/* restricted session storage */}
+  byId("restore-event-view").disabled=!saved;
+  byId("forget-event-view").disabled=!saved;
+}
+byId("save-event-view").addEventListener("click", () => {
+  try{window.sessionStorage.setItem(viewKey(),JSON.stringify(viewState()));byId("event-view-status").textContent="View saved for this tab. No search or raw events stored.";}
+  catch{byId("event-view-status").textContent="Browser storage unavailable; view was not saved.";}
+  updateSavedViewActions();
+});
+byId("restore-event-view").addEventListener("click", () => {
+  let saved;
+  try{saved=readView(window.sessionStorage,viewKey());}catch{/* restricted session storage */}
+  if(!saved){updateSavedViewActions();return;}
+  clearEventFilters();
+  for(const [id,value] of [["event-site",saved.source],["event-category",saved.category],["event-range",saved.range],["event-order",saved.order],["event-page-size",saved.pageSize],["event-http",saved.http],["event-latency",saved.latency]]){
+    const select=byId(id); if([...select.options].some(option=>option.value===value))select.value=value;
+  }
+  for(const level of saved.severity)severities.add(level);
+  includeRoutinePageLoads=saved.includeRoutine;
+  byId("event-utc").setAttribute("aria-pressed",String(saved.utc));
+  resetEventRows();
+  byId("event-view-status").textContent="Saved scope restored, without search text or private event selections.";
+});
+byId("forget-event-view").addEventListener("click", () => {
+  try{window.sessionStorage.removeItem(viewKey());byId("event-view-status").textContent="Saved scope removed.";}
+  catch{byId("event-view-status").textContent="Browser storage unavailable.";}
+  updateSavedViewActions();
+  if(byId("forget-event-view").disabled)byId("save-event-view").focus({preventScroll:true});
+});
+function renderPinWorkspace() {
+  byId("clear-event-pins").disabled=!pinnedEvents.size;
+  byId("undo-event-pins").hidden=!clearedPins;
+  byId("pin-note").textContent=pinnedEvents.size>=200?"Pin limit reached (200); unpin an event to add another.":"Pins are retained only in this page session.";
+  const section=byId("pin-comparison");
+  section.hidden=pinnedEvents.size<2;
+  if(section.hidden){comparisonText="";byId("copy-pin-comparison").textContent="Copy comparison";return;}
+  const keys=[...pinnedEvents.keys()];
+  for(const [id,defaultIndex] of [["compare-pin-first",0],["compare-pin-second",1]]){
+    const select=byId(id);const previous=select.value;
+    const oldKeys=[...select.options].map(option=>option.value);
+    if(oldKeys.join("\n")!==keys.join("\n")){
+      select.replaceChildren(...keys.map((key,i)=>{const event=pinnedEvents.get(key);return new Option(`${i+1}. ${timestamp(event.time)} · ${event.component} · ${event.level}`,key);}));
+      select.value=keys.includes(previous)?previous:keys[defaultIndex];
+    }
+  }
+  renderPinComparison();
+}
+function renderPinComparison(){
+  const first=byId("compare-pin-first").value,second=byId("compare-pin-second").value;
+  const result=byId("pin-comparison-result");
+  const view=first!==second?comparePinned(pinnedEvents.get(first),pinnedEvents.get(second)):null;
+  const previousComparison=comparisonText;
+  const output=view?[
+    `${Math.abs(view.duration/1000).toFixed(1)} seconds apart (${view.duration>=0?"first before second":"second before first"}). `,
+    `Same source: ${view.sourceSame?"yes":"no"}. Same category: ${view.categorySame?"yes":"no"}. Severity: ${view.severity.join(" → ")}. `,
+    `HTTP: ${view.http.map(v=>v??"not measured").join(" → ")}. Origin latency: ${view.latency.map(v=>v===null?"not measured":v+" ms").join(" → ")}. `,
+    view.latencyDelta===null?"Latency difference unavailable.":`Latency difference (second − first): ${view.latencyDelta} ms.`,
+  ].join(""):"Choose two distinct pinned events.";
+  if(result.textContent!==output)result.textContent=output;
+  comparisonText=view?`${output} Timing and shared dimensions do not establish cause. No raw identifiers or messages included.`:"";
+  byId("copy-pin-comparison").disabled=!comparisonText;
+  if(previousComparison!==comparisonText) byId("copy-pin-comparison").textContent="Copy comparison";
+}
+for(const id of ["compare-pin-first","compare-pin-second"])byId(id).addEventListener("change",renderPinComparison);
+byId("clear-event-pins").addEventListener("click",()=>{
+  if(!pinnedEvents.size)return;
+  clearedPins=new Map(pinnedEvents);pinnedEvents.clear();
+  pinnedOnly=false;resetEventRows();byId("undo-event-pins").focus({preventScroll:true});
+});
+byId("undo-event-pins").addEventListener("click",()=>{
+  if(!clearedPins)return;
+  for(const [key,event] of clearedPins)pinnedEvents.set(key,event);
+  clearedPins=null;renderEvents();byId("clear-event-pins").focus({preventScroll:true});
+});
+byId("copy-pin-comparison").addEventListener("click",async()=>{
+  if(!comparisonText)return;
+  const text=comparisonText;
+  try{await window.navigator.clipboard.writeText(text);byId("copy-pin-comparison").textContent=text===comparisonText?"Copied comparison":"Previous comparison copied";}
+  catch{byId("copy-pin-comparison").textContent="Clipboard unavailable";}
+});
+
 function renderActiveFilters() {
   const target = byId("active-filters");
   const focusKey = target.contains(document.activeElement) ? document.activeElement.dataset.filterKey : undefined;
@@ -787,6 +879,7 @@ function renderActiveFilters() {
   const query = byId("event-query");
   if (query.value.trim()) active.push(["query", `Search: ${query.value.trim().slice(0,80)}`, () => { query.value = ""; }]);
   select("event-site", "Source"); select("event-category", "Category"); select("event-range", "Range");
+  select("event-http", "HTTP"); select("event-latency", "Latency");
   for (const level of severities) active.push([`severity-${level}`, level, () => severities.delete(level)]);
   if (includeRoutinePageLoads) active.push(["routine", "Routine page loads", () => { includeRoutinePageLoads = false; }]);
   if (pinnedOnly) active.push(["pins", "Pinned only", () => { pinnedOnly = false; }]);
@@ -808,6 +901,12 @@ function renderActiveFilters() {
 
 function renderEvents() {
   const phrase = byId("event-query").value.trim().toLowerCase();
+  const query = compileEventQuery(phrase);
+  const queryNote = byId("event-query-note");
+  queryNote.hidden = !query.problem;
+  if (queryNote.textContent !== query.problem) queryNote.textContent = query.problem;
+  const http = byId("event-http").value;
+  const latency = byId("event-latency").value;
   const site = byId("event-site").value;
   const category = byId("event-category").value;
   const range = Number(byId("event-range").value);
@@ -822,8 +921,8 @@ function renderEvents() {
     ? `${timeFormat.format(investigation.time)} · ${investigation.event.message}` : "";
   byId("related-filter").hidden = !relatedFilter;
   byId("related-value").textContent = relatedFilter ? `${relatedFilter.label} ${relatedFilter.value}` : "";
-  const includeVisitsByScope = category === "Visits" || phrase.includes("page loaded")
-    || Boolean(relatedFilter || investigation || pinnedOnly);
+  const includeVisitsByScope = category === "Visits" || phrase.includes("page loaded") || query.visits
+    || Boolean(relatedFilter || investigation || pinnedOnly || http || latency);
   const includeVisits = includeRoutinePageLoads || includeVisitsByScope;
   const includeButton = byId("include-routine-page-loads");
   includeButton.hidden = includeVisitsByScope;
@@ -842,8 +941,7 @@ function renderEvents() {
     const inInvestigation = !investigationBounds || (time >= investigationBounds[0] && time <= investigationBounds[1]);
     return inInvestigation && (includeVisits || !isRoutinePageLoad(event)) && matchesRelated && (!range || time >= sampledTime - range * hour && time <= sampledTime) &&
       (!category || (category === hostErrors ? hostCategories.has(event.component) && event.level === "error" : event.component === category)) &&
-      (!phrase || [event.message, event.site, event.component, JSON.stringify(event.details || {})]
-        .some((value) => value.toLowerCase().includes(phrase)));
+      matchesHttpEvidence(event, http, latency) && matchesEventQuery(event, query);
   });
   const inWindow = event => !bounds || (Date.parse(event.time) >= bounds[0] && (selectedWindow === windowCount - 1 ? Date.parse(event.time) <= bounds[1] : Date.parse(event.time) < bounds[1]));
   renderSourceBreakdown(eventsAcrossSources.filter(event => inWindow(event) && (!severities.size || severities.has(event.level))), site);
@@ -879,18 +977,25 @@ function renderEvents() {
     : pinnedOnly && !pinnedEvents.size ? "No pinned events"
       : !includeVisits && entries.some(isRoutinePageLoad) ? "No matching events. Routine page loads are hidden."
       : "No matching events";
-  const filtersActive = Boolean(phrase || site || category || range || selectedWindow !== null ||
+  const filtersActive = Boolean(phrase || site || category || range || http || latency || selectedWindow !== null ||
     relatedFilter || severities.size || includeRoutinePageLoads || pinnedOnly || investigation);
   byId("reset-empty-results").hidden = !filtersActive || matchingEvents.length > 0;
   byId("clear-filters").hidden = !filtersActive || matchingEvents.length === 0;
   renderActiveFilters();
+  updateSavedViewActions();
   const showMore = byId("show-more");
   const nextCount = Math.min(pageSize(), matchingEvents.length - rows.length);
   showMore.hidden = nextCount === 0;
+  const showHundred = byId("show-up-to-hundred");
+  const targetCount = Math.min(100, matchingEvents.length);
+  showHundred.hidden = targetCount <= rows.length + nextCount;
+  showHundred.textContent = `Show up to ${targetCount} events`;
   byId("show-less").hidden = rows.length <= pageSize();
   showMore.textContent = `Show ${nextCount} more events`;
   byId("export-events").disabled = !matchingEvents.length;
   byId("export-csv").disabled = !matchingEvents.length;
+  byId("copy-filtered-counts").disabled = !matchingEvents.length;
+  renderPinWorkspace();
   if (byId("json-panel").open) {
     const json = filteredJson();
     if (byId("event-json").textContent !== json) {
@@ -974,7 +1079,10 @@ function renderEvents() {
       pin.className = "event-pin";
       labelAction(pin, pinned ? "Unpin event" : "Pin event", pinned ? "Unpin" : "Pin");
       pin.setAttribute("aria-pressed", String(pinned));
+      pin.disabled=!pinned&&pinnedEvents.size>=200;
+      if(pin.disabled)pin.title="Pin limit reached (200); unpin an event first";
       pin.addEventListener("click", () => {
+        clearedPins = null;
         if (pinned) pinnedEvents.delete(key);
         else pinnedEvents.set(key, event);
         if (pinned && pinnedOnly) inspectedEvent = null;
@@ -1460,7 +1568,7 @@ for (const button of document.querySelectorAll("[data-soc-view], [data-event-pre
   });
 }
 
-for (const id of ["event-query", "event-site", "event-category"]) {
+for (const id of ["event-query", "event-site", "event-category", "event-http", "event-latency"]) {
   byId(id).addEventListener("input", resetEventRows);
 }
 byId("event-range").addEventListener("input", () => {
@@ -1495,7 +1603,7 @@ function endInvestigation() {
 
 function clearEventFilters() {
   endInvestigation();
-  for (const id of ["event-query", "event-site", "event-category", "event-range"]) byId(id).value = "";
+  for (const id of ["event-query", "event-site", "event-category", "event-range", "event-http", "event-latency"]) byId(id).value = "";
   severities.clear();
   includeRoutinePageLoads = false;
   selectedWindow = null;
@@ -1504,6 +1612,14 @@ function clearEventFilters() {
   pinnedOnly = false;
 }
 
+for (const button of document.querySelectorAll("[data-http-preset],[data-latency-preset]")) {
+  button.addEventListener("click", () => {
+    clearEventFilters(); byId("event-category").value = "Visits";
+    byId("event-http").value = button.dataset.httpPreset || "";
+    byId("event-latency").value = button.dataset.latencyPreset || "";
+    resetEventRows();
+  });
+}
 byId("clear-filters").addEventListener("click", () => {
   clearEventFilters();
   resetEventRows();
@@ -1581,6 +1697,11 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   byId("event-query").focus();
 });
+byId("show-up-to-hundred").addEventListener("click", () => {
+  visibleCount = Math.min(100, matchingEvents.length);
+  renderEvents();
+  (byId("show-more").hidden ? byId("show-less") : byId("show-more")).focus({preventScroll:true});
+});
 byId("show-less").addEventListener("click", () => {
   resetEventRows();
   (byId("show-more").hidden ? byId("event-query") : byId("show-more")).focus();
@@ -1591,6 +1712,12 @@ byId("show-more").addEventListener("click", () => {
   const wasFocused = document.activeElement === byId("show-more");
   renderEvents();
   if (wasFocused && byId("show-more").hidden) byId("events").children[previousCount]?.querySelector(".event-inspect")?.focus({preventScroll:true});
+});
+byId("copy-filtered-counts").addEventListener("click", async () => {
+  const text = eventCountBrief(matchingEvents, eventsUpdated);
+  try { await window.navigator.clipboard.writeText(text);
+    byId("filtered-counts-status").textContent = text === eventCountBrief(matchingEvents,eventsUpdated) ? "Counts copied" : "Previous selection copied";
+  } catch { byId("filtered-counts-status").textContent = "Clipboard unavailable"; }
 });
 byId("export-events").addEventListener("click", () => {
   downloadFile(filteredJson(), "application/json", "deployment-events.json");
