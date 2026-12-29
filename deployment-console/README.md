@@ -169,3 +169,23 @@ Regression coverage: `node scripts/check-deployment-console.mjs` (sample)
  fixtures, no production calls); `node scripts/check-dashboard-responsive.mjs`
  (Chrome at 10 viewport/theme combinations, five demo scenarios per
  combination); and `vitest run src/test/github-build-status.test.ts`.
+
+### Event workbench (follow-on candidate)
+
+Search accepts combined words, quoted phrases, negative terms, source/category/
+severity/message/commit/IP fields, HTTP outcome codes or families, and explicit
+UTC dates. Invalid structured queries are explained rather than silently
+matching all records. Repeated filtering uses a per-row in-memory search index;
+search terms never leave the page. HTTP-family and latency filters independently
+identify missing measurements, include routine page loads when scoped to HTTP,
+and can be removed independently in the active-filter strip.
+
+The user can explicitly save/restore/forget a validated view in tab-session
+storage. Only allowlisted scope preferences are stored: no search strings,
+addresses, commits, timestamps, raw records, related filters or investigation
+selections. Pins remain only in page memory and are bounded to 200. Clearing
+pins has a session-only undo; two distinct pins can be compared for relative
+elapsed time, shared dimensions, severity and HTTP/latency observations, without
+inventing causation. Copies contain aggregate comparisons/counts, not raw
+messages, addresses or identifiers. An optional bounded 100-row expansion
+reduces repetitive paging. Raw exports remain separate and user-triggered.

@@ -1,3 +1,4 @@
+import { compileEventQuery, matchesEventQuery, matchesHttpEvidence, viewPreferences, readView, eventCountBrief, comparePinned } from "../deployment-console/event-log-tools.js";
 import { githubRunStatus, selectGitHubRuns } from "../deployment-console/github-build-status.js";
 import { inspectStatusSnapshot, inspectEventSnapshot, spreadsheetCell, EVENT_LIMIT } from "../deployment-console/snapshot-validation.js";
 import { privateAiHost, privateAiStatus } from "../deployment-console/private-ai-status.js";
@@ -1368,6 +1369,64 @@ if (live) {
   assert.match(events()[0].textContent,/Retained stream/,"An equal-timestamp poll cannot overwrite the newer accepted stream frame");
 }
 console.log(`New dashboard evidence and interaction regressions passed (${live ? "production fixture" : "demo"}).`);
+
+// New event search/view workflows, independent of the older acceptance points.
+const sampleVisit={time:"2026-12-29T12:00:00Z",site:"osher.cc",component:"Visits",level:"warning",message:"Origin request failed slowly",details:{httpStatus:503,originResponseMs:1200,clientIp:"203.0.113.9",commit:"abcde12345"}};
+for (const query of ['origin failed','"origin request"','source:osher.cc category:Visits level:warning', 'status:5xx','status:503','commit:abcde','ip:203.0.113','after:2026-12-29 before:2026-12-30','origin -success']) assert.equal(matchesEventQuery(sampleVisit,compileEventQuery(query)),true,query);
+for (const query of ['"request origin"','-slowly','level:error','status:4xx','status:404','status:missing','source:server','before:2026-12-29','after:2026-12-30','commit:ffff','ip:10.10']) assert.equal(matchesEventQuery(sampleVisit,compileEventQuery(query)),false,query);
+assert.equal(compileEventQuery('status:banana').invalid,true);
+assert.equal(compileEventQuery('before:yesterday').invalid,true);
+assert.equal(compileEventQuery('"unfinished quote').problem.length>0,true);
+assert.equal(compileEventQuery(Array.from({length:25},(_,i)=>String(i)).join(' ')).terms.length,20);
+assert.equal(matchesHttpEvidence(sampleVisit,"5xx","1000"),true);
+assert.equal(matchesHttpEvidence(sampleVisit,"4xx",""),false);
+assert.equal(matchesHttpEvidence(sampleVisit,"","missing"),false);
+assert.equal(matchesHttpEvidence({...sampleVisit,details:{}},"missing","missing"),true);
+assert.equal(matchesHttpEvidence({...sampleVisit,component:"Deploy"},"missing","missing"),false);
+const savedView=viewPreferences({source:"osher.cc",category:"Visits",range:"24",severity:["warning","injected"],http:"5xx",latency:"1000",query:"private",ip:"203.0.113.9",commit:"abcdef",event:sampleVisit,pageSize:"25",utc:true});
+assert.deepEqual(savedView.severity,["warning"]);
+assert.equal(savedView.http,"5xx");assert.equal(savedView.latency,"1000");assert.equal(savedView.pageSize,"25");
+assert.doesNotMatch(JSON.stringify(savedView),/private|203\.0\.113|abcdef|Origin request/);
+assert.equal(readView({getItem(){throw Error("denied");}},"x"),null);
+assert.equal(readView({getItem(){return "invalid";}},"x"),null);
+assert.equal(readView({getItem(){return JSON.stringify(savedView);}},"x").source,"osher.cc");
+const briefCounts=eventCountBrief([sampleVisit],sampleVisit.time);
+assert.match(briefCounts,/HTTP 5xx: 1/);
+assert.doesNotMatch(briefCounts,/osher\.cc|203\.0\.113|abcde|Origin request/);
+const compared=comparePinned(sampleVisit,{...sampleVisit,time:"2026-12-29T12:00:03Z",details:{httpStatus:200,originResponseMs:200}});
+assert.equal(compared.duration,3000);assert.equal(compared.latencyDelta,-1000);assert.deepEqual(compared.http,[503,200]);
+assert.equal(comparePinned(sampleVisit,null),null);
+
+if(!live)scenario("healthy");
+else {
+  const {renderStatus}=await import(new URL("console.js",root));
+  const newest=new Date(Date.now()+45000).toISOString();
+  renderStatus({...snapshot,sampled:newest,events:{updated:newest,entries:Array.from({length:105},(_,i)=>({...sampleVisit,time:newest,message:`HTTP event ${i}`,details:{httpStatus:i%2===0?503:404,originResponseMs:i*25}}))}});
+  document.querySelector('[data-live-view="overview"]').click();
+}
+const clearFilters=()=>{if(!byId("clear-filters").hidden)byId("clear-filters").click();else if(!byId("reset-empty-results").hidden)byId("reset-empty-results").click();};
+clearFilters();
+byId("event-page-size").value="5";byId("event-page-size").dispatchEvent(new window.Event("change"));
+if(live){assert.equal(byId("show-up-to-hundred").hidden,false);byId("show-up-to-hundred").click();assert.equal(events().length,100);byId("show-less").click();assert.equal(events().length,5);}
+byId("event-query").value="status:bad";byId("event-query").dispatchEvent(new window.Event("input"));
+assert.equal(byId("event-query-note").hidden,false);assert.equal(events().length,0);
+byId("reset-empty-results").click();assert.equal(byId("event-query-note").hidden,true);
+document.querySelector('[data-http-preset="5xx"]').click();assert.equal(byId("event-http").value,"5xx");assert.equal(byId("event-category").value,"Visits");assert.ok(events().length);
+assert.ok(byId("active-filters").querySelector('[data-filter-key="event-http"]'));
+byId("copy-filtered-counts").click();await new Promise(setImmediate);assert.match(copiedText,/HTTP 5xx: /);assert.doesNotMatch(copiedText,/203\.0\.113|osher\.cc|catalog\.example/);
+byId("event-query").value="private query";byId("event-query").dispatchEvent(new window.Event("input"));
+byId("save-event-view").click();const stored=window.sessionStorage.getItem(`osher-event-view-v1:${live?"private":"demo"}`);assert.ok(stored);assert.doesNotMatch(stored,/private query/);assert.equal(JSON.parse(stored).http,"5xx");
+clearFilters();byId("restore-event-view").click();assert.equal(byId("event-query").value,"");assert.equal(byId("event-http").value,"5xx");
+byId("forget-event-view").click();assert.equal(window.sessionStorage.getItem(`osher-event-view-v1:${live?"private":"demo"}`),null);
+clearFilters();
+if(!byId("clear-event-pins").disabled)byId("clear-event-pins").click();
+for(const i of [0,1]){events()[i].querySelector(".event-inspect").click();events()[i].querySelector(".event-pin").click();}
+assert.equal(byId("pinned-count").textContent,"2");assert.equal(byId("pin-comparison").hidden,false);assert.match(byId("pin-comparison-result").textContent,/seconds apart/);
+byId("copy-pin-comparison").click();await new Promise(setImmediate);assert.match(copiedText,/Timing and shared dimensions do not establish cause/);
+byId("clear-event-pins").click();assert.equal(byId("pinned-count").textContent,"0");assert.equal(byId("undo-event-pins").hidden,false);
+byId("undo-event-pins").click();assert.equal(byId("pinned-count").textContent,"2");assert.equal(byId("pin-comparison").hidden,false);
+byId("clear-event-pins").click();assert.equal(byId("pin-comparison").hidden,true);
+console.log(`New event workbench regressions passed (${live?"private fixture":"demo"}).`);
 
 // Run all new private-workbench acceptance points in an independent DOM process.
 if (live) {

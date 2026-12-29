@@ -197,13 +197,17 @@
           <button type="button" data-live-view="visits">Visits</button>
         </div>
         <div class="log-controls log-primary">
-          <label><span>Search <kbd aria-hidden="true">/</kbd></span><input id="event-query" type="search" aria-keyshortcuts="/" placeholder="Release, component, or message"></label>
+          <label><span>Search <kbd aria-hidden="true">/</kbd></span><input id="event-query" type="search" aria-keyshortcuts="/" aria-describedby="event-search-instructions" maxlength="500" placeholder="Release, component, or message"></label>
           <label>Source<select id="event-site"><option value="">All sources</option><option value="server">Server</option></select></label>
           <label>Time range<select id="event-range"><option value="">All retained events</option><option value="1">Last hour</option><option value="24">Last 24 hours</option><option value="48">Last 48 hours</option><option value="168">Last 7 days</option><option value="336">Last 14 days</option></select></label>
         </div>
+        <span id="event-search-instructions" class="urgent-review-sr">Multiword search, quoted phrases and field filters available. Open Search tips for syntax.</span>
+        <details class="event-search-help" id="event-search-help"><summary>Search tips</summary><p>Words combine together. Use <code>"exact phrase"</code>, <code>-word</code>, <code>source:server</code>, <code>category:Deploy</code>, <code>level:error</code>, <code>status:5xx</code>, <code>commit:abc</code>, <code>ip:...</code>, <code>before:2026-12-29</code> or <code>after:2026-12-29</code> (UTC). Combine filters freely. Searches stay in this tab.</p></details>
+        <p id="event-query-note" class="event-query-note" role="status" hidden></p>
         <div class="log-toolbar">
           <p class="log-count" id="event-count" role="status"></p>
           <button type="button" id="include-routine-page-loads" aria-pressed="false">Include routine page loads</button>
+          <button type="button" id="pinned-events" aria-pressed="false">Pinned only <span id="pinned-count">0</span></button>
           <button type="button" id="reset-empty-results" hidden>Reset filters</button>
           <button type="button" id="clear-filters" hidden>Clear filters</button>
         </div>
@@ -214,6 +218,8 @@
             <label>Category<select id="event-category"><option value="">All categories</option></select></label>
             <label>Order<select id="event-order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
             <label>Events to show<select id="event-page-size"><option value="5">5</option><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
+            <label>HTTP response<select id="event-http"><option value="">Any HTTP evidence</option><option value="1xx">1xx</option><option value="2xx">2xx</option><option value="3xx">3xx</option><option value="4xx">4xx</option><option value="5xx">5xx</option><option value="missing">Missing outcome</option></select></label>
+            <label>Origin latency<select id="event-latency"><option value="">Any latency</option><option value="250">250 ms or slower</option><option value="1000">1,000 ms or slower</option><option value="missing">Not measured</option></select></label>
           </div>
           <div class="log-shortcuts" role="group" aria-label="Event filter presets">
             <span>Quick filters</span>
@@ -233,12 +239,25 @@
           </nav>
           <div class="log-shortcuts" id="source-breakdown" role="group" aria-label="Event counts by source" hidden></div>
           <div class="log-display-controls">
-            <button type="button" id="pinned-events" aria-pressed="false">Pinned only <span id="pinned-count">0</span></button>
             <button type="button" id="event-utc" aria-pressed="false">UTC timestamps</button>
             <button type="button" id="export-events" disabled>Export JSON</button>
             <button type="button" id="export-csv" disabled>Export CSV</button>
+            <button type="button" id="copy-filtered-counts" disabled>Copy counts</button>
+            <span id="filtered-counts-status" role="status"></span>
             <small class="export-note">Exports contain filtered raw events and may include private identifiers.</small>
           </div>
+          <div class="event-view-actions" role="group" aria-label="Saved event view">
+            <button type="button" id="save-event-view">Save view</button><button type="button" id="restore-event-view">Restore saved</button><button type="button" id="forget-event-view">Forget saved</button>
+            <span id="event-view-status" role="status">Save only scope preferences for this tab, never queries or raw events.</span>
+          </div>
+          <div class="log-shortcuts" role="group" aria-label="HTTP event presets"><span>HTTP quick filters</span><button type="button" data-http-preset="5xx">Server errors</button><button type="button" data-http-preset="4xx">Client errors</button><button type="button" data-http-preset="missing">Missing HTTP status</button><button type="button" data-latency-preset="1000">Slow page loads</button></div>
+          <div class="pin-actions" role="group" aria-label="Manage current tab pins"><button type="button" id="clear-event-pins" disabled>Clear pins</button><button type="button" id="undo-event-pins" hidden>Undo clear</button><span id="pin-note">Pins are retained only in this page session.</span></div>
+          <section id="pin-comparison" class="pin-comparison" aria-labelledby="pin-comparison-heading" hidden>
+            <h3 id="pin-comparison-heading">Compare pinned events</h3>
+            <div class="log-controls"><label>First event<select id="compare-pin-first"></select></label><label>Second event<select id="compare-pin-second"></select></label></div>
+            <p id="pin-comparison-result" role="status"></p><button type="button" id="copy-pin-comparison">Copy comparison</button>
+            <p>Time order and shared dimensions do not establish cause.</p>
+          </section>
           <div class="log-overview">
             <div class="log-overview-heading"><h3>Activity volume</h3></div>
             <div id="activity-chart" class="activity-chart" role="group" aria-label="Event counts by time period"></div>
@@ -284,6 +303,7 @@
         <ol id="events"></ol>
         <div class="log-pagination">
           <button type="button" id="show-more" hidden>Show more</button>
+          <button type="button" id="show-up-to-hundred" hidden>Show up to 100</button>
           <button type="button" id="show-less" hidden>Show fewer</button>
         </div>
         <details id="json-panel" class="json-panel">
