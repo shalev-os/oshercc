@@ -31,6 +31,17 @@ const projects = [
   },
 ];
 
+const caseNotes:Record<string,{outcome:string;checks:string;boundary:string}>={
+  portfolio:{outcome:"A repeatable release process for the public portfolio.",checks:"GitHub Actions validate the candidate; Linux serves and locally health-checks the release.",boundary:"The public site does not expose the private operations interface."},
+  dashboard:{outcome:"A clearer operations view of releases and evidence.",checks:"The public demo includes repeatable sample scenarios for a release, rollback and integrity alert.",boundary:"Public demo data are synthetic; production dashboard access remains private."},
+  terminal:{outcome:"Browser-based access to a terminal with reconnect and on-screen keyboard.",checks:"The public repository documents the terminal project and its user-facing controls.",boundary:"Live terminal and host credentials are not publicly accessible."},
+  ai:{outcome:"A private browser chat interface with local and cloud model options.",checks:"The community source documents the application independently of private conversations.",boundary:"Production access, server configuration and conversation data remain private."}
+};
+function CaseNotes({id}:{id:string}){
+ const note=caseNotes[id];
+ if(!note)return null;
+ return <details className="so-project-case"><summary>Case study notes</summary><dl><dt>Purpose</dt><dd>{note.outcome}</dd><dt>Evidence and verification</dt><dd>{note.checks}</dd><dt>Access boundary</dt><dd>{note.boundary}</dd></dl></details>;
+}
 const catalog = [
   {id:"portfolio",title:"osher.cc",group:"Web",keywords:"React GitHub Actions Linux Nginx Cloudflare infrastructure"},
   {id:"mazon",title:"Mazon HaOsher",group:"Web",keywords:"Hebrew RTL TypeScript storefront catalogue"},
@@ -41,7 +52,8 @@ const catalog = [
 export default function SelectedWork() {
   const [group,setGroup]=useState("All");
   const [search,setSearch]=useState("");
-  const matching=catalog.filter(item=>(group==="All"||item.group===group)&&search.toLowerCase().trim().split(/\s+/).every(word=>(item.title+" "+item.keywords).toLowerCase().includes(word)));
+  const [access,setAccess]=useState("All");
+  const matching=catalog.filter(item=>(group==="All"||item.group===group)&&(access==="All"||(access==="Public experience"?["portfolio","mazon","dashboard"].includes(item.id):["terminal","ai"].includes(item.id)))&&search.toLowerCase().trim().split(/\s+/).every(word=>(item.title+" "+item.keywords).toLowerCase().includes(word)));
   const show=(id:string)=>matching.some(item=>item.id===id);
   return (
     <section id="projects" className="selected-work" aria-labelledby="selected-work-title">
@@ -54,8 +66,8 @@ export default function SelectedWork() {
       <div className="so-project-filters">
         <div role="group" aria-label="Filter projects">{["All","Web","Infrastructure","AI"].map(choice=><button key={choice} type="button" aria-pressed={group===choice} onClick={()=>setGroup(choice)}>{choice}</button>)}</div>
         <label>Find a project<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search technology or name"/></label>
-        <p aria-live="polite">{matching.length} of {catalog.length} projects</p>
-        {(group!=="All"||search)&&<button type="button" onClick={()=>{setGroup("All");setSearch("");}}>Clear project filters</button>}
+        <label>Project access<select value={access} onChange={event=>setAccess(event.target.value)}><option>All</option><option>Public experience</option><option>Private runtime</option></select></label><p aria-live="polite">{matching.length} of {catalog.length} projects</p>
+        {(group!=="All"||search||access!=="All")&&<button type="button" onClick={()=>{setGroup("All");setSearch("");setAccess("All");}}>Clear project filters</button>}
       </div>
       {matching.length===0&&<p className="so-empty">No projects match. Try another name or technology.</p>}
       <div className="selected-work__grid">
@@ -85,7 +97,7 @@ export default function SelectedWork() {
             )}
             <p className="selected-work__label selected-work__kind">{project.kind}</p>
             <h3>{project.title}</h3>
-            <p className="selected-work__description">{project.description}</p>
+            <p className="selected-work__description">{project.description}</p><CaseNotes id={project.id}/>
             <ul className="selected-work__stack" aria-label={`${project.title} technologies`}>
               {project.stack.map((technology) => <li key={technology}>{technology}</li>)}
             </ul>
@@ -103,7 +115,7 @@ export default function SelectedWork() {
             <p className="selected-work__label selected-work__kind">Infrastructure · Observability</p>
             <h3>Deployment Console</h3>
             <p className="selected-work__description">A private dashboard for Linux deployments, with release and host health, a 24-hour activity view, searchable event logs with a built-in JSON inspector, and file integrity checks. The interactive demo lets you follow a release, see a rollback, and inspect an integrity alert using sample data.</p>
-            <ul className="selected-work__stack" aria-label="Deployment Console technologies">
+            <CaseNotes id="dashboard"/><ul className="selected-work__stack" aria-label="Deployment Console technologies">
               {["JavaScript", "Python", "systemd", "Cloudflare Access"].map((technology) => <li key={technology}>{technology}</li>)}
             </ul>
             <div className="selected-work__links">
@@ -130,7 +142,7 @@ export default function SelectedWork() {
             <p className="selected-work__label selected-work__kind">Infrastructure · Web terminal</p>
             <h3>Osher Terminal</h3>
             <p className="selected-work__description">A browser terminal with a full on-screen keyboard, scrollback search, and reconnect support. The public GitHub repository documents the project; the live terminal is private.</p>
-            <ul className="selected-work__stack" aria-label="Osher Terminal technologies">
+            <CaseNotes id="terminal"/><ul className="selected-work__stack" aria-label="Osher Terminal technologies">
               {["WebSocket", "tmux", "Bash", "Cloudflare Access"].map((technology) => <li key={technology}>{technology}</li>)}
             </ul>
             <div className="selected-work__links">
@@ -149,7 +161,7 @@ export default function SelectedWork() {
             <p className="selected-work__label selected-work__kind">Infrastructure · AI application</p>
             <h3>Osher AI</h3>
             <p className="selected-work__description">A browser chat application with local and cloud model options. The community repository is separate from the private service; the live deployment and conversation data are not public.</p>
-            <ul className="selected-work__stack" aria-label="Osher AI technologies">{["Ollama", "JavaScript", "Linux"].map(technology => <li key={technology}>{technology}</li>)}</ul>
+            <CaseNotes id="ai"/><ul className="selected-work__stack" aria-label="Osher AI technologies">{["Ollama", "JavaScript", "Linux"].map(technology => <li key={technology}>{technology}</li>)}</ul>
             <div className="selected-work__links"><a href="https://github.com/shalev-os/osher-ai-community" target="_blank" rel="noopener noreferrer" aria-label="View Osher AI community source on GitHub (opens in a new tab)">GitHub community source <ArrowUpRight size={16} aria-hidden="true" /></a></div>
           </div>
         </article>}

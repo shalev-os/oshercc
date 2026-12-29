@@ -57,7 +57,7 @@ try{
   const labResults=[],paletteResults=[];
   const settle=()=>evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
   const key=async (key,windowsVirtualKeyCode)=>{await cdp("Input.dispatchKeyEvent",{type:"keyDown",key,code:key,windowsVirtualKeyCode});await cdp("Input.dispatchKeyEvent",{type:"keyUp",key,code:key,windowsVirtualKeyCode});};
-  const stepNames=[["Ticket","SIP trace","Configuration"],["Ticket","Delivery log","Configuration"],["Ticket","Monitoring","Query plan"]];
+  const stepNames=[["Ticket","SIP trace","Configuration"],["Ticket","Delivery log","Configuration"],["Ticket","Monitoring","Query plan"],["Ticket","Resolver test","Change record"],["Ticket","Health check","Change record"],["Ticket","Disk usage","Retention policy"]];
   function paletteCheckExpression(){return `(()=>{
     const d=document.querySelector('.so-command-dialog'),root=document.querySelector('.so-site'),selected=d.querySelector('[cmdk-item][data-selected=true]'), input=d.querySelector('[cmdk-input]'), list=d.querySelector('[cmdk-list]');
     const r=d.getBoundingClientRect(), css=getComputedStyle(d), st=getComputedStyle(selected), siteStyle=getComputedStyle(root);
@@ -203,10 +203,10 @@ try{
     }
     await compactGroup(name,".so-hero-actions",":scope > a,:scope > button",3,true);
     await compactGroup(name,".so-role-options",":scope > button",4,true);
-    await compactGroup(name,".so-brief-actions",":scope > button",3,true);
+    await compactGroup(name,".so-brief-actions",":scope > button",4,true);
     await compactGroup(name,".so-method-grid ol","li>button",4,mobile);
     await compactGroup(name,".career-experience-actions",":scope > button",2,true);
-    await compactGroup(name,".career-resume-downloads>div",":scope > a",2,true);
+    await compactGroup(name,".career-resume-downloads>div",":scope > a",4,true);
     await compactGroup(name,".so-contact-actions",":scope > button",3,true);
     await auditControls(name,"page-header",".so-header");
     await auditControls(name,"page-main",".so-site main");
@@ -221,7 +221,7 @@ try{
     await click(".so-evidence-top button");
     assert(await evaluate("document.querySelector('.so-recruiter-brief').textContent.includes('Selected evidence')"));
     await shot(name+"-audit-evidence");
-    await compactGroup(name,".so-brief-actions",":scope > button",4,true);
+    await compactGroup(name,".so-brief-actions",":scope > button",5,true);
     await auditControls(name,"recruiter brief",".so-recruiter-brief");
     await evaluate("[...document.querySelectorAll('.so-evidence-tools button')].find(b=>b.textContent.includes('Reset filters')).click()");
     await settle();
@@ -326,10 +326,10 @@ try{
     else{assert(model.controls.every(c=>Math.abs(c.y-model.controls[0].y)<1),"Desktop controls did not align");}
     assert.equal(model.heroPDF,0);
     assert.equal(model.downloadTitle,"Résumé downloads");
-    assert.deepEqual(model.downloadLinks,[{text:"English PDF",href:"/cv/shalev-osher.pdf",download:true},{text:"Hebrew PDF",href:"/cv/shalev-osher-he.pdf",download:true}]);
+    assert.deepEqual(model.downloadLinks,[{text:"English PDF",href:"/cv/shalev-osher.pdf",download:true},{text:"Hebrew PDF",href:"/cv/shalev-osher-he.pdf",download:true},{text:"English Word",href:"/cv/shalev-osher.docx",download:true},{text:"Hebrew Word",href:"/cv/shalev-osher-he.docx?v=rtl2",download:true}]);
     if(width===390){await evaluate("document.querySelector('.career-resume-downloads').scrollIntoView({block:'center',behavior:'instant'})");await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");await writeFile(join(outputs,name+"-resume.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
     console.log("PASS "+name);
-    for(let scenario=0;scenario<3;scenario++){
+    for(let scenario=0;scenario<stepNames.length;scenario++){
       await evaluate(`(()=>{const s=document.querySelector('#lab select');s.value=${scenario};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
       await settle();
       await evaluate("document.querySelector('.so-lab-stages').scrollIntoView({block:'center',behavior:'instant'})");

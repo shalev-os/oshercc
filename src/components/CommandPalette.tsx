@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -26,12 +26,18 @@ import { useLanguage } from "@/contexts/LanguageContext";
 const CommandPalette = () => {
   const [open, setOpen] = useState(false);
   const { t } = useLanguage();
+  const opener=useRef<HTMLElement|null>(null);
+  const pendingSection=useRef<string|null>(null);
+  const rememberOpener=()=>{if(document.activeElement instanceof HTMLElement)opener.current=document.activeElement;};
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        if(e.isComposing||e.repeat||e.altKey||e.shiftKey)return;
+        // Do not intercept editing controls or another modal.
+        if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true],[role=dialog]')&&!e.target.closest('.so-command-dialog'))return;
         e.preventDefault();
-        setOpen((o) => !o);
+        setOpen(previous=>{if(!previous)rememberOpener();return !previous;});
       }
     };
     window.addEventListener("keydown", handler);
@@ -40,17 +46,23 @@ const CommandPalette = () => {
 
   // Listen for custom event so other components (e.g. floating button) can open
   useEffect(() => {
-    const open = () => setOpen(true);
+    const open = () => {rememberOpener();setOpen(true);};
     window.addEventListener("open-command-palette", open);
     return () => window.removeEventListener("open-command-palette", open);
   }, []);
 
   const go = useCallback((id: string) => {
+    pendingSection.current=id;
     setOpen(false);
+  }, []);
+  const restoreFocus = useCallback((event:Event)=>{
+    event.preventDefault();
+    const id=pendingSection.current;pendingSection.current=null;
+    if(!id){if(opener.current?.isConnected)opener.current.focus();return;}
     requestAnimationFrame(() => {
       const el = document.getElementById(id);
       if (!el) return;
-      window.history.replaceState(null, "", "#" + id);
+      if(window.location.hash!=="#"+id)window.history.pushState(null, "", "#" + id);
       el.setAttribute("tabindex", "-1");
       el.focus({ preventScroll: true });
       el.scrollIntoView({ behavior: (document.documentElement.dataset.portfolioMotion === "reduced" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) ? "instant" : "smooth", block: "start" });
@@ -67,12 +79,14 @@ const CommandPalette = () => {
     const a = document.createElement("a");
     a.href = language === "he" ? "/cv/shalev-osher-he.pdf" : "/cv/shalev-osher.pdf";
     a.download = a.href.split("/").at(-1)!;
+    document.body.append(a);
     a.click();
+    a.remove();
   }, []);
 
   return (
-    <CommandDialog open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder="Search actions or sections..." />
+    <CommandDialog open={open} onOpenChange={setOpen} onCloseAutoFocus={restoreFocus}>
+      <CommandInput aria-label="Search actions or sections" placeholder="Search actions or sections..." />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
 
@@ -81,10 +95,10 @@ const CommandPalette = () => {
             <Home className="me-2 h-4 w-4" />
             <span>Home</span>
           </CommandItem>
-          <CommandItem onSelect={() => go("role-fit")}><Briefcase className="me-2 h-4 w-4" /><span>Recruiter role fit and evidence</span></CommandItem>
+          <CommandItem keywords={["roles","jobs","support","it","recruiter"]} onSelect={() => go("role-fit")}><Briefcase className="me-2 h-4 w-4" /><span>Recruiter role fit and evidence</span></CommandItem>
           <CommandItem onSelect={() => go("method")}><Wrench className="me-2 h-4 w-4" /><span>Troubleshooting method</span></CommandItem>
           <CommandItem onSelect={() => go("faq")}><User className="me-2 h-4 w-4" /><span>Recruiter questions</span></CommandItem>
-          <CommandItem onSelect={() => go("projects")}>
+          <CommandItem keywords={["projects","github","dashboard","console","terminal","ai"]} onSelect={() => go("projects")}>
             <Layers className="me-2 h-4 w-4" />
             <span>Selected work</span>
           </CommandItem>
@@ -101,7 +115,7 @@ const CommandPalette = () => {
             <Briefcase className="me-2 h-4 w-4" />
             <span>{t("nav.experience")}</span>
           </CommandItem>
-          <CommandItem onSelect={() => go("education")}>
+          <CommandItem keywords={["credentials","certificates","training","linux","mcsa"]} onSelect={() => go("education")}>
             <GraduationCap className="me-2 h-4 w-4" />
             <span>{t("nav.certifications")}</span>
           </CommandItem>
@@ -114,12 +128,12 @@ const CommandPalette = () => {
         <CommandSeparator />
 
         <CommandGroup heading="Actions">
-          <CommandItem onSelect={() => downloadCV("en")}>
+          <CommandItem keywords={["cv","resume","pdf","english"]} onSelect={() => downloadCV("en")}>
             <Download className="me-2 h-4 w-4" />
             <span>Download English résumé</span>
             <CommandShortcut>PDF</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => downloadCV("he")}><Download className="me-2 h-4 w-4" /><span>Download Hebrew résumé</span><CommandShortcut>PDF</CommandShortcut></CommandItem>
+          <CommandItem keywords={["cv","resume","pdf","hebrew","\u05e2\u05d1\u05e8\u05d9\u05ea"]} onSelect={() => downloadCV("he")}><Download className="me-2 h-4 w-4" /><span>Download Hebrew résumé</span><CommandShortcut>PDF</CommandShortcut></CommandItem>
         </CommandGroup>
 
         <CommandSeparator />

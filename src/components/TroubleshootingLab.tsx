@@ -40,13 +40,57 @@ const scenarios = [
       { label: "Reproduce the query safely and propose an indexed filter", valid: true, feedback: "Correct. Confirm the plan with representative data in a test environment, compare the query before and after, and coordinate a reversible release." },
       { label: "Delete older production records", valid: false, feedback: "Destructive changes are unnecessary, and production data must not be removed to conceal a query regression." },
     ],
-  }
+  },
+  {
+    title: "04 · DNS resolution incident",
+    evidence: [
+      {label:"Ticket",detail:"One branch cannot open an internal service by hostname. Other offices use it normally."},
+      {label:"Resolver test",detail:"The affected branch resolves the hostname to an outdated private address. Other branches receive the expected address."},
+      {label:"Change record",detail:"An approved DNS update completed, but the branch resolver retained the previous record beyond its intended cache lifetime."},
+    ],
+    options:[
+      {label:"Change the public DNS for everyone",valid:false,feedback:"The issue is limited to the branch resolver. A global record change is not supported by the evidence."},
+      {label:"Validate the approved record and refresh only the affected resolver cache",valid:true,feedback:"Correct. Confirm the expected address and scope, coordinate the cache refresh, then verify lookup and service connectivity from the branch."},
+      {label:"Disable DNS validation",valid:false,feedback:"Weakening validation is not a remedy for stale cache data."},
+    ],
+  },
+  {
+    title:"05 · Expiring certificate",
+    evidence:[
+      {label:"Ticket",detail:"A service reports certificate errors following an ordinary renewal window."},
+      {label:"Health check",detail:"A read-only TLS handshake shows the old certificate is still being served. The renewed certificate has been staged."},
+      {label:"Change record",detail:"The approved deployment notes indicate that the service must reload configuration after renewal."},
+    ],
+    options:[
+      {label:"Tell browsers to ignore certificate warnings",valid:false,feedback:"Ignoring certificate warnings weakens security and does not correct the deployment."},
+      {label:"Validate the staged certificate and coordinate a targeted service reload",valid:true,feedback:"Correct. Confirm the chain and expiry without exposing private keys, use the approved reload procedure, and verify the new handshake."},
+      {label:"Delete the service certificate directory",valid:false,feedback:"Deleting certificates introduces unnecessary downtime and destroys the rollback path."},
+    ],
+  },
+  {
+    title:"06 · Storage alert",
+    evidence:[
+      {label:"Ticket",detail:"A monitoring alert reports that a log volume is approaching its storage limit. Production traffic still works."},
+      {label:"Disk usage",detail:"Read-only inspection finds an unusually large set of rotated application logs."},
+      {label:"Retention policy",detail:"The approved policy allows archived logs to be moved according to retention requirements; active files must remain intact."},
+    ],
+    options:[
+      {label:"Delete every file in the log directory",valid:false,feedback:"Unreviewed deletion may destroy audit evidence and active service files."},
+      {label:"Confirm retention requirements and review approved archival actions",valid:true,feedback:"Correct. Identify eligible archives, get the relevant owner’s approval, preserve needed records, and monitor free space afterward."},
+      {label:"Disable monitoring notifications",valid:false,feedback:"Silencing alerts hides the capacity risk rather than resolving it."},
+    ],
+  },
 ] as const;
 const shortStepLabels:Record<string,string> = {
   "Configuration":"Config",
   "Delivery log":"Delivery",
   "Monitoring":"Monitor",
   "Query plan":"Query",
+  "Resolver test":"DNS",
+  "Health check":"TLS",
+  "Change record":"Change",
+  "Disk usage":"Disk",
+  "Retention policy":"Policy",
 };
 export default function TroubleshootingLab() {
   const [scenarioIndex,setScenarioIndex] = useState(0);
@@ -66,14 +110,14 @@ export default function TroubleshootingLab() {
       <header>
         <p className="so-label">Interactive case study</p>
         <h2 id="lab-title">Follow the incident.</h2>
-        <p>Work through simulated voice, integration and database support incidents. Inspect the evidence and choose a proportionate resolution.</p>
+        <p>Work through simulated voice, integration, database, DNS, certificate and storage support incidents. Inspect the evidence and choose a proportionate resolution.</p>
         <p className="so-lab-note">Illustrative exercise only. No customer information or live infrastructure access.</p>
         <div className="so-lab-progress"><BookOpen size={20} aria-hidden="true"/><p>Scenarios completed: <strong>{completed.length}/{scenarios.length}</strong></p><progress value={completed.length} max={scenarios.length} aria-label="Scenarios completed"/></div>
-        <button type="button" className="so-secondary" onClick={()=>{setCompleted([]);setScenarioIndex(0);reset();}}>Clear all lab progress</button>
+        <button type="button" className="so-secondary" onClick={()=>{setCompleted([]);setScenarioIndex(0);reset();}}>Clear all lab progress</button>{completed.length===scenarios.length&&<p className="so-lab-note">All scenarios completed. Select an incident to practice again.</p>}
       </header>
       <div className="so-lab-card">
         <div className="so-lab-card-title"><span>Scenario {title}</span><button type="button" onClick={reset}><RotateCcw size={16} aria-hidden="true" /> Reset</button></div>
-        <label>Choose an incident <select aria-label="Choose an incident" value={scenarioIndex} onChange={event => { setScenarioIndex(Number(event.target.value)); reset(); }} style={{display:"block",width:"100%",padding:"8px",minHeight:44,background:"var(--paper)",border:"1px solid var(--line)",borderRadius:4}}>{scenarios.map((scenario,index) => <option key={scenario.title} value={index}>{scenario.title}</option>)}</select></label>
+        <label>Choose an incident <select aria-label="Choose an incident" value={scenarioIndex} onChange={event => { setScenarioIndex(Number(event.target.value)); reset(); }} style={{display:"block",width:"100%",padding:"8px",minHeight:44,background:"var(--paper)",border:"1px solid var(--line)",borderRadius:4}}>{scenarios.map((scenario,index) => <option key={scenario.title} value={index}>{scenario.title}{completed.includes(index)?" · Completed":""}</option>)}</select></label>
         <ol className="so-lab-stages" aria-label="Investigation steps">{evidence.map((item, index) => {
           const reviewed=visited.includes(index);
           return <li key={item.label}><button type="button" aria-current={index === stage ? "step" : undefined}
@@ -98,7 +142,7 @@ export default function TroubleshootingLab() {
           {options.map((option,index) => <label key={option.label}><input type="radio" name="lab-action" checked={choice === index} onChange={() => answer(index)} disabled={visited.length<evidence.length} /> {option.label}</label>)}
           {attempts>0&&<p className="so-lab-stage-count">Attempts in this run: {attempts}</p>}
           {choice !== null && <p className="so-lab-feedback" role="status">{options[choice].valid && <CheckCircle2 size={19} aria-hidden="true" />} {options[choice].feedback}</p>}
-          {choice!==null&&options[choice].valid&&<button type="button" className="so-button" onClick={()=>{setScenarioIndex((scenarioIndex+1)%scenarios.length);reset();}}>Next scenario <ChevronRight size={18} aria-hidden="true"/></button>}
+          {choice!==null&&options[choice].valid&&completed.length<scenarios.length&&<button type="button" className="so-button" onClick={()=>{let next=(scenarioIndex+1)%scenarios.length;while(completed.includes(next)&&next!==scenarioIndex)next=(next+1)%scenarios.length;setScenarioIndex(next);reset();}}>Next scenario <ChevronRight size={18} aria-hidden="true"/></button>}
         </fieldset>}
       </div>
     </div>

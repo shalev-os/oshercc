@@ -54,3 +54,9 @@
 .so-faq-grid summary{cursor:pointer;font-weight:650;min-height:44px}
 .so-faq-grid p{margin-top:8px}
 @media(max-width:680px){.so-method-grid,.so-faq-grid{grid-template-columns:1fr}}
+
+/* Keep recruiter actions intrinsic and avoid a separate stretched mobile row. */
+.so-role-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}
+.so-role-link-status{overflow-wrap:anywhere;font-size:13px;margin-top:6px}
+.so-brief-source-note{font-size:13px;margin-top:5px}
+@media print{.so-role-links,.so-role-link-status{display:none!important}}

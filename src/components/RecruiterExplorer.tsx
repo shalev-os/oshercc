@@ -28,15 +28,17 @@ type Evidence = typeof evidence[number];
 type RoleId = typeof roles[number]["id"];
 
 function buildBrief(role: typeof roles[number], items: readonly Evidence[]) {
-  return ["Shalev Osher | " + role.title, role.summary, "", ...items.map(item=> item.title + ": " + item.detail + " (" + item.tools + ")"), "", "Portfolio: https://osher.cc/", "Public contact: shalev@osher.cc"].join("\n");
+  return ["Shalev Osher | " + role.title, role.summary, "", ...items.map(item=> item.title + ": " + item.detail + " (" + item.tools + ") — Source: https://osher.cc/" + item.link), "", "Portfolio: https://osher.cc/", "Public contact: shalev@osher.cc"].join("\n");
 }
 function saveText(text:string,filename:string) {
   const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
-  const a=document.createElement("a"); a.href=url; a.download=filename; a.click();
+  const a=document.createElement("a"); a.href=url; a.download=filename; document.body.append(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export default function RecruiterExplorer() {
-  const [roleId,setRoleId]=useState<RoleId>("support");
+  const [roleId,setRoleId]=useState<RoleId>(()=>{const id=new URLSearchParams(window.location.search).get("role");return roles.some(role=>role.id===id)?id as RoleId:"support";});
+  const [order,setOrder]=useState("original");
+  const [linkStatus,setLinkStatus]=useState("");
   const [area,setArea]=useState<typeof areas[number]>("All");
   const [query,setQuery]=useState("");
   const [roleOnly,setRoleOnly]=useState(false);
@@ -45,29 +47,38 @@ export default function RecruiterExplorer() {
   const [copyStatus,setCopyStatus]=useState("");
   const role=roles.find(item=>item.id===roleId)!;
   const recommended=evidence.filter(item=>(role.ids as readonly string[]).includes(item.id));
-  const visible=useMemo(()=>evidence.filter(item=>{
+  const visible=useMemo(()=>{const matching=evidence.filter(item=>{
     const roleMatches=(role.ids as readonly string[]).includes(item.id);
     const text=(item.title+" "+item.detail+" "+item.tools+" "+item.area).toLowerCase();
     return (area==="All"||item.area===area)&&(!roleOnly||roleMatches)&&(!savedOnly||bookmarks.includes(item.id))&&query.toLowerCase().trim().split(/\s+/).every(word=>text.includes(word));
-  }),[role,area,query,roleOnly,savedOnly,bookmarks]);
+  });
+    if(order==="relevant")matching.sort((a,b)=>Number((role.ids as readonly string[]).includes(b.id))-Number((role.ids as readonly string[]).includes(a.id)));
+    if(order==="title")matching.sort((a,b)=>a.title.localeCompare(b.title,"en"));
+    return matching;
+  },[role,area,query,roleOnly,savedOnly,bookmarks,order]);
   const brief=buildBrief(role,bookmarks.length?evidence.filter(item=>bookmarks.includes(item.id)):recommended);
   async function copy() { try { await navigator.clipboard.writeText(brief); setCopyStatus("Brief copied."); } catch { setCopyStatus("Copy unavailable. Download the text brief instead."); } }
+  async function copyRoleLink(){
+    const url="https://osher.cc/?role="+encodeURIComponent(roleId)+"#role-fit";
+    try{await navigator.clipboard.writeText(url);setLinkStatus("Role link copied.");}
+    catch{setLinkStatus("Share this link: "+url);}
+  }
   function toggle(id:string) { setBookmarks(previous=>previous.includes(id)?previous.filter(item=>item!==id):[...previous,id]); setCopyStatus(""); }
   return <section id="role-fit" className="so-explorer" aria-labelledby="role-fit-title">
     <div className="so-wrap">
       <header className="so-explorer-heading"><p className="so-label">Recruiter workspace</p><h2 id="role-fit-title">Find the relevant evidence.</h2><p>Select the role you are hiring for, explore verified résumé evidence, and assemble a concise brief. This is not an automated candidate rating.</p></header>
-      <div className="so-role-options" role="group" aria-label="Target role">{roles.map(item=><button type="button" key={item.id} aria-label={item.title} title={item.title} aria-pressed={roleId===item.id} onClick={()=>{setRoleId(item.id);setCopyStatus("");}}><span className="so-action-label-full" aria-hidden="true">{item.title}</span><span className="so-action-label-compact" aria-hidden="true">{compactRoles[item.id]}</span><ArrowRight size={16} aria-hidden="true"/></button>)}</div>
-      <div className="so-role-summary"><div><h3>{role.title}</h3><p>{role.summary}</p></div><a className="so-text-link" href="#experience">Full experience <ArrowRight size={16} aria-hidden="true"/></a></div>
+      <div className="so-role-options" role="group" aria-label="Target role">{roles.map(item=><button type="button" key={item.id} aria-label={item.title} title={item.title} aria-pressed={roleId===item.id} onClick={()=>{setRoleId(item.id);setCopyStatus("");setLinkStatus("");}}><span className="so-action-label-full" aria-hidden="true">{item.title}</span><span className="so-action-label-compact" aria-hidden="true">{compactRoles[item.id]}</span><ArrowRight size={16} aria-hidden="true"/></button>)}</div>
+      <div className="so-role-summary"><div><h3>{role.title}</h3><p>{role.summary}</p></div><div className="so-role-links"><a className="so-text-link" href="#experience">Full experience <ArrowRight size={16} aria-hidden="true"/></a><button type="button" className="so-secondary" onClick={copyRoleLink}>Copy role link</button></div></div>{linkStatus&&<p role="status" className="so-role-link-status">{linkStatus}</p>}
       <div className="so-evidence-tools">
         <label>Search evidence<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Example: Linux, Jira, SQL"/></label>
         <label><Filter size={16} aria-hidden="true"/> Area<select value={area} onChange={event=>setArea(event.target.value as typeof area)}>{areas.map(item=><option key={item}>{item}</option>)}</select></label>
-        <label className="so-check"><input type="checkbox" checked={roleOnly} onChange={event=>setRoleOnly(event.target.checked)}/> Relevant to role only</label>
+        <label>Evidence order<select value={order} onChange={event=>setOrder(event.target.value)}><option value="original">Default</option><option value="relevant">Relevant first</option><option value="title">Alphabetical</option></select></label><label className="so-check"><input type="checkbox" checked={roleOnly} onChange={event=>setRoleOnly(event.target.checked)}/> Relevant to role only</label>
         <label className="so-check"><input type="checkbox" checked={savedOnly} onChange={event=>setSavedOnly(event.target.checked)}/> Saved only ({bookmarks.length})</label>
-        <button type="button" onClick={()=>{setQuery("");setArea("All");setRoleOnly(false);setSavedOnly(false);}}>Reset filters</button>
+        <button type="button" onClick={()=>{setQuery("");setArea("All");setRoleOnly(false);setSavedOnly(false);setOrder("original");}}>Reset filters</button>
       </div>
       <p className="so-result-count" aria-live="polite">{visible.length} of {evidence.length} evidence items</p>
-      {visible.length>0?<div className="so-evidence-grid">{visible.map(item=><article key={item.id}><div className="so-evidence-top"><span>{item.area}</span><button type="button" aria-label={"Save "+item.title} aria-pressed={bookmarks.includes(item.id)} onClick={()=>toggle(item.id)}>{bookmarks.includes(item.id)?<Check size={18} aria-hidden="true"/>:<Bookmark size={18} aria-hidden="true"/>}</button></div><h3>{item.title}</h3><p>{item.detail}</p><small>{item.tools}</small>{(role.ids as readonly string[]).includes(item.id)&&<span className="so-evidence-match">Relevant to selected role</span>}<a href={item.link}>Explore evidence <ArrowRight size={15} aria-hidden="true"/></a></article>)}</div>:<p className="so-empty">No evidence matches these filters. Reset the filters or try a different search.</p>}
-      <aside className="so-recruiter-brief" id="recruiter-brief"><div><p className="so-label">Your briefing pack</p><h3>{bookmarks.length?"Selected evidence":"Suggested role evidence"}</h3><p>{bookmarks.length?bookmarks.length:recommended.length} evidence items. Save relevant cards to customize this brief. Nothing is transmitted or stored on the server.</p></div><div className="so-brief-actions"><button type="button" aria-label="Copy brief" onClick={copy}><ClipboardCopy size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Copy brief</span><span className="so-action-label-compact" aria-hidden="true">Copy</span></button><button type="button" aria-label="Download text" onClick={()=>saveText(brief,"shalev-osher-"+role.id+"-brief.txt")}><Download size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Download text</span><span className="so-action-label-compact" aria-hidden="true">Download</span></button><button type="button" aria-label="Print portfolio" onClick={()=>window.print()}><Printer size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Print portfolio</span><span className="so-action-label-compact" aria-hidden="true">Print</span></button>{bookmarks.length>0&&<button type="button" onClick={()=>{setBookmarks([]);setSavedOnly(false);setCopyStatus("");}}>Clear saved</button>}</div><p role="status">{copyStatus}</p><details><summary>Preview plain-text brief</summary><pre>{brief}</pre></details><a href="#contact">Discuss a role <ExternalLink size={15} aria-hidden="true"/></a></aside>
+      {visible.length>0?<div className="so-evidence-grid">{visible.map(item=><article key={item.id}><div className="so-evidence-top"><span>{item.area}</span><button type="button" aria-label={"Save "+item.title} aria-pressed={bookmarks.includes(item.id)} onClick={()=>toggle(item.id)}>{bookmarks.includes(item.id)?<Check size={18} aria-hidden="true"/>:<Bookmark size={18} aria-hidden="true"/>}</button></div><h3>{item.title}</h3><p>{item.detail}</p><small>{item.tools}</small>{(role.ids as readonly string[]).includes(item.id)&&<span className="so-evidence-match">Relevant to selected role</span>}<a href={item.link} aria-label={"Explore evidence: "+item.title}>Explore evidence <ArrowRight size={15} aria-hidden="true"/></a></article>)}</div>:<p className="so-empty">No evidence matches these filters. Reset the filters or try a different search.</p>}
+      <aside className="so-recruiter-brief" id="recruiter-brief"><div><p className="so-label">Your briefing pack</p><h3>{bookmarks.length?"Selected evidence":"Suggested role evidence"}</h3><p>{bookmarks.length?bookmarks.length:recommended.length} evidence items. Save relevant cards to customize this brief. Nothing is transmitted or stored on the server.</p><p className="so-brief-source-note">The export includes a link to each supporting portfolio section.</p></div><div className="so-brief-actions"><button type="button" aria-label="Copy brief" onClick={copy}><ClipboardCopy size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Copy brief</span><span className="so-action-label-compact" aria-hidden="true">Copy</span></button><button type="button" aria-label="Download text" onClick={()=>saveText(brief,"shalev-osher-"+role.id+"-brief.txt")}><Download size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Download text</span><span className="so-action-label-compact" aria-hidden="true">Download</span></button><button type="button" onClick={()=>saveText(brief.split("\n").map((line,index)=>index===0?"# "+line:line).join("\n"),"shalev-osher-"+role.id+"-brief.md")}>Markdown</button><button type="button" aria-label="Print portfolio" onClick={()=>window.print()}><Printer size={16} aria-hidden="true"/><span className="so-action-label-full" aria-hidden="true">Print portfolio</span><span className="so-action-label-compact" aria-hidden="true">Print</span></button>{bookmarks.length>0&&<button type="button" onClick={()=>{setBookmarks([]);setSavedOnly(false);setCopyStatus("");}}>Clear saved</button>}</div><p role="status">{copyStatus}</p><details><summary>Preview plain-text brief</summary><pre>{brief}</pre></details><a href="#contact">Discuss a role <ExternalLink size={15} aria-hidden="true"/></a></aside>
     </div>
   </section>;
 }
