@@ -33,7 +33,7 @@ export function mountWorkspace(doc,win){
   const scope=byId('workspace-fold-scope'),layoutStatus=byId('workspace-layout-status');
   const reset=byId('workspace-layout-reset'),undo=byId('workspace-layout-undo');
   const storageKey=`osher-dashboard-workspace-v1:${win.location.hostname}`;
-  let pins=[],last=[],pendingTarget=null,undoState=null,savedLayout=null;
+  let pins=[],last=[],pendingTarget=null,undoState=null,savedLayout=null,returnFocus=trigger;
   const available=id=>Boolean(byId(id)&&!byId(id).closest('[hidden]'));
   const detail=id=>byId(id)?.closest('details');
   const layoutEntries=[...layoutIds].filter(id=>detail(id));
@@ -62,9 +62,10 @@ export function mountWorkspace(doc,win){
   function updateLayout(){const selected=layoutEntries.filter(id=>!scope.value||workspaceTargets.find(row=>row[0]===id)[2]===scope.value);layoutStatus.textContent=`${selected.filter(id=>detail(id).open).length}/${selected.length} selected panels expanded`;undo.disabled=!undoState;byId('workspace-layout-restore').disabled=!savedLayout;}
   function applyLayout(openIds){undoState=opened();for(const id of layoutEntries)detail(id).open=openIds.includes(id);updateLayout();}
   function fold(open){undoState=opened();for(const id of layoutEntries){if(!scope.value||workspaceTargets.find(row=>row[0]===id)[2]===scope.value)detail(id).open=open;}updateLayout();}
-  function show(){if(dialog.open||doc.querySelector('dialog[open]'))return;dialog.showModal();render();query.focus();}
-  trigger.addEventListener('click',show);byId('workspace-nav-close').addEventListener('click',()=>dialog.close());
-  win.addEventListener('keydown',event=>{if(event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&event.key.toLowerCase()==='j'&&!event.repeat&&!event.target?.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();show();}});
+  function show(origin=trigger){if(dialog.open||doc.querySelector('dialog[open]'))return;returnFocus=origin;dialog.showModal();render();query.focus();}
+  function restoreFocus(){const target=returnFocus?.isConnected&&!returnFocus.closest?.('[hidden],details:not([open])')&&returnFocus!==doc.body?returnFocus:byId('advanced-tools')?.querySelector('summary')||trigger;target.focus();}
+  trigger.addEventListener('click',()=>show(trigger));byId('workspace-nav-close').addEventListener('click',()=>dialog.close());
+  win.addEventListener('keydown',event=>{if(event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&event.key.toLowerCase()==='j'&&!event.repeat&&!event.target?.closest?.('input,textarea,select,[contenteditable]')){event.preventDefault();show(doc.activeElement);}});
   query.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();list.querySelector('[data-workspace-target]')?.click();}});
   for(const control of [query,group,pinnedOnly])control.addEventListener(control===query?'input':'change',render);
   scope.addEventListener('change',updateLayout);byId('workspace-layout-open').addEventListener('click',()=>fold(true));byId('workspace-layout-close').addEventListener('click',()=>fold(false));
@@ -72,8 +73,8 @@ export function mountWorkspace(doc,win){
   reset.addEventListener('click',()=>applyLayout(defaults));
   byId('workspace-layout-save').addEventListener('click',()=>{savedLayout=opened();updateLayout();layoutStatus.textContent+=save()?' · Layout saved for this tab':' · Browser storage unavailable (page only)';});
   byId('workspace-layout-restore').addEventListener('click',()=>{if(savedLayout)applyLayout(savedLayout);});
-  dialog.addEventListener('close',()=>{const id=pendingTarget;pendingTarget=null;if(!id){trigger.focus();return;}
-    const target=byId(id);if(!target||!available(id)){trigger.focus();return;}let ancestor=target;while(ancestor){if(ancestor.tagName==='DETAILS')ancestor.open=true;ancestor=ancestor.parentElement;}
+  dialog.addEventListener('close',()=>{const id=pendingTarget;pendingTarget=null;if(!id){restoreFocus();return;}
+    const target=byId(id);if(!target||!available(id)){restoreFocus();return;}let ancestor=target;while(ancestor){if(ancestor.tagName==='DETAILS')ancestor.open=true;ancestor=ancestor.parentElement;}
     last=[id,...last.filter(x=>x!==id)].slice(0,5);if(win.location.hash!==`#${id}`)win.history.pushState(null,'',`#${id}`);win.dispatchEvent(new win.Event('hashchange'));
     if(!target.matches('input,button,a,select,textarea')&&!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});
   });

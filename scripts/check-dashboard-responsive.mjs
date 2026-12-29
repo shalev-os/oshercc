@@ -154,6 +154,11 @@ try{
     if(!ready){console.error("DEMO READY STATE",await evaluate('JSON.stringify({href:location.href,theme:document.documentElement.dataset.theme,status:document.readyState,events:document.querySelectorAll("#events .event-inspect").length,body:document.body?.innerText?.slice(0,180)})').catch(String));}
     assert(ready,"Demo did not render "+width+" "+theme);
     assert.equal(await evaluate('document.querySelector("#environment-label").textContent'),"DEMO","Review must only use sample data");
+    const simple=await evaluate(`(()=>{const advanced=document.querySelector('#advanced-tools');const visible=e=>e&&e.getClientRects().length&&!e.closest('details:not([open])')&&!e.closest('[hidden]');return {closed:!advanced.open,core:['#overview','#attention-heading','#sites-heading','#activity-heading','#event-query'].every(s=>visible(document.querySelector(s))),advancedDescendant:!!document.querySelector('#operations-heading').closest('#advanced-tools'),filterFolded:!!document.querySelector('#event-site').closest('details:not([open])'),sitesCompact:[...document.querySelectorAll('.mobile-site-details')].every(e=>e.getAttribute('aria-expanded')==='false')}})()`);
+    assert(simple.closed&&simple.core&&simple.advancedDescendant&&simple.filterFolded&&simple.sitesCompact,"Default dashboard is not compact and core health visible");
+    await evaluate(`document.querySelector('.mobile-menu-toggle').click();document.querySelector('.mobile-navigation a[href="#operations-heading"]').click()`);await settle();
+    assert.equal(await evaluate(`document.querySelector('#advanced-tools').open&&document.querySelector('#advanced-analysis').open`),true,"Navigation did not reveal folded analytics destination");
+    await evaluate(`document.querySelector('#advanced-tools').open=false;document.querySelector('#advanced-analysis').open=false;`);
     await addPrivateActionFixture();await settle();
     for(const scenario of ["healthy","deploying","rollback","integrity","reliability"]){
       await evaluate(`document.querySelector('[data-scenario="${scenario}"]').click()`);
@@ -191,7 +196,7 @@ try{
         assert(report.details.length===3,"All three mobile site detail controls should be visible");
       }else{
         assert(report.desktopInspect.some(c=>c.height<44),"Desktop event title was unintentionally enlarged");
-        assert.deepEqual(report.details,[],"Mobile detail controls visible on desktop");
+        assert.equal(report.details.length,3,"Compact site details controls should be available on desktop");
       }
     }
     // Use dialog controls and verify close restores the trigger.
