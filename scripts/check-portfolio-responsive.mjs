@@ -201,6 +201,8 @@ try{
       assert(section.pageScroll<=width+1 && section.scroll<=section.width+1 && !section.outside.length, name+" overflow in "+selector+": "+JSON.stringify(section));
       assert(!section.lowTargets.length,name+" undersized targets in "+selector+": "+JSON.stringify(section.lowTargets));
     }
+    assert(await evaluate("document.getElementById('experience').compareDocumentPosition(document.getElementById('role-fit')) & Node.DOCUMENT_POSITION_FOLLOWING"),"Career should precede advanced evidence");
+    await click(".so-brief-disclosure > summary");await click(".so-career-disclosure > summary");
     await compactGroup(name,".so-hero-actions",":scope > a,:scope > button",3,true);
     await compactGroup(name,".so-role-options",":scope > button",4,true);
     await compactGroup(name,".so-brief-actions",":scope > button",5,true);
@@ -214,6 +216,7 @@ try{
     // Recruiter role/filter/save path, using the page’s actual controls (no network).
     await scrollTo("#role-fit");
     await click('[aria-label="Target role"] button:nth-child(2)');
+    await click(".so-evidence-disclosure > summary");
     await click('.so-evidence-tools input[type="checkbox"]');
     assert(await evaluate("document.querySelector('.so-result-count').textContent.includes('6 of 12')"),"Role relevance filter failed");
     await enter('.so-evidence-tools input[type="search"]',"Windows");
@@ -228,7 +231,7 @@ try{
     await evaluate("[...document.querySelectorAll('.so-brief-actions button')].find(b=>b.textContent.includes('Clear saved')).click()");
     await settle();
     entry.interactions.push("Recruiter role, search, save and reset");
-    await scrollTo("#projects");
+    await scrollTo("#projects");await click(".so-project-disclosure > summary");
     await evaluate("[...document.querySelectorAll('.so-project-filters button')].find(b=>b.textContent==='AI').click()");await settle();
     assert.equal(await evaluate("document.querySelectorAll('#projects article').length"),1);
     await evaluate("[...document.querySelectorAll('.so-project-filters button')].find(b=>b.textContent.includes('Clear project filters')).click()");await settle();
@@ -240,21 +243,23 @@ try{
     assert(await evaluate("document.querySelector('.so-faq-grid details:first-child').open"));
     await click(".so-faq-grid details:first-child summary");
     entry.interactions.push("Method and FAQ");
-    await scrollTo("#work-samples");
+    await scrollTo("#work-samples");await click(".so-sample-disclosure > summary");
     await select("#work-samples select","Application support");
     assert.equal(await evaluate("document.querySelectorAll('.so-sample-tabs button').length"),2);
     await click(".so-sample-tabs button:nth-child(2)");
     assert(await evaluate("document.querySelector('#sample-title').textContent.includes('SQL')"));
+    await click("#work-samples .so-export-disclosure > summary");
     await compactGroup(name,".so-sample-actions",":scope > button",4,true);
     await auditControls(name,"synthetic sample workspace","#work-samples");
     await click("#work-samples .so-sample-controls button");
     assert.equal(await evaluate("document.querySelectorAll('.so-sample-tabs button').length"),8);
     entry.interactions.push("Synthetic work sample selection, area filter and reset");
-    await scrollTo("#skill-directory");
+    await scrollTo("#skill-directory");await click(".so-skill-disclosure > summary");
     await select("#skill-directory .so-skill-controls label:nth-child(3) select","Credential");
     assert.equal(await evaluate("document.querySelectorAll('.so-skill-list li').length"),3);
     await enter("#skill-directory input[type=search]","Windows");
     assert.equal(await evaluate("document.querySelectorAll('.so-skill-list li').length"),1);
+    await click("#skill-directory .so-export-disclosure > summary");
     await compactGroup(name,".so-skill-actions",":scope > button",3,true);
     await click("#skill-directory .so-skill-controls button");
     assert.equal(await evaluate("document.querySelectorAll('.so-skill-list li').length"),15);
@@ -378,6 +383,8 @@ try{
     assert.deepEqual(model.downloadLinks,[{text:"English PDF",href:"/cv/shalev-osher.pdf",download:true},{text:"Hebrew PDF",href:"/cv/shalev-osher-he.pdf",download:true},{text:"English Word",href:"/cv/shalev-osher.docx",download:true},{text:"Hebrew Word",href:"/cv/shalev-osher-he.docx?v=rtl2",download:true}]);
     if(width===390){await evaluate("document.querySelector('.career-resume-downloads').scrollIntoView({block:'center',behavior:'instant'})");await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");await writeFile(join(outputs,name+"-resume.png"),Buffer.from((await cdp("Page.captureScreenshot",{format:"png"})).data,"base64"));}
     console.log("PASS "+name);
+    assert.equal(await evaluate("document.querySelectorAll('.so-disclosure[open]').length"),0,"Secondary controls must be closed on first visit");
+    await click(".so-lab-disclosure > summary");
     for(let scenario=0;scenario<stepNames.length;scenario++){
       await evaluate(`(()=>{const s=document.querySelector('#lab select');s.value=${scenario};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
       await settle();

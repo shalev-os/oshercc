@@ -1585,3 +1585,9 @@ byId("workspace-layout-save").click();byId("workspace-layout-close").click();byI
 byId("workspace-layout-reset").click();assert.match(byId("workspace-layout-status").textContent,/1\/8/);
 byId("workspace-nav-close").click();assert.equal(document.activeElement,byId("workspace-nav-open"));
 console.log(`New workspace navigation and panel layout regressions passed (${live?"private fixture":"demo"}).`);
+
+// Progressive disclosure does not remove or change evidence or control IDs.
+const {revealDashboardTarget}=await import("../deployment-console/simple-layout.js");
+byId("event-query").blur();byId("sites-heading").focus();window.dispatchEvent(new window.KeyboardEvent("keydown",{altKey:true,key:"j"}));assert.equal(wsDialog.open,true);byId("workspace-nav-close").click();assert.equal(document.activeElement,byId("sites-heading"));
+const advanced=byId("advanced-tools");assert.ok(advanced);assert.equal(byId("attention-heading").closest("#advanced-tools"),null);assert.equal(byId("sites-heading").closest("#advanced-tools"),null);assert.equal(byId("activity-heading").closest("#advanced-tools"),null);assert.ok(byId("host-heading").closest("#advanced-evidence"));assert.ok(byId("reports-heading").closest("#advanced-analysis"));assert.ok(byId("event-site").closest(".log-options"));assert.ok(byId("event-query").closest(".log-primary"));advanced.open=false;byId("advanced-analysis").open=false;assert.equal(revealDashboardTarget(document,"operations-latency"),byId("operations-latency"));assert.equal(advanced.open,true);assert.equal(byId("advanced-analysis").open,true);assert.equal(byId("operations-latency").closest("details").open,true);assert.equal(revealDashboardTarget(document,"unknown-id"),null);
+console.log(`New compact progressive-disclosure regressions passed (${live?"private fixture":"demo"}).`);

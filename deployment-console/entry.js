@@ -1,3 +1,4 @@
+import { mountSimpleLayout } from "./simple-layout.js";
 import { mountWorkspace } from "./workspace-nav.js";
 import { siteTheme } from "./theme-preference.js";
 import { privateAiHost } from "./private-ai-status.js";
@@ -43,6 +44,7 @@ if (live) {
   byId("demo-controls").hidden = false;
 }
 
+mountSimpleLayout(document, window);
 mountWorkspace(document, window);
 
 export const ready = live ? Promise.resolve() : import("./demo.js");

@@ -17,7 +17,7 @@ import "./portfolio.css";
 import "./portfolio-dark.css";
 import { siteTheme } from "../../deployment-console/theme-preference.js";
 
-const nav = [["role-fit","Role fit"],["projects", "Work"], ["experience", "Experience"], ["education", "Credentials"], ["contact", "Contact"]];
+const nav = [["experience", "Experience"], ["projects", "Work"], ["role-fit","Role fit"], ["education", "Credentials"], ["contact", "Contact"]];
 const capabilities = [
   ["01", "Investigate", "Follow the evidence through logs, tickets and API responses.", "Kibana · SQL · APIs"],
   ["02", "Support", "Work across the layers that keep voice and cloud services running.", "VoIP · Asterisk · AWS"],
@@ -188,19 +188,19 @@ export default function Index() {
         </figure>
         <div className="so-hero-rail"><span>01 / THE PORTFOLIO</span><span>QA → TIER 2 → INFRASTRUCTURE</span><a href="#projects">Scroll to explore <ArrowDown size={14} /></a></div>
       </section>
-      <RecruiterExplorer />
+      <Experience />
       <SelectedWork />
-      <TroubleshootingLab />
       <section id="about" className="so-about"><div className="so-wrap so-about-grid">
         <div><p className="so-label">Behind the work</p><h2>Follow the evidence.<br /><em>Make it useful.</em></h2></div>
         <div><p>I started in QA, learning to reproduce issues and describe them clearly. In VoIP support, that habit became a way to investigate incidents across servers, networks and cloud services.</p><p>What I enjoy most is turning a difficult investigation into something the next person can use: a clearer ticket, a troubleshooting guide, or a tool that makes the next incident easier to handle.</p><a className="so-text-link" href="#experience">See my career path <ArrowRight size={16} /></a></div>
       </div>
       <div id="skills" className="so-wrap so-capabilities">{capabilities.map(([number, title, description, tools]) => <article key={number}><span>{number}</span><h3>{title}</h3><p>{description}</p><small>{tools}</small></article>)}</div></section>
+      <RecruiterExplorer />
+      <Education />
       <PortfolioMethod />
       <WorkSamples />
+      <TroubleshootingLab />
       <SkillDirectory />
-      <Experience />
-      <Education />
       <ContactPanel />
     </main>
     <footer className="so-footer"><div className="so-wrap"><a className="so-brand" href="#hero" aria-label="Shalev Osher, return to top">SO.</a><span>Shalev Osher · osher.cc</span><div><a href="#lab">Incident lab</a><a href="#method">Working process</a><a href="#work-samples">Work samples</a><a href="#skill-directory">Skill evidence</a><a href="#faq">FAQ</a><a href="https://github.com/shalev-os"><Github size={17} /> GitHub</a><a href="https://linkedin.com/in/shalev-osher/"><Linkedin size={17} /> LinkedIn</a></div>{scrolled&&<a className="so-back-top" href="#hero" aria-label="Back to top">↑ Top</a>}</div></footer>
