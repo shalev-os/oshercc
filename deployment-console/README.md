@@ -232,3 +232,16 @@ Identical accepted snapshots preserve event identities and leave unchanged event
 rows, cards, chart/filter controls and operations tables in place. This prevents
 unnecessary replacement of focused controls and selected text on periodic
 refresh. New freshness problems and changed evidence still update promptly.
+
+### Independent evidence and host headroom (fifth candidate)
+
+Release readiness now labels previously observed online/offline values as
+unverified during a stale status feed, and does not treat a rejected event feed
+as current publication proof merely because its last timestamp is recent.
+Monitoring coverage independently reflects status and event freshness,
+including retained Lynis audit results. A transition to stale evidence updates
+these consumers immediately, even if no new network response arrives.
+Host health shows 5- and 15-minute load averages, per-core load (not CPU
+utilization), explicit measured percentages and remaining memory/swap/disk
+capacity, and textual elevated/critical pressure labels at 85/95%. An
+unconfigured resource is not represented as measured zero usage.

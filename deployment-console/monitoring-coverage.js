@@ -7,9 +7,9 @@ const count = value => Number.isSafeInteger(value) && value >= 0 && value <= 1_0
 const timeLabel = time => new Date(time).toLocaleString(undefined, {
   month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
 });
-export function monitoringCoverage({ security, statusAt, eventsAt, events = [], unavailable, now = Date.now() }) {
+export function monitoringCoverage({ security, statusAt, eventsAt, events = [], unavailable, logUnavailable = false, now = Date.now() }) {
   const live = !unavailable && validSnapshot(statusAt, now);
-  const logLive = !unavailable && validSnapshot(eventsAt, now);
+  const logLive = !logUnavailable && validSnapshot(eventsAt, now);
   const latest = new Map();
   for (const row of events) {
     if (!["server", "host"].includes(row?.site)) continue;
@@ -50,7 +50,7 @@ export function monitoringCoverage({ security, statusAt, eventsAt, events = [], 
       observed: "Last completed audit: " + timeLabel(scan.time) });
   }
   return { caption: live ? logLive ? "Service status and event feed are current" : "Service status current; event feed unverified"
-    : "Current sensor state unverified", rows };
+    : logLive ? "Current sensor state unverified; event feed current" : "Current sensor state and event feed unverified", rows };
 }
 
 export function renderMonitoringCoverage(panel, model, onReview) {
