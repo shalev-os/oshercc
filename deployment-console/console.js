@@ -290,6 +290,34 @@ const mobileNavigation = byId("mobile-navigation");
 let mobileNavigationTrigger;
 let mobileNavigationTarget;
 const mobileNavigationTriggers = [...document.querySelectorAll("[data-open-mobile-nav]")];
+const navLinks=[...document.querySelectorAll(".dashboard-nav a,.mobile-dock a,.mobile-navigation nav a")];
+function updateSectionNavigation(){
+  let id;
+  try{id=decodeURIComponent(location.hash.slice(1))||"overview";}catch{id="overview";}
+  let target=byId(id);
+  let linkIds=new Set(navLinks.map(link=>link.hash.slice(1)));
+  while(target&&!linkIds.has(target.id)){
+    if(target.getAttribute("aria-labelledby")&&linkIds.has(target.getAttribute("aria-labelledby"))){id=target.getAttribute("aria-labelledby");break;}
+    target=target.parentElement;
+    if(target&&linkIds.has(target.id)){id=target.id;break;}
+  }
+  for(const link of navLinks){
+    if(!link.hidden&&link.hash==="#"+id)link.setAttribute("aria-current","location");
+    else link.removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange",updateSectionNavigation);
+window.addEventListener("popstate",updateSectionNavigation);
+for(const link of document.querySelectorAll(".dashboard-nav a,.mobile-dock a")){
+  link.addEventListener("click",()=>{
+    if(link.hidden||!link.hash)return;
+    const target=byId(link.hash.slice(1));
+    if(!target)return;
+    if(!target.hasAttribute("tabindex"))target.setAttribute("tabindex","-1");
+    target.focus({preventScroll:true});
+  });
+}
+updateSectionNavigation();
 function openMobileNavigation(trigger) {
   if (mobileNavigation.open) return;
   mobileNavigationTrigger = trigger;
@@ -354,6 +382,7 @@ mobileNavigation.addEventListener("close", () => {
   mobileNavigationTarget = undefined;
   if (target) {
     if (location.hash !== "#" + target.id) window.history.pushState(null, "", "#" + target.id);
+    updateSectionNavigation();
     if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "start" });
@@ -1236,10 +1265,11 @@ function renderTraffic(events, now, updated) {
     const time = Date.parse(event.time);
     if (event.site === "ssh.osher.cc" || event.component !== "Visits" || !(time >= now - 24 * hour && time <= now)) continue;
 
-    if (!bySite.has(event.site)) bySite.set(event.site, { loads: 0, clientErrors: 0, serverErrors: 0, times: [] });
+    if (!bySite.has(event.site)) bySite.set(event.site, { loads: 0, measuredStatus:0, clientErrors: 0, serverErrors: 0, times: [] });
     const counts = bySite.get(event.site);
     const { httpStatus, originResponseMs } = event.details || {};
     counts.loads++;
+    if (Number.isInteger(httpStatus) && httpStatus>=100 && httpStatus<=599) counts.measuredStatus++;
     if (Number.isInteger(httpStatus) && httpStatus >= 400 && httpStatus < 500) counts.clientErrors++;
     if (Number.isInteger(httpStatus) && httpStatus >= 500 && httpStatus < 600) counts.serverErrors++;
     if (Number.isFinite(originResponseMs) && originResponseMs >= 0) counts.times.push(originResponseMs);
@@ -1253,11 +1283,20 @@ function renderTraffic(events, now, updated) {
     row.append(title);
     const times = counts.times.sort((left, right) => left - right);
     const p95 = times[Math.ceil(times.length * 0.95) - 1];
+    row.title=`HTTP status measured for ${counts.measuredStatus} of ${counts.loads} visits; latency measured for ${times.length}.`;
     for (const value of [counts.loads, `${counts.clientErrors} / ${counts.serverErrors}`, p95 === undefined ? "—" : `${p95} ms`]) {
       row.insertCell().textContent = value;
     }
     return row;
   });
+  const coverage=byId("traffic-coverage");
+  const loads=[...bySite.values()].reduce((n,value)=>n+value.loads,0);
+  const measuredStatus=[...bySite.values()].reduce((n,value)=>n+value.measuredStatus,0);
+  const measuredLatency=[...bySite.values()].reduce((n,value)=>n+value.times.length,0);
+  const sparseLatency=[...bySite.values()].filter(value=>value.times.length>0&&value.times.length<20).length;
+  coverage.hidden=!updated;
+  coverage.textContent=updated?`Website page-load sample: ${measuredStatus}/${loads} with HTTP outcomes · ${measuredLatency}/${loads} with latency. Missing measurements are not successes or failures.${sparseLatency?` ${sparseLatency} site P95 estimate${sparseLatency===1?" has":"s have"} fewer than 20 latency samples; treat cautiously.`:""}`:"";
+  coverage.title=eventEvidenceProblem?"Retained measurements unverified":"Website measurements exclude the terminal gateway and private AI workspace";
   const includeTerminal = liveMode;
   const terminalTraffic = terminalEvidence?.traffic;
   if (includeTerminal) {
@@ -1393,6 +1432,7 @@ function updateLogFreshness() {
   updateOperationsAvailability(byId("connection").dataset.stale === "false", message);
   const freshness = byId("soc-freshness");
   if (message && eventsUpdated) freshness.textContent = "Last retained collection · " + timestamp(eventsUpdated) + " · unverified";
+  byId("traffic-evidence-state").hidden=!message;
 }
 function renderEventSnapshot(events, source = "poll") {
   if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated) ||
@@ -1831,6 +1871,7 @@ export function startLive() {
     if (target?.tagName === "DETAILS") target.open = true;
   });
   liveMode = true;
+  updateSectionNavigation();
   insights=mountInsights(location.hostname,commandPanel,{
     storage:{
       getItem:key=>window.localStorage.getItem(key),

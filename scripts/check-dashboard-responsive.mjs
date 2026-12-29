@@ -91,7 +91,7 @@ try{
       name:e.textContent.trim().slice(0,50),width:r.width,height:r.height,top:r.top,bottom:r.bottom,left:r.left,right:r.right,grow:parseFloat(s.flexGrow),
       clip:e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1,
     }};
-    const groups=[...document.querySelectorAll(".site-actions,.private-interface-actions,.insights-actions,.insights-jumps,.scenario-options,.event-row-actions,.event-context-actions,.operation-row-actions,.event-view-actions,.pin-actions")].filter(e=>visible(e)&&getComputedStyle(e).display==="flex").map(e=>{
+    const groups=[...document.querySelectorAll(".site-actions,.private-interface-actions,.insights-actions,.insights-jumps,.scenario-options,.event-row-actions,.event-context-actions,.operation-row-actions,.event-view-actions,.pin-actions,.report-view-actions,.report-row-actions")].filter(e=>visible(e)&&getComputedStyle(e).display==="flex").map(e=>{
       const s=getComputedStyle(e),r=e.getBoundingClientRect(),width=contentWidth(e),gap=parseFloat(s.columnGap)||0;
       const actions=[...e.querySelectorAll("button,a.workflow,a.private-interface-open,a[href]")].filter(visible).map(size);
       return {className:e.className,width,gap,wrap:s.flexWrap,actions,clipped:actions.filter(a=>a.clip||a.left<r.left-1||a.right>r.right+1||a.width>width+1).map(a=>a.name),nextRowDespiteRoom:actions.slice(0,-1).some((a,i)=>{
@@ -176,6 +176,8 @@ try{
       const restoredEventActions=await measureEventActions();
       assert.equal(restoredEventActions.buttons[1].name,originalEventActions.buttons[1].name,"Pin action did not restore");
       console.log("EVENT-ACTIONS "+eventLabel+" "+JSON.stringify({original:originalEventActions,toggled:toggledEventActions}));
+      const tableAccess=await evaluate(`(()=>[...document.querySelectorAll(".operations-table")].filter(element=>element.clientWidth>0&&element.scrollWidth>element.clientWidth+1).map(element=>({label:element.getAttribute("aria-label"),tabIndex:element.tabIndex})))()`);
+      assert(tableAccess.every(row=>row.tabIndex===0&&row.label?.startsWith("Scrollable table:")),"Horizontal table lacks focusable accessible scroll region: "+eventLabel);
       const report=await measure();
       const compact=await compactMeasure();
       console.log("COMPACT "+width+" "+theme+" "+scenario+" "+JSON.stringify({groups:compact.groups.length,actions:compact.groups.reduce((n,g)=>n+g.actions.length,0),singles:compact.singles.length}));

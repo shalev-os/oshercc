@@ -20,6 +20,8 @@ let terminalEvidence;
 let terminalEvidenceKey;
 const copy = byId("operations-copy");
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const utcDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone:"UTC" });
+const utc = () => byId("operations-utc").getAttribute("aria-pressed") === "true";
 const hour = 3600000;
 const hostSamples = [];
 const reviewed = new Set();
@@ -34,7 +36,7 @@ let report = "";
 let connectionAvailable = true;
 let logProblem = "";
 
-const time = (value) => value ? date.format(new Date(value)) : "—";
+const time = (value) => value && Number.isFinite(Date.parse(value)) ? (utc()?utcDate:date).format(new Date(value))+(utc()?" UTC":"") : "—";
 const number = (value) => Number.isFinite(value) ? value : null;
 const percent = (part, total) => total > 0 ? 100 * part / total : null;
 const ratio = (metric) => percent(metric?.used, metric?.total);
@@ -56,6 +58,20 @@ function button(label, action, key) {
   return element;
 }
 
+const observedTables=new WeakSet();
+function scrollableTable(target){
+  const table=target.querySelector("table");
+  const scrollable=Boolean(table&&target.clientWidth>0&&target.scrollWidth>target.clientWidth+1);
+  if(scrollable){
+    target.tabIndex=0;target.setAttribute("role","region");target.setAttribute("aria-label","Scrollable table: "+(table.getAttribute("aria-label")||"Operations data"));
+  }else{target.removeAttribute("tabindex");target.removeAttribute("role");target.removeAttribute("aria-label");}
+}
+const tableObserver=window.ResizeObserver?new window.ResizeObserver(entries=>entries.forEach(entry=>scrollableTable(entry.target))):null;
+function watchTable(target){
+  if(tableObserver&&!observedTables.has(target)){observedTables.add(target);tableObserver.observe(target);}
+  if(tableObserver&&window.requestAnimationFrame)window.requestAnimationFrame(()=>scrollableTable(target));
+  else scrollableTable(target);
+}
 function table(id, headers, rows, empty, summary) {
   const target = byId("operations-" + id);
   const focused = target.contains(document.activeElement) ? document.activeElement.dataset.operationKey : undefined;
@@ -65,6 +81,7 @@ function table(id, headers, rows, empty, summary) {
   const fallback = id === "incidents" ? includeReviewed : source;
   if (!rows.length) {
     target.replaceChildren(note);
+    watchTable(target);
     if (focused) fallback.focus({ preventScroll: true });
     return;
   }
@@ -89,6 +106,7 @@ function table(id, headers, rows, empty, summary) {
     }
   }
   target.replaceChildren(...(summary ? [note, element] : [element]));
+  watchTable(target);
   if (focused) {
     const control = [...target.querySelectorAll("button")].find(item => item.dataset.operationKey === focused);
     (control ?? fallback).focus({ preventScroll: true });
@@ -190,12 +208,12 @@ function render() {
     : "No Terminal packaging failures reported in this window. This is not a server health check.") : logProblem ? "No retained incidents in this selection; current incident status is unknown." : undefined);
   const pending = incidents.filter(event => !reviewed.has(eventKey(event))).length;
   renderReliability({
-    events, published, incidents, start, end, snapshot, status, source: source.value,
+    events, published, incidents, start, end, snapshot, status, source: source.value, utc:utc(), statusAvailable:connectionAvailable,logProblem,
     table, action: event => button("Investigate", () => investigate(event), eventKey(event) + ":investigate"),
   });
   const sites = status.sites.filter(site => !source.value || source.value === site.domain);
   renderReports({
-    events, start, end, updated: snapshot.updated, source: source.value, table,
+    events, start, end, updated: snapshot.updated, source: source.value, table, utc:utc(),logProblem,
     siteDomains: sites.map(site => site.domain), terminalTraffic: terminalEvidence?.traffic, aiEvidence,
     action: event => button("Investigate", () => investigate(event), eventKey(event) + ":investigate"),
   });
@@ -278,6 +296,7 @@ initializeUrgentReview();
 configureReliability(render);
 source.addEventListener("change", render);
 range.addEventListener("change", render);
+byId("operations-utc").addEventListener("click",()=>{byId("operations-utc").setAttribute("aria-pressed",String(!utc()));render();});
 includeReviewed.addEventListener("change", render);
 incidentSource.addEventListener("change", render);
 copy.addEventListener("click", async () => {

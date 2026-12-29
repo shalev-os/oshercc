@@ -1,3 +1,4 @@
+import { reportChoices, validatedFavoriteIds, readReportFavorites, sortedReportRows, aggregateReportMessage, reportCsv } from "../deployment-console/report-tools.js";
 import { compileEventQuery, matchesEventQuery, matchesHttpEvidence, viewPreferences, readView, eventCountBrief, comparePinned } from "../deployment-console/event-log-tools.js";
 import { githubRunStatus, selectGitHubRuns } from "../deployment-console/github-build-status.js";
 import { inspectStatusSnapshot, inspectEventSnapshot, spreadsheetCell, EVENT_LIMIT } from "../deployment-console/snapshot-validation.js";
@@ -1427,6 +1428,68 @@ byId("clear-event-pins").click();assert.equal(byId("pinned-count").textContent,"
 byId("undo-event-pins").click();assert.equal(byId("pinned-count").textContent,"2");assert.equal(byId("pin-comparison").hidden,false);
 byId("clear-event-pins").click();assert.equal(byId("pin-comparison").hidden,true);
 console.log(`New event workbench regressions passed (${live?"private fixture":"demo"}).`);
+
+// Report discovery, favorites, sort and evidence-safe exports.
+const sampleCatalog=[{id:"first",title:"HTTP status codes",category:"HTTP outcomes"},{id:"second",title:"Origin latency",category:"Response performance"}];
+assert.deepEqual(reportChoices(sampleCatalog,{search:"http codes"}).map(item=>item.id),["first"]);
+assert.deepEqual(reportChoices(sampleCatalog,{search:"performance latency"}).map(item=>item.id),["second"]);
+assert.deepEqual(reportChoices(sampleCatalog,{favoritesOnly:true,favorites:new Set(["second"])}).map(item=>item.id),["second"]);
+assert.deepEqual(validatedFavoriteIds(["first","first","unknown",{"query":"private"}],sampleCatalog),["first"]);
+assert.deepEqual(readReportFavorites({getItem(){throw Error("blocked");}},"k",sampleCatalog),[]);
+const sortRows=[{source:"b",group:"=danger",count:3,p95:20,samples:2},{source:"a",group:"safe",count:2,p95:70,samples:2}];
+assert.equal(sortedReportRows(sortRows,"source")[0].source,"a");
+assert.equal(sortedReportRows(sortRows,"count")[0].source,"b");
+assert.equal(sortedReportRows(sortRows,"p95")[0].source,"a");
+const exportReport={report:"first",title:"HTTP status codes",source:"private.example",collectedAt:time,window:{from:time,to:time},evidence_state:"unverified",matches:5,rows:sortRows};
+assert.match(aggregateReportMessage(exportReport),/matches: 5.*groups: 2/);
+assert.doesNotMatch(aggregateReportMessage(exportReport),/private\.example|danger|safe/);
+assert.match(reportCsv(exportReport),/evidenceState/);assert.ok(reportCsv(exportReport).includes('"unverified"'));
+assert.ok(reportCsv(exportReport).includes('"\'=danger"'));
+byId("report-reset").click();
+const reportFirst=choice.value;
+assert.equal(byId("report-previous").disabled,true);
+byId("report-next").click();assert.notEqual(choice.value,reportFirst);byId("report-previous").click();assert.equal(choice.value,reportFirst);
+const favoriteKey="osher-report-favorites-v1:"+(live?"private":"demo");
+byId("report-favorite").click();
+assert.equal(byId("report-favorite").getAttribute("aria-pressed"),"true");
+assert.deepEqual(JSON.parse(window.localStorage.getItem(favoriteKey)),[reportFirst]);
+byId("report-favorites-only").checked=true;byId("report-favorites-only").dispatchEvent(new window.Event("change"));
+assert.equal(choice.options.length,1);assert.equal(choice.value,reportFirst);
+byId("report-favorite").click();assert.equal(choice.options.length,0);
+assert.deepEqual(JSON.parse(window.localStorage.getItem(favoriteKey)),[]);
+byId("report-reset").click();
+byId("operations-source").value="";byId("operations-source").dispatchEvent(new window.Event("change"));
+assert.ok([...byId("operations-range").options].some(o=>o.value==="6"));
+assert.ok([...byId("operations-range").options].some(o=>o.value==="48"));
+byId("operations-range").value="6";byId("operations-range").dispatchEvent(new window.Event("change"));
+selectReport("publish-triggers");
+assert.match(byId("report-scope").textContent,/last 6 hours/);
+byId("report-copy-counts").click();await new Promise(setImmediate);
+assert.match(copiedText,/Retained report summary/);assert.doesNotMatch(copiedText,/catalog\.example|osher\.cc/);
+assert.equal(byId("report-export-csv").disabled,false);
+const originalAnchorClick=window.HTMLAnchorElement.prototype.click;
+let reportDownload;
+window.HTMLAnchorElement.prototype.click=function(){reportDownload={name:this.download,href:this.href};};
+try {
+  byId("report-export-csv").click();assert.match(reportDownload.name,/console-publish-triggers.csv/);
+  const csv=await(await fetchBlob(reportDownload.href)).text();
+  assert.match(csv,/collectedAt,windowFrom,windowTo,evidenceState/);
+} finally {window.HTMLAnchorElement.prototype.click=originalAnchorClick;}
+byId("operations-range").value="24";byId("operations-range").dispatchEvent(new window.Event("change"));
+byId("operations-utc").click();assert.equal(byId("operations-utc").getAttribute("aria-pressed"),"true");
+selectReport("unavailable");
+if(live){
+  assert.equal(byId("report-expand-events").hidden,false);
+  byId("report-expand-events").click();assert.equal(byId("operations-report-events").querySelectorAll("tbody tr").length,50);
+  assert.match(byId("operations-report-events").textContent,/UTC/);
+}
+byId("operations-utc").click();assert.equal(byId("operations-utc").getAttribute("aria-pressed"),"false");
+assert.match(byId("traffic-coverage").textContent,/with HTTP outcomes.*with latency/);
+window.history.replaceState(null,"","#sites-heading");window.dispatchEvent(new window.Event("hashchange"));
+assert.ok([...document.querySelectorAll(".dashboard-nav a")].some(link=>link.hash==="#sites-heading"&&link.getAttribute("aria-current")==="location"));
+window.history.replaceState(null,"","#reports-heading");window.dispatchEvent(new window.Event("hashchange"));
+assert.ok([...document.querySelectorAll(".dashboard-nav a")].some(link=>link.hash==="#reports-heading"&&link.getAttribute("aria-current")==="location"));
+console.log(`New report navigation and evidence coverage regressions passed (${live?"private fixture":"demo"}).`);
 
 // Run all new private-workbench acceptance points in an independent DOM process.
 if (live) {
