@@ -76,6 +76,19 @@
       <label class="dashboard-theme-row">Color theme <select class="dashboard-theme-picker dashboard-theme-mobile" data-theme-choice aria-label="Color theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
     </div>
   </dialog>
+  <dialog id="workspace-nav-dialog" class="workspace-nav-dialog" aria-labelledby="workspace-nav-heading">
+    <header><h2 id="workspace-nav-heading">Dashboard workspace</h2><button type="button" id="workspace-nav-close">Close</button></header>
+    <p>Find a section or use Alt+J. Only in-page navigation and local layout controls; no server action.</p>
+    <label for="workspace-nav-search">Find section</label><input id="workspace-nav-search" type="search" maxlength="100" placeholder="Search destinations" autofocus>
+    <div class="workspace-nav-filters"><label>Group <select id="workspace-nav-group"><option value="">All groups</option><option>Overview</option><option>Evidence</option><option>Operations</option><option>Reliability</option></select></label><label><input type="checkbox" id="workspace-nav-pinned"> Pinned only</label></div>
+    <p id="workspace-nav-status" role="status"></p><div id="workspace-nav-recent" class="workspace-recent" aria-label="Recent destinations" hidden></div>
+    <ul id="workspace-nav-results"></ul>
+    <details class="workspace-layout"><summary>Arrange analytics panels</summary>
+      <label>Group <select id="workspace-fold-scope"><option value="">All analytics panels</option><option>Operations</option><option>Reliability</option></select></label>
+      <div class="workspace-layout-actions"><button id="workspace-layout-open" type="button">Expand group</button><button id="workspace-layout-close" type="button">Collapse group</button><button id="workspace-layout-undo" type="button">Undo</button><button id="workspace-layout-reset" type="button">Default layout</button><button id="workspace-layout-save" type="button">Save layout</button><button id="workspace-layout-restore" type="button">Restore layout</button></div>
+      <p id="workspace-layout-status" role="status"></p><p>Preferences are only panel IDs in this tab. Critical attention and security panels are not changed.</p>
+    </details>
+  </dialog>
   <main id="dashboard-main" tabindex="-1">
     <section class="hero" id="overview">
       <div class="hero-content">
@@ -93,6 +106,7 @@
           <button type="button" data-scenario="reliability" aria-pressed="false">Reliability investigation</button>
         </div>
       </div>
+      <div class="workspace-nav-launch"><button type="button" id="workspace-nav-open" aria-haspopup="dialog" aria-controls="workspace-nav-dialog">Find section / layout</button></div>
       <div class="metrics" role="group" aria-label="Production summary">
         <div class="metrics-availability" id="metrics-availability">
           <span class="metrics-dot" aria-hidden="true"></span>

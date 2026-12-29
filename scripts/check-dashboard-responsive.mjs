@@ -201,6 +201,17 @@ try{
     await evaluate('document.querySelector("[data-close-mobile-nav]").click()');await settle();
     assert.equal(await evaluate('document.querySelector("#mobile-navigation").open'),false);
     assert.equal(await evaluate('document.activeElement.classList.contains("mobile-menu-toggle")'),true);
+    // Actual browser modal, keyboard focus, in-page match, and folded destination.
+    await evaluate('document.querySelector("#workspace-nav-open").click()');await settle();
+    const navDialog=await evaluate(`(()=>{const d=document.querySelector('#workspace-nav-dialog'),r=d.getBoundingClientRect();return {open:d.open,width:r.width,right:r.right,left:r.left,scroll:d.scrollWidth,client:d.clientWidth,focus:document.activeElement.id,small:[...d.querySelectorAll('button,select,input[type=search]')].filter(e=>e.getClientRects().length).filter(e=>e.getBoundingClientRect().height<43.5).map(e=>e.textContent)}})()`);
+    assert(navDialog.open&&navDialog.focus==='workspace-nav-search',"Workspace did not open with search focus");
+    assert(navDialog.left>=0&&navDialog.right<=width+1&&navDialog.scroll<=navDialog.client+1,"Workspace modal overflow");
+    if(mobile)assert.deepEqual(navDialog.small,[],"Workspace undersized controls");
+    await evaluate(`(()=>{const q=document.querySelector('#workspace-nav-search');q.value='origin latency';q.dispatchEvent(new Event('input'));document.querySelector('#operations-latency').closest('details').open=false;document.querySelector('[data-workspace-target="operations-latency"]').click();})()`);await settle();
+    assert.equal(await evaluate(`document.querySelector('#workspace-nav-dialog').open`),false);
+    assert.equal(await evaluate(`document.querySelector('#operations-latency').closest('details').open`),true);
+    assert.equal(await evaluate(`document.activeElement.id`),'operations-latency');
+
   }
   console.log("Dashboard touch review passed in 10 viewport/theme combinations and 5 scenarios each.");
 }finally{

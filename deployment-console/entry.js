@@ -1,3 +1,4 @@
+import { mountWorkspace } from "./workspace-nav.js";
 import { siteTheme } from "./theme-preference.js";
 import { privateAiHost } from "./private-ai-status.js";
 import { startLive } from "./console.js";
@@ -41,5 +42,7 @@ if (live) {
   byId("portfolio-link").hidden = false;
   byId("demo-controls").hidden = false;
 }
+
+mountWorkspace(document, window);
 
 export const ready = live ? Promise.resolve() : import("./demo.js");
