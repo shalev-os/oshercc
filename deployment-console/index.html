@@ -14,6 +14,7 @@
   <script type="module" src="entry.js"></script>
 </head>
 <body>
+  <a class="dashboard-skip-link" href="#dashboard-main">Skip to dashboard content</a>
   <header class="bar">
     <a class="brand" href="#overview" aria-label="Osher Deployment Console overview"><span>SO<span class="brand-dot">.</span></span><span class="brand-sub">OSHER.CC</span></a>
     <nav class="dashboard-nav" aria-label="Dashboard navigation">
@@ -74,7 +75,7 @@
       <label class="dashboard-theme-row">Color theme <select class="dashboard-theme-picker dashboard-theme-mobile" data-theme-choice aria-label="Color theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
     </div>
   </dialog>
-  <main>
+  <main id="dashboard-main" tabindex="-1">
     <section class="hero" id="overview">
       <div class="hero-content">
         <p class="eyebrow" id="environment-label"></p>
@@ -116,6 +117,8 @@
     <section class="health-summary attention-summary" aria-labelledby="attention-heading">
       <h2 id="attention-heading">Needs attention</h2>
       <p id="attention-status" role="status">Waiting for status data</p>
+      <button id="refresh-status" type="button" hidden>Refresh status</button>
+      <p id="status-sample-note" class="evidence-note" hidden>Site, host and sensor values below may be from the last sample. Schedules and availability are not confirmed.</p>
       <ul id="attention-items" hidden></ul>
       <p id="attention-next" hidden></p>
     </section>
@@ -179,12 +182,13 @@
       </template>
     </section>
     <section aria-labelledby="sites-heading">
-      <div class="section-heading"><h2 id="sites-heading">Sites</h2><p id="sample"></p></div>
+      <div class="section-heading"><h2 id="sites-heading" tabindex="-1">Sites</h2><p id="sample"></p></div>
       <div class="sites production-grid" id="sites"></div>
     </section>
     <section class="activity" aria-labelledby="activity-heading">
       <div class="section-heading"><h2 id="activity-heading" tabindex="-1">Event log</h2><div class="event-heading-actions"><p id="event-stream" role="status" hidden></p><p id="event-update"></p></div></div>
       <div class="log-panel">
+        <p id="event-evidence-note" class="evidence-note event-evidence-note" role="status" hidden></p>
         <div id="live-controls" class="quick-controls" role="group" aria-label="Production log views" hidden>
           <button type="button" data-live-view="overview">Overview</button>
           <button type="button" data-live-view="builds">Builds</button>
@@ -203,6 +207,7 @@
           <button type="button" id="reset-empty-results" hidden>Reset filters</button>
           <button type="button" id="clear-filters" hidden>Clear filters</button>
         </div>
+        <div id="active-filters" class="active-filters" aria-label="Active event filters" hidden></div>
         <details class="log-options">
           <summary>More filters and tools</summary>
           <div class="log-controls">
@@ -232,10 +237,11 @@
             <button type="button" id="event-utc" aria-pressed="false">UTC timestamps</button>
             <button type="button" id="export-events" disabled>Export JSON</button>
             <button type="button" id="export-csv" disabled>Export CSV</button>
+            <small class="export-note">Exports contain filtered raw events and may include private identifiers.</small>
           </div>
           <div class="log-overview">
             <div class="log-overview-heading"><h3>Activity volume</h3></div>
-            <div id="activity-chart" class="activity-chart" aria-label="Events by four-hour period"></div>
+            <div id="activity-chart" class="activity-chart" role="group" aria-label="Event counts by time period"></div>
             <div class="severity-summary" role="group" aria-label="Filter by event severity">
               <button type="button" data-severity="info" aria-pressed="false">Info <strong>0</strong></button>
               <button type="button" data-severity="success" aria-pressed="false">Success <strong>0</strong></button>

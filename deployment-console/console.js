@@ -1,3 +1,4 @@
+import { inspectStatusSnapshot, inspectEventSnapshot, spreadsheetCell } from "./snapshot-validation.js";
 import { mountInsights } from "./operations-insights.js";
 import { mountContinuity } from "./continuity.js";
 import { mountPrivateBackup, privateBackupHost } from "./private-backup-status.js";
@@ -14,13 +15,13 @@ import { updateImprovementProposal } from "./improvement-proposal.js";
 import { eventExplanationPanel, primeEventAiAvailability } from "./event-explanation-panel.js";
 import { integrityAlertEvidence } from "./integrity-alert.js";
 import { downloadFile } from "./download.js";
-import { updateOperationsEvents, updateOperationsStatus, updateOperationsTerminal, updateOperationsAi } from "./operations.js";
+import { updateOperationsEvents, updateOperationsStatus, updateOperationsTerminal, updateOperationsAi, updateOperationsAvailability } from "./operations.js";
 
 const byId = (id) => document.getElementById(id);
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium", timeStyle: "short",
 });
-const timestamp = (value) => value ? dateFormat.format(new Date(value)) : "—";
+const timestamp = (value) => value != null && value !== "" && Number.isFinite(new Date(value).getTime()) ? dateFormat.format(new Date(value)) : "—";
 const logTimeOptions = {
   month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
 };
@@ -115,6 +116,8 @@ function buildTerminalSiteCard() {
   toggle.setAttribute("aria-label", "Release details for ssh.osher.cc");
   toggle.addEventListener("click", () => toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true")));
   const details = node("dl", "");
+  details.id = "terminal-site-details";
+  toggle.setAttribute("aria-controls", details.id);
   const field = (name, initial) => {
     const group = node("div", "", details);
     node("dt", name, group);
@@ -170,6 +173,9 @@ const ipFields = ["clientIp", "sourceIp"];
 const hostCategories = new Map([["Systemd", "host-systemd-count"], ["Host services", "host-service-count"], ["Kernel", "host-kernel-count"]]);
 const hostErrors = "Host errors";
 let selectedWindow = null;
+let selectedWindowBounds = null;
+let eventEvidenceProblem = "";
+let lastEventSource = "";
 let inspectedEvent = null;
 let integrityAttention = null;
 let currentIntegrityEvent = null;
@@ -360,7 +366,11 @@ mobileLayout?.addEventListener("change", () => {
 function renderSite(site) {
   const card = byId("site-card").content.cloneNode(true);
   const select = (className) => card.querySelector(className);
+  card.firstElementChild.dataset.siteDomain = site.domain;
   const details = select(".mobile-site-details");
+  const dl = select("dl");
+  dl.id = `site-details-${site.domain.replaceAll(".", "-")}`;
+  details.setAttribute("aria-controls", dl.id);
   details.setAttribute("aria-label", `Deployment details for ${site.domain}`);
   const setExpanded = expanded => {
     details.setAttribute("aria-expanded", String(expanded));
@@ -383,7 +393,8 @@ function renderSite(site) {
     commit.href = "https://github.com/" + site.repo + "/commit/" + site.release;
     commit.textContent = site.release.slice(0, 7);
     commit.target = "_blank";
-    commit.rel = "noopener";
+    commit.rel = "noopener noreferrer";
+    commit.setAttribute("aria-label", `View release ${site.release} for ${site.domain} in GitHub`);
     release.append(commit);
   } else {
     release.textContent = site.release?.slice(0, 7) || "—";
@@ -404,7 +415,7 @@ function renderSite(site) {
       : "Deploy now starts a simulated deployment.";
   }
   const nextBuild = select(".next-build");
-  if (site.timer && site.nextBuild) {
+  if (site.timer && site.nextBuild && Number.isFinite(Date.parse(site.nextBuild))) {
     schedule.dataset.next = site.nextBuild;
     schedule.dataset.last = site.lastTimer || "";
     nextBuild.dateTime = site.nextBuild;
@@ -416,6 +427,7 @@ function renderSite(site) {
   const workflowRepo = site.workflowRepo || site.repo;
   if (workflowRepo) {
     select(".workflow").href = "https://github.com/" + workflowRepo + "/actions";
+    select(".workflow").setAttribute("aria-label", `View GitHub Actions for ${site.domain}`);
   } else {
     select(".workflow").remove();
   }
@@ -450,13 +462,20 @@ function updateBuildCountdowns() {
   for (const schedule of document.querySelectorAll(".build-window[data-next]")) {
     const next = Date.parse(schedule.dataset.next);
     const last = Date.parse(schedule.dataset.last);
+    const countdown = schedule.querySelector(".build-countdown");
+    const meter = schedule.querySelector(".build-progress");
+    if (liveMode && byId("connection").dataset.stale !== "false") {
+      countdown.textContent = "Schedule unverified";
+      meter.hidden = true;
+      continue;
+    }
+    if (!Number.isFinite(next)) { countdown.textContent = "Schedule unavailable"; meter.hidden = true; continue; }
     const seconds = Math.max(0, Math.ceil((next - now) / 1000));
     const minutes = Math.floor(seconds / 60);
-    schedule.querySelector(".build-countdown").textContent =
+    countdown.textContent =
       seconds <= 0 ? "Check due" : minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
         : `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
-    const meter = schedule.querySelector(".build-progress");
-    meter.hidden = !(last < next);
+    meter.hidden = !(Number.isFinite(last) && last < next);
     if (!meter.hidden) meter.value = Math.max(0, Math.min(100, 100 * (now - last) / (next - last)));
   }
 }
@@ -471,17 +490,18 @@ function updateChartSelection() {
   }
 }
 
-function renderChart(investigationBounds) {
+function renderChart(investigationBounds, filtered) {
   const chart = byId("activity-chart");
   const activeIndex = chart.contains(document.activeElement) ? document.activeElement.dataset.index : undefined;
   const range = Number(byId("event-range").value);
-  const filtered = matchingEvents;
   const earliest = filtered.reduce((minimum, event) => Math.min(minimum, Date.parse(event.time)), sampledTime);
   const endTime = investigationBounds?.[1] ?? sampledTime;
   const span = investigationBounds ? endTime - investigationBounds[0]
     : range ? range * hour : Math.max(windowSize, sampledTime - earliest);
   const startTime = endTime - span;
-  chartWindows = Array.from({ length: windowCount }, (_, index) => {
+  // Freeze the bucket boundaries while a bucket is selected so incoming
+  // events cannot silently change the selected absolute range.
+  if (!selectedWindowBounds) chartWindows = Array.from({ length: windowCount }, (_, index) => {
     const start = startTime + span * index / windowCount;
     return [start, startTime + span * (index + 1) / windowCount];
   });
@@ -512,6 +532,7 @@ function renderChart(investigationBounds) {
     button.append(total, bar, label);
     button.addEventListener("click", () => {
       selectedWindow = selectedWindow === index ? null : index;
+      selectedWindowBounds = selectedWindow === null ? null : [...windowBounds(index)];
       updateChartSelection();
       resetEventRows();
     });
@@ -527,11 +548,7 @@ function filteredJson() {
 
 function filteredCsv() {
   const fields = ["time", "site", "component", "level", "message", "details"];
-  const quote = (value) => {
-    const text = value && typeof value === "object" ? JSON.stringify(value) : String(value ?? "");
-    const safe = /^[=+@\-\r\n\t]/.test(text) ? "'" + text : text;
-    return '"' + safe.replaceAll('"', '""') + '"';
-  };
+  const quote = spreadsheetCell;
   return "\uFEFF" + [fields.join(","), ...matchingEvents.map(event => fields.map(field => quote(event[field])).join(","))].join("\r\n");
 }
 
@@ -545,6 +562,8 @@ function eventContext(event) {
     const description = document.createElement("dd");
     description.textContent = value !== null && typeof value === "object" ? JSON.stringify(value) : String(value);
     group.append(title, description);
+    const controls = document.createElement("span");
+    controls.className = "event-context-actions";
     const isIp = ipFields.includes(key);
     if ((isIp || key === "commit") && typeof value === "string" && value.trim()) {
       const related = document.createElement("button");
@@ -557,7 +576,7 @@ function eventContext(event) {
         resetEventRows();
         byId("clear-related").focus();
       });
-      group.append(related);
+      controls.append(related);
     }
     if (isIp && typeof value === "string") {
       const copy = document.createElement("button");
@@ -575,8 +594,9 @@ function eventContext(event) {
           copy.setAttribute("aria-label", "Clipboard unavailable");
         }
       });
-      group.append(copy);
+      controls.append(copy);
     }
+    if (controls.childElementCount) group.append(controls);
     context.append(group);
   }
   return context;
@@ -753,6 +773,39 @@ function isRoutinePageLoad(event) {
     && Number.isFinite(originResponseMs) && originResponseMs >= 0 && originResponseMs < 250;
 }
 
+function renderActiveFilters() {
+  const target = byId("active-filters");
+  const focusKey = target.contains(document.activeElement) ? document.activeElement.dataset.filterKey : undefined;
+  const active = [];
+  const select = (id, title) => {
+    const element = byId(id);
+    if (element.value) active.push([id, `${title}: ${element.selectedOptions[0]?.textContent || element.value}`, () => {
+      element.value = "";
+      if (id === "event-range") { endInvestigation(); selectedWindow = null; selectedWindowBounds = null; }
+    }]);
+  };
+  const query = byId("event-query");
+  if (query.value.trim()) active.push(["query", `Search: ${query.value.trim().slice(0,80)}`, () => { query.value = ""; }]);
+  select("event-site", "Source"); select("event-category", "Category"); select("event-range", "Range");
+  for (const level of severities) active.push([`severity-${level}`, level, () => severities.delete(level)]);
+  if (includeRoutinePageLoads) active.push(["routine", "Routine page loads", () => { includeRoutinePageLoads = false; }]);
+  if (pinnedOnly) active.push(["pins", "Pinned only", () => { pinnedOnly = false; }]);
+  if (selectedWindowBounds) active.push(["bucket", `${timestamp(selectedWindowBounds[0])} – ${timestamp(selectedWindowBounds[1])}`, () => { selectedWindow = null; selectedWindowBounds = null; }]);
+  if (relatedFilter) active.push(["related", "Related events", () => { relatedFilter = null; }]);
+  if (investigation) active.push(["investigation", "Investigation", () => { endInvestigation(); selectedWindow = null; selectedWindowBounds = null; }]);
+  target.hidden = !active.length;
+  const caption = document.createElement("span"); caption.textContent = "Active filters";
+  const buttons = active.map(([key,label,remove]) => {
+    const button = document.createElement("button"); button.type = "button";
+    button.dataset.filterKey = key; button.textContent = `${label} ×`;
+    button.setAttribute("aria-label", `Remove filter: ${label}`);
+    button.addEventListener("click", () => { remove(); resetEventRows(); });
+    return button;
+  });
+  target.replaceChildren(caption,...buttons);
+  if (focusKey !== undefined) (buttons.find(button => button.dataset.filterKey === focusKey) || buttons[0] || query).focus({preventScroll:true});
+}
+
 function renderEvents() {
   const phrase = byId("event-query").value.trim().toLowerCase();
   const site = byId("event-site").value;
@@ -762,7 +815,7 @@ function renderEvents() {
     button.setAttribute("aria-pressed", String(button.dataset.range === byId("event-range").value));
   }
   const investigationBounds = investigationWindow();
-  const bounds = selectedWindow === null ? null : windowBounds(selectedWindow);
+  const bounds = selectedWindowBounds;
   const timeFormat = byId("event-utc").getAttribute("aria-pressed") === "true" ? logTimeUtc : logTime;
   byId("investigation").hidden = !investigation;
   byId("investigation-anchor").textContent = investigation
@@ -784,17 +837,18 @@ function renderEvents() {
   }
   const eventsAcrossSources = entries.filter((event) => {
     const time = Date.parse(event.time);
-    const inWindow = !bounds || (time >= bounds[0] && (selectedWindow === windowCount - 1 ? time <= bounds[1] : time < bounds[1]));
     const matchesRelated = !relatedFilter || relatedFilter.fields.some(field =>
       event.details?.[field] === relatedFilter.value);
     const inInvestigation = !investigationBounds || (time >= investigationBounds[0] && time <= investigationBounds[1]);
-    return inInvestigation && (includeVisits || !isRoutinePageLoad(event)) && matchesRelated && inWindow && (!range || time >= sampledTime - range * hour) &&
+    return inInvestigation && (includeVisits || !isRoutinePageLoad(event)) && matchesRelated && (!range || time >= sampledTime - range * hour && time <= sampledTime) &&
       (!category || (category === hostErrors ? hostCategories.has(event.component) && event.level === "error" : event.component === category)) &&
       (!phrase || [event.message, event.site, event.component, JSON.stringify(event.details || {})]
         .some((value) => value.toLowerCase().includes(phrase)));
   });
-  renderSourceBreakdown(eventsAcrossSources.filter(event => !severities.size || severities.has(event.level)), site);
-  const scopedEvents = site ? eventsAcrossSources.filter(event => event.site === site) : eventsAcrossSources;
+  const inWindow = event => !bounds || (Date.parse(event.time) >= bounds[0] && (selectedWindow === windowCount - 1 ? Date.parse(event.time) <= bounds[1] : Date.parse(event.time) < bounds[1]));
+  renderSourceBreakdown(eventsAcrossSources.filter(event => inWindow(event) && (!severities.size || severities.has(event.level))), site);
+  const sourceEvents = site ? eventsAcrossSources.filter(event => event.site === site) : eventsAcrossSources;
+  const scopedEvents = sourceEvents.filter(inWindow);
   for (const button of document.querySelectorAll("[data-severity]")) {
     const level = button.dataset.severity;
     button.setAttribute("aria-pressed", String(severities.has(level)));
@@ -816,7 +870,9 @@ function renderEvents() {
     byId("evidence-brief-status").textContent = "";
   }
   byId("copy-evidence-brief").disabled = !briefOutput;
-  renderChart(investigationBounds);
+  byId("copy-investigation").disabled = !output;
+  byId("download-investigation").disabled = !output;
+  renderChart(investigationBounds, sourceEvents.filter(event => !severities.size || severities.has(event.level)));
   const rows = matchingEvents.slice(0, visibleCount);
   byId("event-count").textContent = matchingEvents.length
     ? `Showing ${rows.length} of ${matchingEvents.length} events`
@@ -827,6 +883,7 @@ function renderEvents() {
     relatedFilter || severities.size || includeRoutinePageLoads || pinnedOnly || investigation);
   byId("reset-empty-results").hidden = !filtersActive || matchingEvents.length > 0;
   byId("clear-filters").hidden = !filtersActive || matchingEvents.length === 0;
+  renderActiveFilters();
   const showMore = byId("show-more");
   const nextCount = Math.min(pageSize(), matchingEvents.length - rows.length);
   showMore.hidden = nextCount === 0;
@@ -834,7 +891,14 @@ function renderEvents() {
   showMore.textContent = `Show ${nextCount} more events`;
   byId("export-events").disabled = !matchingEvents.length;
   byId("export-csv").disabled = !matchingEvents.length;
-  if (byId("json-panel").open) byId("event-json").textContent = filteredJson();
+  if (byId("json-panel").open) {
+    const json = filteredJson();
+    if (byId("event-json").textContent !== json) {
+      byId("event-json").textContent = json;
+      byId("copy-status").textContent = "";
+    }
+  }
+  byId("copy-json").disabled = !matchingEvents.length;
   const list = byId("events");
   const active = list.contains(document.activeElement) ? document.activeElement : null;
   const focused = active?.closest("li")?.dataset.event;
@@ -872,6 +936,7 @@ function renderEvents() {
     inspect.className = "event-inspect";
     inspect.textContent = event.message;
     inspect.setAttribute("aria-expanded", String(inspectedEvent === key));
+    if (inspectedEvent === key) inspect.setAttribute("aria-controls", "inspected-event-json");
     inspect.addEventListener("click", () => {
       inspectedEvent = inspectedEvent === key ? null : key;
       renderEvents();
@@ -885,6 +950,7 @@ function renderEvents() {
       if (event.details) detail.append(eventContext(event));
       const json = document.createElement("pre");
       json.className = "event-json";
+      json.id = "inspected-event-json";
       json.tabIndex = 0;
       json.setAttribute("aria-label", "Event JSON");
       json.textContent = JSON.stringify(event, null, 2);
@@ -907,6 +973,7 @@ function renderEvents() {
       pin.type = "button";
       pin.className = "event-pin";
       labelAction(pin, pinned ? "Unpin event" : "Pin event", pinned ? "Unpin" : "Pin");
+      pin.setAttribute("aria-pressed", String(pinned));
       pin.addEventListener("click", () => {
         if (pinned) pinnedEvents.delete(key);
         else pinnedEvents.set(key, event);
@@ -951,6 +1018,8 @@ function renderEvents() {
     const control = row?.querySelector(focusedControl);
     if (control) control.focus({ preventScroll: true });
     else if (focusedControl === ".event-pin" && pinnedOnly) byId("pinned-events").focus({ preventScroll: true });
+    else if (row) row.querySelector(".event-inspect")?.focus({ preventScroll: true });
+    else byId("event-query").focus({ preventScroll: true });
   }
 }
 
@@ -1063,8 +1132,8 @@ function renderTraffic(events, now, updated) {
     const counts = bySite.get(event.site);
     const { httpStatus, originResponseMs } = event.details || {};
     counts.loads++;
-    if (httpStatus >= 400 && httpStatus < 500) counts.clientErrors++;
-    if (httpStatus >= 500 && httpStatus < 600) counts.serverErrors++;
+    if (Number.isInteger(httpStatus) && httpStatus >= 400 && httpStatus < 500) counts.clientErrors++;
+    if (Number.isInteger(httpStatus) && httpStatus >= 500 && httpStatus < 600) counts.serverErrors++;
     if (Number.isFinite(originResponseMs) && originResponseMs >= 0) counts.times.push(originResponseMs);
   }
 
@@ -1143,10 +1212,18 @@ export function renderStatus(data) {
   if (liveMode) updatePrivateFallbackHeadline();
   else byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
   const siteGrid = byId("sites");
+  const focusedSiteControl = siteGrid.contains(document.activeElement) ? document.activeElement : null;
+  const focusedSite = focusedSiteControl?.closest("[data-site-domain]");
+  const focusIndex = focusedSite ? [...focusedSite.querySelectorAll("a[href],button:not([disabled])")].indexOf(focusedSiteControl) : -1;
   if (terminalSiteCard) {
     for (const child of Array.from(siteGrid.children)) if (child !== terminalSiteCard.card && child !== aiSiteCard?.card) child.remove();
     terminalSiteCard.card.before(...sites.map(renderSite));
   } else siteGrid.replaceChildren(...sites.map(renderSite));
+  if (focusedSite && focusIndex >= 0) {
+    const replacement = [...siteGrid.querySelectorAll("[data-site-domain]")].find(card => card.dataset.siteDomain === focusedSite.dataset.siteDomain);
+    const control = replacement?.querySelectorAll("a[href],button:not([disabled])")[focusIndex];
+    (control || byId("sites-heading")).focus({preventScroll:true});
+  }
   byId("sample").textContent = "Updated " + timestamp(data.sampled);
   const audit = byId("audit-status");
   audit.textContent = security.auditActive ? "Active" : "Inactive";
@@ -1183,12 +1260,35 @@ export function renderStatus(data) {
   sampledTime = Date.parse(data.sampled);
   clockOffset = sampledTime - Date.now();
   updateOperationsStatus(data, openInvestigation);
-  renderEventSnapshot(data.events);
+  if (liveMode) {
+    const verdict = inspectEventSnapshot(data.events);
+    if (verdict.ok && !verdict.unavailable) renderEventSnapshot(data.events);
+    else if (verdict.ok && !eventsUpdated) renderEventSnapshot(data.events);
+    else markLogUnavailable(verdict.ok ? "No fresh event data received" : verdict.reason);
+  } else renderEventSnapshot(data.events);
   updateBuildCountdowns();
 }
 
-function renderEventSnapshot(events) {
-  if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated))) {
+function markLogUnavailable(reason) {
+  eventEvidenceProblem = reason;
+  updateLogFreshness();
+}
+function updateLogFreshness() {
+  const element = byId("event-evidence-note");
+  if (!liveMode) { element.hidden = true; return; }
+  const age = eventsUpdated ? Date.now() - Date.parse(eventsUpdated) : Infinity;
+  const stale = age > 5 * 60_000;
+  const message = eventEvidenceProblem || (stale ? "Event collection unavailable or delayed" : "");
+  element.hidden = !message;
+  const label = message ? `${message}. ${eventsUpdated ? "Showing the last retained collection; absence of new entries is not evidence of no incidents." : "No event collection has been verified."}` : "";
+  if (element.textContent !== label) element.textContent = label;
+  updateOperationsAvailability(byId("connection").dataset.stale === "false", message);
+  const freshness = byId("soc-freshness");
+  if (message && eventsUpdated) freshness.textContent = "Last retained collection · " + timestamp(eventsUpdated) + " · unverified";
+}
+function renderEventSnapshot(events, source = "poll") {
+  if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated) ||
+      (Date.parse(events.updated) === Date.parse(eventsUpdated) && lastEventSource === "stream" && source !== "stream"))) {
     updateOperationsEvents({ updated: eventsUpdated, entries: eventEntries });
     updateInsights();
     updateCommandCenter();
@@ -1199,15 +1299,21 @@ function renderEventSnapshot(events) {
     renderEvents();
     return;
   }
+  eventEvidenceProblem = "";
+  lastEventSource = source;
   updateOperationsEvents(events);
   sampledTime = Math.max(sampledTime, Date.parse(events.updated) || 0);
   eventEntries = events.entries;
   const sourceSelect = byId("event-site");
+  const activeSource = sourceSelect.value;
+  const currentSources = new Set(["", "server", ...improvementSites.map(site => site.domain), ...eventEntries.map(event => event.site), ...(liveMode ? ["ssh.osher.cc", aiHost] : []), activeSource]);
+  if (liveMode) for (const option of [...sourceSelect.options]) if (!currentSources.has(option.value)) option.remove();
   const knownSources = new Set([...sourceSelect.options].map(option => option.value));
-  for (const source of new Set(eventEntries.map(event => event.site))) {
-    if (!knownSources.has(source)) sourceSelect.add(new Option(source, source));
+  for (const source of currentSources) {
+    if (source && !knownSources.has(source)) sourceSelect.add(new Option(source, source));
   }
   eventsUpdated = events.updated;
+  updateLogFreshness();
   updateInsights();
   updateCommandCenter();
   updateDeploymentProgress();
@@ -1223,18 +1329,19 @@ function renderEventSnapshot(events) {
   }
   renderTraffic(eventEntries, sampledTime, eventsUpdated);
   renderSecurityOperations(eventEntries, sampledTime, eventsUpdated);
-  const hostEvents = eventEntries.filter(event => hostCategories.has(event.component) && Date.parse(event.time) >= sampledTime - 24 * hour);
+  const hostEvents = eventEntries.filter(event => hostCategories.has(event.component) && Date.parse(event.time) >= sampledTime - 24 * hour && Date.parse(event.time) <= sampledTime);
   for (const [component, countId] of hostCategories) {
     byId(countId).textContent = hostEvents.filter(event => event.component === component).length;
   }
   byId("host-error-count").textContent = hostEvents.filter(event => event.level === "error").length;
-  byId("event-update").textContent = eventsUpdated
-    ? "Collected " + timestamp(eventsUpdated)
-    : "Log snapshot unavailable";
+  const update = byId("event-update");
+  update.textContent = eventsUpdated ? "Collected " + timestamp(eventsUpdated) : "Log snapshot unavailable";
+  update.title = eventsUpdated ? `Collection timestamp: ${eventsUpdated}` : "";
   renderEvents();
 }
 
 let refreshing = false;
+let statusGeneration = 0;
 let consecutivePollFailures = 0;
 let nextPollAt = 0;
 const headerSampleTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -1260,6 +1367,7 @@ function paintConnection(state, label) {
 function markStatusUnavailable(state, label) {
   paintConnection(state, label);
   updateInsights();
+  updateContinuity();
   markStaleSiteCards();
   updatePrivateOnlineHeadline();
   updatePrivateFallbackHeadline();
@@ -1269,7 +1377,14 @@ function markStatusUnavailable(state, label) {
   renderImprovement();
   renderReadiness();
   renderSecurityOperations(eventEntries, Date.now(), eventsUpdated);
+  byId("attention-status").parentElement.dataset.state = "unknown";
   byId("attention-status").textContent = "Live status unavailable. Previous results may be out of date.";
+  byId("host-uptime").textContent = "Last reported host metrics · unverified";
+  byId("host-heading").closest("section").dataset.stale = "true";
+  byId("security-heading").closest("section").dataset.stale = "true";
+  byId("status-sample-note").hidden = false;
+  updateBuildCountdowns();
+  updateLogFreshness();
   byId("attention-items").hidden = true;
   const next = byId("attention-next");
   next.textContent = "The dashboard will reconnect automatically. Wait for a fresh sample before acting.";
@@ -1283,12 +1398,18 @@ async function refresh(force = false) {
     return;
   }
   refreshing = true;
+  const attempt = statusGeneration;
+  const retry = byId("refresh-status");
+  retry.disabled = true;
+  retry.textContent = "Refreshing…";
   try {
     const response = await fetch("api/status", { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error("Status unavailable");
     const data = await response.json();
+    if (attempt !== statusGeneration || window.navigator.onLine === false) return;
+    const verdict = inspectStatusSnapshot(data);
+    if (!verdict.ok) throw new Error(verdict.reason);
     const time = Date.parse(data.sampled);
-    if (!Number.isFinite(time) || time > Date.now() + 60_000) throw new Error("Invalid sample time");
     if (time < Date.parse(commandSnapshot?.sampled)) return;
     const sample = byId("connection-sample");
     sample.dateTime = new Date(time).toISOString();
@@ -1297,14 +1418,22 @@ async function refresh(force = false) {
     sample.hidden = false;
     const delayed = Date.now() - time > statusMaxAge;
     paintConnection(delayed ? "delayed" : "live", delayed ? "Data delayed" : "Live");
+    updateOperationsAvailability(!delayed);
+    byId("host-heading").closest("section").dataset.stale = String(delayed);
+    byId("security-heading").closest("section").dataset.stale = String(delayed);
+    byId("status-sample-note").hidden = !delayed;
     renderStatus(data);
     if (delayed) markStatusUnavailable("delayed", "Data delayed");
     consecutivePollFailures = 0;
   } catch {
-    consecutivePollFailures += 1;
-    markStatusUnavailable("retrying", "Reconnecting");
+    if (attempt === statusGeneration) {
+      consecutivePollFailures += 1;
+      markStatusUnavailable("retrying", "Reconnecting");
+    }
   } finally {
     refreshing = false;
+    retry.disabled = false;
+    retry.textContent = "Refresh status";
     const active = improvementSites.some(site => site.deploying || site.building);
     nextPollAt = Date.now() + (consecutivePollFailures
       ? Math.min(60_000, 10_000 * 2 ** Math.min(consecutivePollFailures, 3))
@@ -1337,6 +1466,7 @@ for (const id of ["event-query", "event-site", "event-category"]) {
 byId("event-range").addEventListener("input", () => {
   endInvestigation();
   selectedWindow = null;
+  selectedWindowBounds = null;
   updateChartSelection();
   resetEventRows();
 });
@@ -1345,6 +1475,7 @@ for (const button of document.querySelectorAll("[data-range]")) {
     endInvestigation();
     byId("event-range").value = button.dataset.range;
     selectedWindow = null;
+    selectedWindowBounds = null;
     updateChartSelection();
     resetEventRows();
   });
@@ -1368,6 +1499,7 @@ function clearEventFilters() {
   severities.clear();
   includeRoutinePageLoads = false;
   selectedWindow = null;
+  selectedWindowBounds = null;
   relatedFilter = null;
   pinnedOnly = false;
 }
@@ -1383,6 +1515,7 @@ byId("reset-empty-results").addEventListener("click", () => {
 });
 byId("investigation-radius").addEventListener("change", () => {
   selectedWindow = null;
+  selectedWindowBounds = null;
   resetEventRows();
 });
 byId("copy-evidence-brief").addEventListener("click", async () => {
@@ -1418,6 +1551,7 @@ byId("download-investigation").addEventListener("click", () => {
 byId("close-investigation").addEventListener("click", () => {
   endInvestigation();
   selectedWindow = null;
+  selectedWindowBounds = null;
   resetEventRows();
   byId("event-query").focus();
 });
@@ -1449,11 +1583,14 @@ document.addEventListener("keydown", (event) => {
 });
 byId("show-less").addEventListener("click", () => {
   resetEventRows();
-  byId("show-more").focus();
+  (byId("show-more").hidden ? byId("event-query") : byId("show-more")).focus();
 });
 byId("show-more").addEventListener("click", () => {
+  const previousCount = visibleCount;
   visibleCount = Math.min(visibleCount + pageSize(), matchingEvents.length);
+  const wasFocused = document.activeElement === byId("show-more");
   renderEvents();
+  if (wasFocused && byId("show-more").hidden) byId("events").children[previousCount]?.querySelector(".event-inspect")?.focus({preventScroll:true});
 });
 byId("export-events").addEventListener("click", () => {
   downloadFile(filteredJson(), "application/json", "deployment-events.json");
@@ -1465,9 +1602,10 @@ byId("json-panel").addEventListener("toggle", () => {
   if (byId("json-panel").open) byId("event-json").textContent = filteredJson();
 });
 byId("copy-json").addEventListener("click", async () => {
+  const value = filteredJson();
   try {
-    await navigator.clipboard.writeText(filteredJson());
-    byId("copy-status").textContent = "Copied";
+    await navigator.clipboard.writeText(value);
+    byId("copy-status").textContent = value === filteredJson() ? "Copied" : "Copied the previous selection";
   } catch {
     byId("copy-status").textContent = "Clipboard unavailable. Select the JSON to copy it.";
   }
@@ -1481,6 +1619,7 @@ export function startRefresh(update) {
       markStatusUnavailable("delayed", "Data delayed");
     }
     updateBuildCountdowns();
+    updateLogFreshness();
     updateCommandCenter();
     updateDeploymentProgress();
   }, 1000);
@@ -1489,48 +1628,75 @@ export function startRefresh(update) {
     const resume = () => { if (!document.hidden) update(true); };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
-    window.addEventListener("offline", () => markStatusUnavailable("offline", "Offline"));
+    window.addEventListener("offline", () => { statusGeneration++; markStatusUnavailable("offline", "Offline"); });
   }
   update(true);
 }
 
 function startEventStream() {
   const status = byId("event-stream");
+  status.hidden = false;
+  status.textContent = "Polling";
   if (!window.WebSocket) return;
-  const showStatus = connected => {
-    status.hidden = false;
-    status.textContent = connected ? "Live stream" : "Polling";
-  };
   let reconnectDelay = 5000;
+  let current, retryTimer;
+  const schedule = () => {
+    if (retryTimer !== undefined || window.navigator.onLine === false) return;
+    retryTimer = setTimeout(() => { retryTimer = undefined; connect(); }, reconnectDelay);
+    reconnectDelay = Math.min(60_000, reconnectDelay * 2);
+  };
   const connect = () => {
+    if (current || window.navigator.onLine === false) return;
     const url = new URL("/api/events", location.href);
-    url.protocol = "wss:";
-    const socket = new window.WebSocket(url);
+    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    let socket;
+    try { socket = new window.WebSocket(url); }
+    catch { status.textContent = "Polling"; schedule(); return; }
+    current = socket;
     socket.addEventListener("open", () => {
-      reconnectDelay = 5000;
-      showStatus(true);
+      if (current !== socket) return;
+      status.textContent = "Stream connected";
     });
     socket.addEventListener("message", ({ data }) => {
+      if (current !== socket || typeof data !== "string" || data.length > 16_000_000) return;
       try {
         const events = JSON.parse(data);
-        if (!Array.isArray(events.entries) || !Number.isFinite(Date.parse(events.updated))) return;
-        renderEventSnapshot(events);
-      } catch {
-        socket.close();
-      }
+        const verdict = inspectEventSnapshot(events);
+        if (!verdict.ok || verdict.unavailable) { markLogUnavailable(verdict.reason || "Stream has no collection evidence"); return; }
+        status.textContent = "Live stream";
+        reconnectDelay = 5000;
+        renderEventSnapshot(events, "stream");
+      } catch { markLogUnavailable("Unreadable event stream response"); }
     });
     socket.addEventListener("close", () => {
-      showStatus(false);
-      setTimeout(connect, reconnectDelay);
-      reconnectDelay = Math.min(60_000, reconnectDelay * 2);
+      if (current !== socket) return;
+      current = undefined;
+      status.textContent = "Polling";
+      schedule();
+    });
+    socket.addEventListener("error", () => {
+      if (current !== socket) return;
+      status.textContent = "Polling";
+      socket.close?.();
     });
   };
-  showStatus(false);
+  window.addEventListener("online", () => {
+    if (retryTimer !== undefined) { clearTimeout(retryTimer); retryTimer = undefined; }
+    connect();
+  });
+  window.addEventListener("offline", () => {
+    if (retryTimer !== undefined) { clearTimeout(retryTimer); retryTimer = undefined; }
+    const socket = current; current = undefined; socket?.close?.();
+    status.textContent = "Offline";
+  });
   connect();
 }
 
 export function startLive() {
   const commandPanel = byId("command-center");
+  const retry = byId("refresh-status");
+  retry.hidden = false;
+  retry.addEventListener("click", () => refresh(true));
   commandPanel.addEventListener("focusout", () => queueMicrotask(updateCommandCenter));
   commandPanel.addEventListener("click", event => {
     const hash = event.target.closest("a")?.hash;

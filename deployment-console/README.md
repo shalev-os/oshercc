@@ -134,3 +134,38 @@ The 100 numbered acceptance checks run via
 fixture in `node scripts/check-deployment-console.mjs --live`. They test the model,
 privacy-safe output, native scope controls, DOM mounting and local export
 operations; the existing demo test continues to verify separation from production.
+
+### Dashboard evidence and interaction guardrails (2026-12-29)
+
+The build now validates the live site/status envelope before replacing the last
+known sample, including exact owner-domain/repository links, sane timestamps,
+unique site identities, numeric host metrics, and recognized sensor states.
+Event collections are independently validated, bounded, and applied only in
+collection order. A malformed collection does not erase retained events or
+claim current incident coverage; a malformed status response does not erase the
+last known status. A matching timestamp from HTTP polling cannot replace a
+stream frame already accepted for that collection.
+
+On a connection failure, site status, host values, sensor state, operations
+handoff and schedules visibly acknowledge that they are unverified. The manual
+Refresh status action is read-only, and one in-flight request at a time is
+allowed. After an offline transition, late responses cannot restore stale
+status; WebSocket reconnection runs with bounded backoff and explicit stream
+state. No new server mutation API or model request is introduced.
+
+The event log displays independently removable active-filter chips, freezes an
+absolute chart range while selected, and preserves neighboring buckets instead
+of resizing the whole chart to the selected bucket. Controls and keyboard focus
+remain usable during refresh and pagination; the skip link and disclosure
+relationships improve keyboard and assistive-technology navigation. Raw exports
+are labeled as potentially containing private identifiers, and CSV cells are
+protected against spreadsheet formula prefixes after whitespace/control bytes.
+Event context and operations table actions fit together when space permits;
+phone button targets remain 44px. These changes do not alter any other site's
+code, credentials, system configuration, or backup behavior.
+
+Regression coverage: `node scripts/check-deployment-console.mjs` (sample)
+ and `node scripts/check-deployment-console.mjs --live` (production-shaped
+ fixtures, no production calls); `node scripts/check-dashboard-responsive.mjs`
+ (Chrome at 10 viewport/theme combinations, five demo scenarios per
+ combination); and `vitest run src/test/github-build-status.test.ts`.
