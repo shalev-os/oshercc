@@ -72,8 +72,14 @@ function watchTable(target){
   if(tableObserver&&window.requestAnimationFrame)window.requestAnimationFrame(()=>scrollableTable(target));
   else scrollableTable(target);
 }
+const tableSignatures=new WeakMap();
 function table(id, headers, rows, empty, summary) {
   const target = byId("operations-" + id);
+  const label=target.previousElementSibling?.textContent?.trim() || id;
+  const signature=JSON.stringify([label,headers,empty,summary,rows.map(row=>row.map(value=>Array.isArray(value)?
+    value.map(element=>[element.tagName,element.textContent,element.href??null,element.dataset.operationKey??null,element.disabled??null,element.getAttribute("aria-label")]):String(value??"")) )]);
+  if(tableSignatures.get(target)===signature){watchTable(target);return;}
+  tableSignatures.set(target,signature);
   const focused = target.contains(document.activeElement) ? document.activeElement.dataset.operationKey : undefined;
   target.classList.add("operations-table");
   const note = document.createElement("p");
@@ -86,7 +92,7 @@ function table(id, headers, rows, empty, summary) {
     return;
   }
   const element = document.createElement("table");
-  element.setAttribute("aria-label", target.previousElementSibling?.textContent?.trim() || id);
+  element.setAttribute("aria-label", label);
   const heading = element.createTHead().insertRow();
   for (const label of headers) {
     const cell = document.createElement("th");

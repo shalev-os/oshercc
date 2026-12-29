@@ -69,6 +69,7 @@
         <a href="#security-heading">Security</a>
         <a href="#host-heading">Host health</a>
         <a href="#operations-heading">Operations</a>
+        <a href="#session-changes">Session changes</a>
         <a href="#reliability-heading">Reliability</a>
         <a href="#reports-heading">Reports</a>
       </nav>
@@ -151,8 +152,27 @@
         <a href="#operations-triage">Incident triage</a>
         <a href="#operations-release-verification">Release verification</a>
         <a href="#improvement-proposal">Improvement queue</a>
+        <a href="#session-changes">Session changes</a>
       </nav>
     </section>
+    <details class="session-changes card" id="session-changes">
+      <summary><strong>Session changes</strong><span id="session-change-status" role="status">Waiting for valid observations.</span></summary>
+      <p>Observed state transitions since opening this page. Initial observations form a baseline; changes do not establish downtime or cause.</p>
+      <div class="operations-controls session-change-controls" role="group" aria-label="Filter observed session changes">
+        <label>Source <select id="session-change-source"><option value="">All sources</option></select></label>
+        <label>Transition <select id="session-change-kind"><option value="">All transitions</option></select></label>
+        <label><input type="checkbox" id="session-change-new"> Not reviewed only</label>
+      </div>
+      <div class="session-change-actions" role="group" aria-label="Session review and aggregate export">
+        <button type="button" id="review-session-changes" disabled>Mark reviewed</button>
+        <button type="button" id="undo-session-review" hidden>Undo review</button>
+        <button type="button" id="copy-session-changes" disabled>Copy counts</button>
+        <button type="button" id="export-session-changes" disabled>Export counts</button>
+        <span id="session-change-feedback" role="status"></span>
+      </div>
+      <ul id="session-change-list" aria-label="Observed session transitions"></ul>
+      <p>Up to 60 transitions retained for this page only. The count summary excludes source names, release IDs and raw logs.</p>
+    </details>
     <section id="private-interfaces" aria-labelledby="private-interfaces-heading" hidden>
       <div class="section-heading"><h2 id="private-interfaces-heading">Private interfaces</h2><p>Operational tools</p></div>
       <article class="card private-interface">

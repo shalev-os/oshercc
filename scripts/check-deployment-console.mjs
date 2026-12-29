@@ -1,3 +1,4 @@
+import { normalizeObservation, observedChanges, buildSessionLedger, filterSessionChanges, sessionChangeCounts } from "../deployment-console/session-changes.js";
 import { reportChoices, validatedFavoriteIds, readReportFavorites, sortedReportRows, aggregateReportMessage, reportCsv } from "../deployment-console/report-tools.js";
 import { compileEventQuery, matchesEventQuery, matchesHttpEvidence, viewPreferences, readView, eventCountBrief, comparePinned } from "../deployment-console/event-log-tools.js";
 import { githubRunStatus, selectGitHubRuns } from "../deployment-console/github-build-status.js";
@@ -1490,6 +1491,68 @@ assert.ok([...document.querySelectorAll(".dashboard-nav a")].some(link=>link.has
 window.history.replaceState(null,"","#reports-heading");window.dispatchEvent(new window.Event("hashchange"));
 assert.ok([...document.querySelectorAll(".dashboard-nav a")].some(link=>link.hash==="#reports-heading"&&link.getAttribute("aria-current")==="location"));
 console.log(`New report navigation and evidence coverage regressions passed (${live?"private fixture":"demo"}).`);
+
+// Session timeline and unchanged DOM regression.
+const sampleAt=Date.now()-30000;
+const sample0={...snapshot,sampled:new Date(sampleAt).toISOString(),sites:[{...site,online:true,timer:true,release:"a".repeat(40)}]};
+const sample1={...sample0,sampled:new Date(sampleAt+1000).toISOString(),sites:[{...sample0.sites[0],online:false,timer:false,release:"b".repeat(40),building:true}],
+  security:{...sample0.security,auditActive:false,fail2ban:false,integrity:"changes",integrityTimer:false},
+  host:{...sample0.host,load:[5,1,.5],memory:{used:99,total:100},swap:{used:95,total:100},disk:{used:85,total:100}}};
+const firstObservation=normalizeObservation(sample0),secondObservation=normalizeObservation(sample1);
+assert.equal(normalizeObservation({...sample0,sites:[site,site]}),null);
+const transitions=observedChanges(firstObservation,secondObservation);
+for(const kind of ["site","release","delivery","timer","security","resource"])assert.ok(transitions.some(row=>row.kind===kind),kind);
+assert.ok(transitions.some(row=>row.label==="CPU load per core"&&row.after==="at least two per core"));
+assert.equal(observedChanges(secondObservation,firstObservation).length,0);
+const coverageChanges=observedChanges(firstObservation,normalizeObservation({...sample0,sampled:new Date(sampleAt+360000).toISOString(),sites:[]}));
+assert.ok(coverageChanges.some(row=>row.label==="Site evidence"&&row.after==="not observed"));
+assert.ok(coverageChanges.some(row=>row.label==="Observation interval"));
+assert.equal(coverageChanges.some(row=>row.after==="reported offline"),false);
+const ledger=buildSessionLedger({limit:6});
+assert.equal(ledger.observe(sample0),true);assert.equal(ledger.view().records.length,0);
+assert.equal(ledger.observe(sample1,{available:false}),false);assert.equal(ledger.view().records.length,0);
+assert.equal(ledger.observe(sample1),true);assert.equal(ledger.view().records.length,6);assert.ok(ledger.view().dropped>0);
+assert.equal(ledger.observe(sample0),false);
+assert.equal(ledger.connection("fresh",sampleAt+100),true);assert.equal(ledger.connection("interrupted",sampleAt+200),true);
+assert.equal(ledger.connection("interrupted",sampleAt+300),false);
+assert.equal(ledger.iface("ssh.osher.cc","origin-online",sampleAt+1000),true);
+assert.equal(ledger.iface("ssh.osher.cc","online",sampleAt+2000),true);
+assert.match(ledger.view().records[0].after,/authenticated check online/);
+assert.equal(ledger.iface("ssh.osher.cc","offline",sampleAt+1000),false);
+assert.equal(ledger.review(),true);assert.equal(ledger.view().unreviewed,0);assert.equal(ledger.undo(),true);assert.ok(ledger.view().unreviewed>0);
+assert.ok(filterSessionChanges(ledger.view(),{kind:"interface"}).every(row=>row.kind==="interface"));
+const sessionCounts=sessionChangeCounts(ledger.view(),filterSessionChanges(ledger.view(),{}));
+assert.equal(sessionCounts.retained_changes,6);assert.doesNotMatch(JSON.stringify(sessionCounts),/ssh\.osher\.cc|osher\.cc|aaaaaaaa|bbbbbbbb/);
+if(!live){
+  scenario("healthy");await new Promise(setImmediate);scenario("rollback");
+}else{
+  const {renderStatus}=await import(new URL("console.js",root));
+  const at=new Date(Date.now()+50000).toISOString();
+  const stable={...snapshot,sampled:at,sites:[{...site,release:"c".repeat(40)}],events:{updated:at,entries:[{...event,time:at,message:"Immutable row fixture"}]}};
+  renderStatus(stable);
+  document.querySelector('[data-live-view="overview"]').click();
+  const eventNode=events()[0];const siteNode=byId("sites").querySelector("[data-site-domain]");
+  const tableNode=byId("operations-verification").querySelector("table");
+  renderStatus({...stable,sites:structuredClone(stable.sites),events:structuredClone(stable.events)});
+  assert.equal(events()[0],eventNode,"Identical collection should retain actual event row");
+  assert.equal(byId("sites").querySelector("[data-site-domain]"),siteNode,"Identical site evidence should retain card");
+  assert.equal(byId("operations-verification").querySelector("table"),tableNode,"Identical table rows should retain DOM");
+  const at2=new Date(Date.now()+55000).toISOString();
+  renderStatus({...stable,sampled:at2,sites:[{...stable.sites[0],release:"d".repeat(40),online:false,failed:true}],
+    events:{updated:at2,entries:[{...event,time:at2,message:"New row fixture"}]}});
+  assert.notEqual(events()[0],eventNode);assert.match(events()[0].textContent,/New row fixture/);
+  assert.match(byId("session-change-list").textContent,/Release revision/);
+}
+assert.ok(byId("session-change-list").children.length);
+assert.equal(byId("review-session-changes").disabled,false);
+byId("review-session-changes").click();assert.match(byId("session-change-status").textContent,/0 not reviewed/);
+assert.equal(byId("undo-session-review").hidden,false);
+byId("session-change-new").checked=true;byId("session-change-new").dispatchEvent(new window.Event("change"));
+assert.match(byId("session-change-list").textContent,/No observed changes match/);
+byId("undo-session-review").click();assert.equal(byId("copy-session-changes").disabled,false);
+byId("copy-session-changes").click();await new Promise(setImmediate);
+assert.match(copiedText,/selected_changes/);assert.doesNotMatch(copiedText,/osher\.cc|catalog\.example|Release revision/);
+console.log(`New session change and stable rendering regressions passed (${live?"private fixture":"demo"}).`);
 
 // Run all new private-workbench acceptance points in an independent DOM process.
 if (live) {

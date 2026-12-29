@@ -1,3 +1,4 @@
+import { mountSessionChanges } from "./session-changes.js";
 import { compileEventQuery, matchesEventQuery, matchesHttpEvidence, viewPreferences, readView, eventCountBrief, comparePinned } from "./event-log-tools.js";
 import { inspectStatusSnapshot, inspectEventSnapshot, spreadsheetCell } from "./snapshot-validation.js";
 import { mountInsights } from "./operations-insights.js";
@@ -19,6 +20,8 @@ import { downloadFile } from "./download.js";
 import { updateOperationsEvents, updateOperationsStatus, updateOperationsTerminal, updateOperationsAi, updateOperationsAvailability } from "./operations.js";
 
 const byId = (id) => document.getElementById(id);
+const sessionChanges=mountSessionChanges(byId("session-changes"),{copy:text=>window.navigator.clipboard.writeText(text),save:downloadFile});
+let lastEventRowsSignature="",lastChartSignature="",lastSourceBreakdownSignature="",lastActiveFilterSignature="",lastSiteSignature="";
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium", timeStyle: "short",
 });
@@ -40,12 +43,14 @@ const eventPageSize = byId("event-page-size");
 const pageSize = () => Number(eventPageSize.value);
 let visibleCount = pageSize();
 let eventEntries = [];
+let eventEvidenceRevision = 0;
 let eventsUpdated = null;
 let improvementSites = [];
 let terminalHealth = "unverified";
 let aiSiteCard, aiEvidence;
 const aiHost = privateAiHost(location.hostname);
 function updatePrivateOnlineHeadline(terminal = terminalHealth) {
+  if (liveMode && arguments.length) sessionChanges.iface("ssh.osher.cc", terminal);
   terminalHealth = terminal;
   const online = privateOnlineSummary(byId("connection").dataset.stale === "false" ? improvementSites : [], terminalHealth);
   const [checked] = online.count.split("/");
@@ -381,6 +386,7 @@ mobileNavigation.addEventListener("close", () => {
   const target = mobileNavigationTarget;
   mobileNavigationTarget = undefined;
   if (target) {
+    if (target.tagName === "DETAILS") target.open = true;
     if (location.hash !== "#" + target.id) window.history.pushState(null, "", "#" + target.id);
     updateSectionNavigation();
     if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
@@ -548,6 +554,9 @@ function renderChart(investigationBounds, filtered) {
     return { start, end, count, index };
   });
   const maximum = Math.max(1, ...windows.map(({ count }) => count));
+  const chartSignature=JSON.stringify(windows.map(({start,end,count})=>[start,end,count]));
+  if(chartSignature===lastChartSignature){updateChartSelection();return;}
+  lastChartSignature=chartSignature;
   chart.replaceChildren(...windows.map(({ start, end, count, index }) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -682,6 +691,9 @@ function renderSourceBreakdown(events, activeSource) {
   const caption = document.createElement("span");
   caption.textContent = "Events by source";
   const sources = [["", events.length], ...[...counts].sort(([first], [second]) => first.localeCompare(second))];
+  const breakdownSignature=JSON.stringify([sources,activeSource]);
+  if(breakdownSignature===lastSourceBreakdownSignature)return;
+  lastSourceBreakdownSignature=breakdownSignature;
   const buttons = sources.map(([source, count]) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -916,6 +928,9 @@ function renderActiveFilters() {
   if (relatedFilter) active.push(["related", "Related events", () => { relatedFilter = null; }]);
   if (investigation) active.push(["investigation", "Investigation", () => { endInvestigation(); selectedWindow = null; selectedWindowBounds = null; }]);
   target.hidden = !active.length;
+  const filterSignature=JSON.stringify(active.map(([id,label])=>[id,label]));
+  if(filterSignature===lastActiveFilterSignature)return;
+  lastActiveFilterSignature=filterSignature;
   const caption = document.createElement("span"); caption.textContent = "Active filters";
   const buttons = active.map(([key,label,remove]) => {
     const button = document.createElement("button"); button.type = "button";
@@ -1034,6 +1049,15 @@ function renderEvents() {
   }
   byId("copy-json").disabled = !matchingEvents.length;
   const list = byId("events");
+  const rowKeys=rows.map(event=>JSON.stringify(event));
+  // Preserve expanded text, clipboard feedback and actual focused nodes when
+  // the rendered rows have not changed. Expanded explanations are refreshed
+  // whenever the underlying evidence snapshot/freshness changes.
+  const rowSignature=JSON.stringify([rowKeys,rows.map((event,index)=>pinnedEvents.has(rowKeys[index])),pinnedEvents.size,inspectedEvent,
+    investigation?.key??null,byId("event-utc").getAttribute("aria-pressed"),
+    inspectedEvent?[eventsUpdated,eventEvidenceRevision,byId("connection").dataset.stale,eventEvidenceProblem,matchingEvents.length]:null]);
+  if(rowSignature===lastEventRowsSignature)return;
+  lastEventRowsSignature=rowSignature;
   const active = list.contains(document.activeElement) ? document.activeElement : null;
   const focused = active?.closest("li")?.dataset.event;
   const focusedControl = active?.classList.contains("event-pin") ? ".event-pin"
@@ -1145,7 +1169,7 @@ function renderEvents() {
       investigate.addEventListener("click", () => openInvestigation(event));
       actions.append(investigate, pin, download, copy, copyStatus);
       item.append(eventExplanationPanel(event, eventEntries, { live: liveMode,
-        stale: byId("connection").dataset.stale === "true",
+        stale: byId("connection").dataset.stale === "true" || Boolean(eventEvidenceProblem) || Boolean(liveMode && (!eventsUpdated || Date.now()-Date.parse(eventsUpdated)>300000)),
         updated: eventsUpdated, key }), eventNavigation(index), actions, json);
     }
     return item;
@@ -1359,14 +1383,17 @@ export function renderStatus(data) {
   if (liveMode) updatePrivateFallbackHeadline();
   else byId("fallback").textContent = independentSites.filter((site) => site.timer).length + "/" + independentSites.length;
   const siteGrid = byId("sites");
+  const siteSignature=JSON.stringify(sites);
+  const replaceSites=!liveMode||siteSignature!==lastSiteSignature;
+  if(replaceSites)lastSiteSignature=siteSignature;
   const focusedSiteControl = siteGrid.contains(document.activeElement) ? document.activeElement : null;
   const focusedSite = focusedSiteControl?.closest("[data-site-domain]");
   const focusIndex = focusedSite ? [...focusedSite.querySelectorAll("a[href],button:not([disabled])")].indexOf(focusedSiteControl) : -1;
-  if (terminalSiteCard) {
+  if (replaceSites && terminalSiteCard) {
     for (const child of Array.from(siteGrid.children)) if (child !== terminalSiteCard.card && child !== aiSiteCard?.card) child.remove();
     terminalSiteCard.card.before(...sites.map(renderSite));
-  } else siteGrid.replaceChildren(...sites.map(renderSite));
-  if (focusedSite && focusIndex >= 0) {
+  } else if(replaceSites)siteGrid.replaceChildren(...sites.map(renderSite));
+  if (replaceSites && focusedSite && focusIndex >= 0) {
     const replacement = [...siteGrid.querySelectorAll("[data-site-domain]")].find(card => card.dataset.siteDomain === focusedSite.dataset.siteDomain);
     const control = replacement?.querySelectorAll("a[href],button:not([disabled])")[focusIndex];
     (control || byId("sites-heading")).focus({preventScroll:true});
@@ -1414,11 +1441,13 @@ export function renderStatus(data) {
     else markLogUnavailable(verdict.ok ? "No fresh event data received" : verdict.reason);
   } else renderEventSnapshot(data.events);
   updateBuildCountdowns();
+  sessionChanges.observe(data,{available:!liveMode||byId("connection").dataset.stale==="false"});
 }
 
 function markLogUnavailable(reason) {
   eventEvidenceProblem = reason;
   updateLogFreshness();
+  renderEvents();
 }
 function updateLogFreshness() {
   const element = byId("event-evidence-note");
@@ -1449,9 +1478,13 @@ function renderEventSnapshot(events, source = "poll") {
   }
   eventEvidenceProblem = "";
   lastEventSource = source;
-  updateOperationsEvents(events);
+  const changed=events.entries!==eventEntries&&(events.entries.length!==eventEntries.length||
+    events.entries.some((event,index)=>JSON.stringify(event)!==JSON.stringify(eventEntries[index])));
+  if(changed){eventEntries=events.entries;eventEvidenceRevision++;}
+  // Preserve the search-index WeakMap keys and existing event identities for
+  // identical retained collections, even if the collector timestamp advances.
+  updateOperationsEvents({...events,entries:eventEntries});
   sampledTime = Math.max(sampledTime, Date.parse(events.updated) || 0);
-  eventEntries = events.entries;
   const sourceSelect = byId("event-site");
   const activeSource = sourceSelect.value;
   const currentSources = new Set(["", "server", ...improvementSites.map(site => site.domain), ...eventEntries.map(event => event.site), ...(liveMode ? ["ssh.osher.cc", aiHost] : []), activeSource]);
@@ -1495,6 +1528,7 @@ let nextPollAt = 0;
 const headerSampleTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const statusMaxAge = 5 * 60_000;
 function markStaleSiteCards() {
+  lastSiteSignature="";
   for (const child of byId("sites").children) {
     if (child === terminalSiteCard?.card || child === aiSiteCard?.card) continue;
     const badge = child.querySelector(".badge");
@@ -1511,6 +1545,7 @@ function paintConnection(state, label) {
   connection.dataset.state = state;
   connection.dataset.stale = String(state !== "live");
   if (connection.textContent !== label) connection.textContent = label;
+  if(liveMode)sessionChanges.connection(state==="live"?"fresh":"interrupted");
 }
 function markStatusUnavailable(state, label) {
   paintConnection(state, label);
@@ -1903,6 +1938,7 @@ export function startLive() {
   aiSiteCard = mountPrivateAi(aiHost, {
     onView: view => {
       aiEvidence = view;
+      sessionChanges.iface("ai.osher.cc",view.state);
       updatePrivateOnlineHeadline();
       renderTraffic(eventEntries, sampledTime, eventsUpdated);
       updateOperationsAi(view);
