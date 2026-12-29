@@ -6,6 +6,8 @@ const target = byId("reliability-target");
 const download = byId("reliability-export");
 const hour = 3600000;
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const utcDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone:"UTC" });
+let displayUtc=false;
 let exportData;
 
 function groupBy(events, fields) {
@@ -19,7 +21,7 @@ function groupBy(events, fields) {
   return [...groups.values()];
 }
 
-const when = (value) => Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : "—";
+const when = (value) => Number.isFinite(Date.parse(value)) ? (displayUtc?utcDate:date).format(new Date(value))+(displayUtc?" UTC":"") : "—";
 const fixed = (value, unit = "") => Number.isFinite(value) ? value.toFixed(1) + unit : "—";
 const signed = (value, formatter) => Number.isFinite(value) && value > 0 ? "+" + formatter(value) : formatter(value);
 const code = (event) => event.details?.httpStatus;
@@ -93,7 +95,8 @@ export function configureReliability(refresh) {
   });
 }
 
-export function renderReliability({ events, published, incidents, start, end, snapshot, status, source, table, action }) {
+export function renderReliability({ events, published, incidents, start, end, snapshot, status, source, table, action, utc=false,statusAvailable=true,logProblem="" }) {
+  displayUtc=utc;
   const windowLength = end - start;
   const priorStart = start - windowLength;
   const previous = snapshot.entries.filter(event => {
@@ -109,7 +112,7 @@ export function renderReliability({ events, published, incidents, start, end, sn
   const scope = source || "All sources";
   const selectedHours = windowLength / hour;
   byId("reliability-scope").textContent = snapshot.updated
-    ? `${scope} · last ${selectedHours} hours · based on retained logs`
+    ? `${scope} · last ${selectedHours} hours · based on retained logs${logProblem?" · Collection unverified":""}${statusAvailable?"":" · Status unverified"}`
     : "Log snapshot unavailable.";
 
   const tables = {};
@@ -124,7 +127,7 @@ export function renderReliability({ events, published, incidents, start, end, sn
     };
   }
 
-  let comparisonNote = "Current window versus the immediately preceding window of the same length. Comparison uses retained samples.";
+  let comparisonNote = `Current UTC window ${new Date(start).toISOString()} to ${new Date(end).toISOString()}; previous window ${new Date(priorStart).toISOString()} to ${new Date(start).toISOString()}. Comparison uses retained samples.`;
   if (selectedHours === 336) comparisonNote = "The preceding window falls outside the 14-day retention period.";
   else if (!previous.length) comparisonNote = "The preceding window has no retained samples for this source.";
   const comparable = snapshot.updated && selectedHours < 336 && previous.length;
@@ -140,7 +143,8 @@ export function renderReliability({ events, published, incidents, start, end, sn
     const remaining = allowance - errors;
     return [site, samples.length, errors, allowance, remaining, remaining < 0 ? "Exceeded" : "Within target"];
   });
-  const budgetCaption = budgets.length ? "Sample-based budget. Non-5xx responses count toward the target." : "No retained HTTP responses in this window.";
+  const lowBudgetSamples=budgets.some(row=>row[1]<100);
+  const budgetCaption = budgets.length ? "Sample-based budget. Non-5xx responses count toward the target."+(lowBudgetSamples?" Some sites have fewer than 100 measured responses; a zero-error sample is not an uptime guarantee.":"") : "No retained HTTP responses in this window.";
   if (terminalVisible) budgets.push([terminalDomain, "—", "—", "—", "—", notCollected]);
   show("budget", ["Site", "Responses", "5xx", "Allowed", "Remaining", "Budget"], budgets,
     "No retained HTTP responses in this window.", coverageCaption(budgetCaption));
@@ -152,7 +156,7 @@ export function renderReliability({ events, published, incidents, start, end, sn
   ]);
   if (terminalVisible) pageRows.push([terminalDomain, notCollected, "—", "—", "—", []]);
   show("pages", ["Site", "Page", "Visits", "5xx", "P95", "Event"], pageRows, "No retained page visits in this window.",
-    coverageCaption(pages.length ? `Top ${Math.min(pages.length, 20)} of ${pages.length} pages by visit count.` : "No retained page visits in this window."));
+    coverageCaption(pages.length ? `Top ${Math.min(pages.length, 20)} of ${pages.length} pages by visit count. P95 uses measured durations only; fewer than 20 duration samples is sparse evidence.` : "No retained page visits in this window."));
 
   const codes = groupBy(responseEvents, event => [event.site, code(event)])
     .sort((left, right) => right.key[1] - left.key[1] || right.events.length - left.events.length);
@@ -203,7 +207,7 @@ export function renderReliability({ events, published, incidents, start, end, sn
 
   exportData = snapshot.updated ? {
     scope, window: { from: new Date(start).toISOString(), to: new Date(end).toISOString() },
-    collectedAt: snapshot.updated, slowThresholdMs: slowThreshold, non5xxTargetPercent: availabilityTarget, tables,
+    collectedAt: snapshot.updated, evidence_state:{status:statusAvailable?"reported":"unverified",events:logProblem?"unverified":"retained"}, time_display:utc?"UTC":"local", slowThresholdMs: slowThreshold, non5xxTargetPercent: availabilityTarget, tables,
   } : null;
   // Messages can contain operator context. Export counts and timing for incident groups.
   if (exportData) {

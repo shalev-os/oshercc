@@ -391,6 +391,8 @@
       <div class="section-heading"><h2 id="traffic-heading">Origin traffic</h2><p>Up to 24 hours of origin measurements</p></div>
       <div class="card health-summary">
         <p id="traffic-empty" role="status">Waiting for event data</p>
+        <p id="traffic-coverage" class="telemetry-note" hidden></p>
+        <p id="traffic-evidence-state" class="evidence-note" hidden>Traffic measurements are retained historical evidence; current collection is unverified.</p>
         <div class="traffic-table" id="traffic-table" hidden>
           <table aria-labelledby="traffic-heading">
             <thead><tr><th scope="col">Site</th><th scope="col">Page loads</th><th scope="col">HTTP 4xx / 5xx</th><th scope="col"><abbr title="95th percentile of origin response times">P95 response</abbr></th></tr></thead>
@@ -411,10 +413,13 @@
         <label>Source <select id="operations-source"><option value="">All sources</option></select></label>
         <label>History <select id="operations-range">
           <option value="1">Last hour</option>
+          <option value="6">Last 6 hours</option>
           <option value="24" selected>Last 24 hours</option>
+          <option value="48">Last 48 hours</option>
           <option value="168">Last 7 days</option>
           <option value="336">Last 14 days</option>
         </select></label>
+        <button type="button" id="operations-utc" aria-pressed="false">UTC times</button>
         <button type="button" id="operations-copy" disabled>Copy handoff report</button>
         <a href="#operations-release-verification" class="operations-jump">Jump to release verification</a>
         <a href="#improvement-proposal" id="improvement-jump" class="operations-jump" hidden>Jump to improvement queue</a>
@@ -546,15 +551,28 @@
       </div>
       <div class="operations-controls report-controls">
         <label>Category <select id="report-category"><option value="">All categories</option></select></label>
-        <label>Find a report <input type="search" id="report-search"></label>
+        <label>Find a report <input type="search" id="report-search" maxlength="200" placeholder="Title or category"></label>
         <label>Report <select id="report-choice"></select></label>
         <button type="button" id="report-export" disabled>Download summary JSON</button>
+        <button type="button" id="report-export-csv" disabled>Download CSV</button>
+        <button type="button" id="report-copy-counts" disabled>Copy counts</button>
+      </div>
+      <div class="report-view-actions" role="group" aria-label="Report navigation and favorites">
+        <button type="button" id="report-previous" disabled>Previous</button><button type="button" id="report-next" disabled>Next</button>
+        <span id="report-position" role="status"></span><button type="button" id="report-favorite" aria-pressed="false" disabled>Favorite</button>
+        <label><input type="checkbox" id="report-favorites-only"> Favorites only</label><button type="button" id="report-reset">Reset filters</button>
+        <span id="report-action-status" role="status"></span>
       </div>
       <p id="report-scope" role="status">Waiting for a log snapshot.</p>
+      <p class="telemetry-note">Summary files include every grouped row, including groups beyond the displayed limit, and may contain internal source or grouping labels. Copy counts omits those labels.</p>
       <div class="report-results">
         <h3 id="report-title"></h3>
+        <div class="report-row-actions" id="report-row-actions" hidden>
+          <label>Sort groups <select id="report-sort"><option value="count">Most events</option><option value="source">Source / group</option><option value="p95">Highest P95</option></select></label>
+          <button type="button" id="report-expand-groups" hidden>Show 50 groups</button>
+        </div>
         <div id="operations-report-summary"></div>
-        <h3>Latest matching events</h3>
+        <div class="report-row-actions"><h3>Latest matching events</h3><button type="button" id="report-expand-events" hidden>Show 50 events</button></div>
         <div id="operations-report-events"></div>
       </div>
     </section>

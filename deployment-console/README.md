@@ -189,3 +189,28 @@ elapsed time, shared dimensions, severity and HTTP/latency observations, without
 inventing causation. Copies contain aggregate comparisons/counts, not raw
 messages, addresses or identifiers. An optional bounded 100-row expansion
 reduces repetitive paging. Raw exports remain separate and user-triggered.
+
+### Report exploration and evidence coverage (third candidate)
+
+The report explorer supports multiword title/category matching, previous/next
+navigation with a current position, and explicit favorites stored only as
+validated catalog IDs in the current browser. Favorites-only browsing and reset
+are independent of the selected operational source. Standard report groups may
+be sorted by count, source/group label, or measured P95 and expanded, along with
+matching events, to a bounded 50-row preview. The existing JSON export retains
+all groups; the new CSV carries the same grouped evidence with safe cell quoting
+and collection metadata. Copy counts deliberately excludes source, group, and
+message labels. Independent private-service reports retain their specialized
+aggregate exports instead of inventing log counts.
+
+Operations, report rows and reliability share an explicit local/UTC time display
+choice and six-/48-hour history options. Unverified collection status is labeled
+in scopes and export metadata. Origin traffic reports show measured HTTP-status
+and latency denominators, with sparse site-P95 warnings, and reliability error
+budget summaries distinguish a small retained sample from service uptime.
+Window comparisons identify exact UTC bounds.
+
+Keyboard users can focus horizontal-overflow table regions with an associated
+accessible label; the main navigation exposes its selected section and updates
+on history changes while preserving native fragment scrolling. Report controls
+stay enabled through regular refreshes when their evidence has not disappeared.
