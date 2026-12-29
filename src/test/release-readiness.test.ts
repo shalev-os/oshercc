@@ -26,6 +26,14 @@ describe("private release readiness", () => {
     const unknown=releaseReadiness([{name:"Unknown"}],[],null,null,false,now).cards[0];
     expect(unknown).toMatchObject({release:"Unknown",build:"Build state unknown",online:"Availability unknown",attention:false});
   });
+  it("never presents old status as current and independently rejects a bad event feed", () => {
+    const stale=releaseReadiness([site],[proof],stamp(-6),stamp(),false,now).cards[0];
+    expect(stale.online).toBe("Previously reported online — unverified now");
+    expect(stale.proof).toMatch(/^Passed at publication/);
+    const badFeed=releaseReadiness([site],[proof],stamp(),stamp(),false,now,true).cards[0];
+    expect(badFeed.online).toBe("Reported online");
+    expect(badFeed.proof).toMatch(/^Unknown/);
+  });
   it("limits the panel to the private hostname and opens existing verification details", () => {
     document.body.innerHTML='<section><div id="sites"></div></section><details><div id="operations-verification"></div></details>';
     const anchor=document.getElementById("sites");

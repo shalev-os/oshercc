@@ -839,6 +839,9 @@ if (live) {
   assert.equal(byId("building").textContent, "1");
   assert.equal(document.querySelector(".build-state").textContent, "Building now");
   assert.equal(byId("host-load").textContent, "1.18");
+  assert.match(byId("host-load-history").textContent,/5-min.*15-min/);
+  assert.match(byId("host-load-indicator").textContent,/per CPU.*not CPU utilization/);
+  for(const resource of ["memory","swap","disk"])assert.match(byId(resource+"-details").textContent,/remaining capacity|No configured capacity/);
   scenario("rollback");
   document.querySelector('[data-severity="error"]').click();
   assert.equal(events().length, 1);

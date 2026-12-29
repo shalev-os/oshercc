@@ -14,6 +14,16 @@ describe("security monitoring coverage", () => {
       ["Fail2Ban","Inactive"],["AIDE","Needs review"],["Lynis hardening audit","Needs review"]]);
     expect(view.rows[3].note).toContain("2 warnings");
   });
+  it("keeps status and retained log freshness independent", () => {
+    const badLogs=monitoringCoverage({security,statusAt:date,eventsAt:date,events:[ev],logUnavailable:true,now});
+    expect(badLogs.caption).toBe("Service status current; event feed unverified");
+    expect(badLogs.rows[0].fact).toBe("Needs review");
+    expect(badLogs.rows[3].fact).toBe("Historical scan");
+    const badStatus=monitoringCoverage({security,statusAt:date,eventsAt:date,events:[ev],unavailable:true,now});
+    expect(badStatus.caption).toBe("Current sensor state unverified; event feed current");
+    expect(badStatus.rows[0].fact).toBe("Unverified");
+    expect(badStatus.rows[3].fact).toBe("Needs review");
+  });
   it("treats stale or missing evidence as unverified and rejects unsafe scan payloads", () => {
     const view = monitoringCoverage({ security, statusAt: date, eventsAt: date, unavailable: true, events: [
       {...ev, site:"somewhere-else"}, {...ev, details:{...ev.details,hardeningIndex:111}},

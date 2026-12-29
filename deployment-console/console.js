@@ -157,7 +157,7 @@ function renderReadiness() {
   if (!liveMode) return;
   renderReleaseReadiness(location, byId("sites"), {
     sites: improvementSites, events: eventEntries, statusAt: commandSnapshot?.sampled, logAt: eventsUpdated,
-    unavailable: byId("connection").dataset.stale === "true", terminal: terminalEvidence, ai: aiEvidence && { ...aiEvidence, host: aiHost },
+    unavailable: byId("connection").dataset.stale === "true", logUnavailable: Boolean(eventEvidenceProblem), terminal: terminalEvidence, ai: aiEvidence && { ...aiEvidence, host: aiHost },
   });
 }
 function renderImprovement() {
@@ -1196,12 +1196,19 @@ function renderHost(host) {
   byId("host-uptime").textContent = days ? `Uptime ${days}d ${hours % 24}h` : `Uptime ${hours}h ${Math.floor(host.uptime / 60) % 60}m`;
   byId("host-load").textContent = host.load[0].toFixed(2);
   byId("host-cores").textContent = `1-minute average · ${host.cores} CPU${host.cores === 1 ? "" : "s"}`;
+  byId("host-load-history").textContent = `5-min ${host.load[1].toFixed(2)} · 15-min ${host.load[2].toFixed(2)}`;
+  const perCore=host.load[0]/host.cores;
+  byId("host-load-indicator").textContent = `${perCore.toFixed(2)} per CPU · ${perCore>=2?"Elevated load":perCore>=1?"Review sustained load":"Below one per CPU"}. Load is not CPU utilization.`;
   for (const resource of ["memory", "swap", "disk"]) {
     const { used, total } = host[resource];
     const meter = byId(resource + "-meter");
     meter.hidden = total === 0;
     meter.value = total ? Math.round(100 * used / total) : 0;
-    meter.dataset.pressure = String(meter.value >= 85);
+    meter.dataset.pressure = String(total > 0 && used / total >= .85);
+    const details=byId(resource + "-details");
+    const percent=total?100*used/total:0;
+    details.textContent=total?`${percent.toFixed(1)}% used · ${formatBytes(total-used)} remaining capacity · ${percent>=95?"Critical pressure":percent>=85?"Elevated pressure":"Below 85%"}`:"No configured capacity; utilization not measured";
+    details.dataset.tone=total&&percent>=85?"warning":"normal";
     byId(resource + "-amount").textContent = total ? formatBytes(used) + " / " + formatBytes(total) : "Unconfigured";
   }
 }
@@ -1267,6 +1274,7 @@ function renderSecurityOperations(events, now, updated) {
     renderMonitoringCoverage(panel, monitoringCoverage({
       security: commandSnapshot?.security,
       statusAt: commandSnapshot?.sampled, eventsAt: updated, events,
+      logUnavailable: Boolean(eventEvidenceProblem),
       unavailable: byId("connection").dataset.stale === "true",
     }), category => openSecurityLog(category));
   }
@@ -1455,6 +1463,8 @@ function updateLogFreshness() {
   const age = eventsUpdated ? Date.now() - Date.parse(eventsUpdated) : Infinity;
   const stale = age > 5 * 60_000;
   const message = eventEvidenceProblem || (stale ? "Event collection unavailable or delayed" : "");
+  const changed=element.dataset.evidenceMessage!==message;
+  element.dataset.evidenceMessage=message;
   element.hidden = !message;
   const label = message ? `${message}. ${eventsUpdated ? "Showing the last retained collection; absence of new entries is not evidence of no incidents." : "No event collection has been verified."}` : "";
   if (element.textContent !== label) element.textContent = label;
@@ -1462,6 +1472,11 @@ function updateLogFreshness() {
   const freshness = byId("soc-freshness");
   if (message && eventsUpdated) freshness.textContent = "Last retained collection · " + timestamp(eventsUpdated) + " · unverified";
   byId("traffic-evidence-state").hidden=!message;
+  // Age transitions can occur without any network response. Repaint independent
+  // evidence consumers on the transition, not on every one-second countdown.
+  if(changed){renderReadiness();renderSecurityOperations(eventEntries,Date.now(),eventsUpdated);
+    if(message&&eventsUpdated)freshness.textContent="Last retained collection · " + timestamp(eventsUpdated) + " · unverified";
+  }
 }
 function renderEventSnapshot(events, source = "poll") {
   if (eventsUpdated && (!events.updated || Date.parse(events.updated) < Date.parse(eventsUpdated) ||

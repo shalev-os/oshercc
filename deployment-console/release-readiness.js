@@ -9,11 +9,12 @@ const date = value => {
 const knownTime = (ms, now) => ms !== null && ms <= now + 60000;
 const utc = ms => new Date(ms).toISOString().slice(0, 19).replace("T", " ") + " UTC";
 
-export function releaseReadiness(sites, events, statusAt, logAt, unavailable = false, now = Date.now()) {
+export function releaseReadiness(sites, events, statusAt, logAt, unavailable = false, now = Date.now(), logUnavailable = false) {
   const snapshot = date(statusAt);
   const log = date(logAt);
   const stale = unavailable || (knownTime(snapshot, now) && now - snapshot > snapshotLimit);
-  const freshLog = knownTime(log, now) && now - log <= snapshotLimit;
+  const freshLog = !logUnavailable && knownTime(log, now) && now - log <= snapshotLimit;
+  const statusFresh = !unavailable && knownTime(snapshot, now) && now - snapshot <= snapshotLimit;
   const latestProof = new Map();
   for (const event of events) {
     const time = date(event?.time);
@@ -33,7 +34,7 @@ export function releaseReadiness(sites, events, statusAt, logAt, unavailable = f
       const build = site.failed === true ? "Deploy failed" : site.building === true ? "Building"
         : site.deploying === true ? "Deploying"
         : site.building === false && site.deploying === false ? "Idle" : "Build state unknown";
-      const online = site.online === true ? "Reported online" : site.online === false ? "Reported offline" : "Availability unknown";
+      const online = site.online === true ? (statusFresh ? "Reported online" : "Previously reported online — unverified now") : site.online === false ? (statusFresh ? "Reported offline" : "Previously reported offline — unverified now") : "Availability unknown";
       const proofTime = serving ? latestProof.get(JSON.stringify([site.domain, serving])) : undefined;
       const proof = !freshLog ? "Unknown · log snapshot unavailable or stale"
         : !serving ? "Unknown · no reported release"
@@ -82,12 +83,13 @@ export function renderReleaseReadiness({ hostname }, anchor, data) {
     status.className = "release-readiness-meta";
     const cards = node(doc, "ul");
     cards.className = "release-readiness-cards";
+    status.setAttribute("aria-live", "polite");
     panel.append(head, status, cards, node(doc, "p", "Publication proof is historical, not a current health check. Missing proof is not a failed deployment."));
     anchor.parentElement.before(panel);
     view = { status, cards };
     panels.set(anchor, view);
   }
-  const result = releaseReadiness(data.sites, data.events, data.statusAt, data.logAt, data.unavailable);
+  const result = releaseReadiness(data.sites, data.events, data.statusAt, data.logAt, data.unavailable, Date.now(), data.logUnavailable);
   // Update the existing site cards when status or the independent event stream refreshes.
   // Do this before the readiness panel's render shortcut: site cards may have been rebuilt.
   const byDomain = new Map(result.cards.map(card => [card.domain, card]));
